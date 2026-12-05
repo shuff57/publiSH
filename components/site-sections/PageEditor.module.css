@@ -1,0 +1,74 @@
+/* Page settings (custom pages) in the editor's top bar. */
+.settingsBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+.settingsBtn:hover { border-color: var(--accent-hover); color: var(--text-strong); }
+.settingsBtn:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+
+.dialog {
+  margin: auto;
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px;
+  color: var(--text);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+}
+.dialog::backdrop { background: rgba(7, 6, 5, 0.7); }
+.form { display: grid; gap: 16px; }
+.head { display: flex; align-items: center; justify-content: space-between; }
+.title { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 400; color: var(--text-strong); }
+.close { width: 36px; height: 36px; display: grid; place-items: center; color: var(--text-muted); border: 1px solid var(--border); background: none; cursor: pointer; }
+.field { display: grid; gap: 6px; }
+.label { font: 500 10.5px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); }
+.optional { margin-left: 6px; letter-spacing: 0; text-transform: none; color: var(--text-subtle); }
+.input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  color: var(--text-strong);
+  font: 15px var(--font-ui);
+  color-scheme: dark;
+}
+.input:focus { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 1px var(--accent-hover); }
+textarea.input { resize: vertical; line-height: 1.5; }
+.slug { display: flex; align-items: center; gap: 8px; }
+.slug > span { color: var(--text-muted); }
+.link { flex: none; padding: 0 4px; font-size: 12.5px; color: var(--accent-hover); background: none; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
+.error { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--form-error-text, #f08a7e); border: 1px solid rgba(240, 138, 126, 0.4); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.primary, .secondary, .danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.primary { background: var(--accent); color: var(--bg); }
+.primary:hover { background: var(--accent-hover); }
+.secondary { border-color: var(--border-strong); color: var(--text); background: transparent; }
+.danger { margin-left: auto; border-color: rgba(240, 138, 126, 0.4); color: var(--form-error-text, #f08a7e); background: transparent; }
+.primary:disabled, .secondary:disabled, .danger:disabled { opacity: 0.5; cursor: wait; }
+:is(.primary, .secondary, .danger, .close, .link):focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.check { display: flex; align-items: center; gap: 10px; font: 14px var(--font-ui); color: var(--text); cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent-hover); }
+.check:has(input:disabled) { color: var(--text-subtle); cursor: not-allowed; }

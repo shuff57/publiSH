@@ -1,0 +1,114 @@
+// publiSH's template demos (lib/showcase.ts). They ship in the same build as every site, so they
+// must never show on a real site, and the demo Worker must serve nothing but the demos.
+import { afterEach, describe, expect, it } from 'vitest';
+import { SITES } from '@/lib/sites';
+import { setSiteKey } from '@/lib/site';
+import { PUBLISH_GALLERY, showcaseAllows, showcaseGate } from '@/lib/showcase';
+import { TEMPLATES, templateDoc } from '@/components/site-sections/templates';
+import { hasSampleMenu, sampleShopData } from '@/components/site-sections/sample-shop';
+import Demo from '@/app/demo/[key]/page';
+import ViewTemplate from '@/app/demo/[key]/view/page';
+import { PUBLISH_PAGES } from '@/components/showcase/publish-pages';
+import { validateDoc } from '@/lib/builder/validate';
+import { SECTION_DEFS } from '@/components/site-sections/defs';
+import { readFileSync } from 'node:fs';
+
+afterEach(() => {
+  globalThis.__SITE_KEY__ = undefined;
+  delete process.env.SITE;
+});
+
+const run = (key: string, search: Record<string, string> = {}) => Demo({ params: Promise.resolve({ key }), searchParams: Promise.resolve(search) });
+const is404 = (e: unknown) => String((e as { digest?: string })?.digest ?? '').includes('404');
+
+describe('the demos stay on the demo Worker', () => {
+  it('only the showcase entry is a showcase', () => {
+    for (const s of Object.values(SITES)) expect(!!(s as { showcase?: boolean }).showcase, s.key).toBe(s.key === 'showcase');
+  });
+
+  it('a real site answers /demo/<template> with a 404', async () => {
+    for (const key of [undefined, '3d4u', 'example']) {
+      setSiteKey(key);
+      const err = await run('kiln').then(() => null, (e) => e);
+      expect(is404(err), String(key)).toBe(true);
+    }
+  });
+
+  it('the demo Worker renders every template, and a 404 for anything else', async () => {
+    setSiteKey('showcase');
+    for (const t of TEMPLATES) expect(await run(t.key), t.key).toBeTruthy();
+    expect(is404(await run('nope').then(() => null, (e) => e))).toBe(true);
+  });
+});
+
+describe('what the demo Worker lets through', () => {
+  it('publiSH’s pages, the demos and their viewer, and the files they load', () => {
+    for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
+  });
+
+  it('nothing of the shop, the admin or the API', () => {
+    for (const p of ['/admin', '/admin/pages/home', '/api/auth/session', '/login', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/edit', '/builder/home', '/whats-new/x.mp4', '/faq']) {
+      expect(showcaseAllows(p), p).toBe(false);
+      const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`))!;
+      expect(r.status, p).toBe(302);
+      expect(r.headers.get('location')).toBe(PUBLISH_GALLERY);
+    }
+  });
+
+  it('answers a demo page’s prefetch of a page it does not have with nothing', () => {
+    const r = showcaseGate(new Request('https://publish.lefthanddev.com/custom?_rsc=x', { headers: { RSC: '1' } }))!;
+    expect(r.status).toBe(204);
+  });
+
+  it('reads only', () => {
+    expect(showcaseGate(new Request('https://x.test/demo/kiln', { method: 'POST' }))!.status).toBe(405);
+    expect(showcaseGate(new Request('https://x.test/demo/kiln'))).toBeNull();
+  });
+});
+
+describe('sample products', () => {
+  it('every template with a menu card has products of its own', () => {
+    for (const t of TEMPLATES) {
+      const types = templateDoc(t.key, 'X').sections.map((s) => s.type);
+      if (types.includes('menuCard')) expect(hasSampleMenu(t.key), t.key).toBe(true);
+    }
+  });
+
+  it('are made up: the sample business’s name, no reviews, photos from the templates', () => {
+    const d = sampleShopData('pantry', 'Hive & Hearth');
+    expect(d.brand).toBe('Hive & Hearth');
+    expect(d.sample).toBe(true);
+    expect(d.quotes).toEqual([]);
+    expect(d.view!.pieces.length).toBeGreaterThan(2);
+    for (const p of d.view!.pieces) expect(p.images[0]).toMatch(/^\/templates\/photos\/[a-z-]+\.webp$/);
+  });
+
+  it('every template has a sample business', () => {
+    for (const t of TEMPLATES) expect(t.sample, t.key).toBeTruthy();
+  });
+});
+
+describe('publiSH’s own pages', () => {
+  const IMAGE_URL = /^\/templates\/(photos|cards|publish)\/[a-z0-9-]+\.webp$/;
+
+  it('every design is a valid page, built from real sections, with pictures that exist', () => {
+    for (const p of Object.values(PUBLISH_PAGES)) {
+      expect(p.designs.length, p.key).toBeGreaterThanOrEqual(2);
+      for (const d of p.designs) {
+        const doc = { version: 1, sections: d.sections };
+        expect(() => validateDoc(doc, SECTION_DEFS, { strict: true, isImageUrl: (u) => IMAGE_URL.test(u), kind: p.kind }), `${p.key}/${d.id}`).not.toThrow();
+        for (const m of JSON.stringify(d.sections).matchAll(/"(\/templates\/[^"]+)"/g)) expect(readFileSync(`public${m[1]}`).length, m[1]).toBeGreaterThan(1000);
+      }
+      // Designs are named after the templates they follow, and differ in structure, not only in style.
+      const shapes = p.designs.map((d) => d.sections.map((s) => s.type).join(','));
+      expect(new Set(shapes).size, p.key).toBe(shapes.length);
+      for (const d of p.designs) expect(TEMPLATES.some((t) => t.label === d.label), `${p.key}/${d.id} ${d.label}`).toBe(true);
+    }
+  });
+
+  it('the template viewer is a 404 on a real site', async () => {
+    setSiteKey('3d4u');
+    const err = await ViewTemplate({ params: Promise.resolve({ key: 'kiln' }) }).then(() => null, (e) => e);
+    expect(is404(err)).toBe(true);
+  });
+});

@@ -1,0 +1,396 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="147" height="51" viewBox="38 -11 147 51" role="img" aria-labelledby="title">
+  <title id="title">3D4U</title>
+  <style>
+    .printing { display: none; }
+    @media (prefers-reduced-motion: no-preference) {
+      .printing { display: inline; }
+      .filament { mask: url(#extruded-areas); }
+    }
+  </style>
+  <defs>
+    <g id="toolpath" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M52 11.7C54 8.9 57.1 7.8 60.8 8.2C70.4 9.1 70.3 18.8 61.7 19.2H57.8M61.7 19.2C72 19.7 72.3 30.9 62 31.5C57.4 31.8 54.1 30.8 51.5 28"/>
+      <path d="M82.5 31V8.5H90C106 8.5 106 31 90 31Z"/>
+      <path d="M122 8.5L112 23H133M128 15V31"/>
+      <path d="M145 8.5V21C145 28 149 31.4 155 31.4S165 28 165 21V8.5"/>
+    </g>
+    <g id="lettering">
+      <use href="#toolpath" stroke="currentColor" stroke-width="6.2"/>
+      <g fill="currentColor">
+        <circle cx="52" cy="11.7" r="3.8"/>
+        <circle cx="51.5" cy="28" r="3.8"/>
+        <path d="M75.3 5.4H88.5V10.1H79.4C79.4 7.6 78.2 6.7 75.3 6.7ZM75.3 32.8C78.2 32.8 79.4 31.9 79.4 29.4H88.5V34.1H75.3Z"/>
+        <path d="M120.7 32.8C124.3 32.8 124.9 31 124.9 28.7H131.1C131.1 31 131.7 32.8 135.3 32.8V34.1H120.7Z"/>
+        <path d="M137.9 5.4H152.1V6.7C148.5 6.7 148.1 8.7 148.1 11H141.9C141.9 8.7 141.5 6.7 137.9 6.7ZM157.9 5.4H172.1V6.7C168.5 6.7 168.1 8.7 168.1 11H161.9C161.9 8.7 161.5 6.7 157.9 6.7Z"/>
+      </g>
+    </g>
+    <g id="print-nozzle" stroke-linejoin="round">
+      <path d="M-2 -11H2V-9.4H-2Z" fill="#716C66"/>
+      <rect x="-3.9" y="-9.5" width="7.8" height="4.5" rx=".85" fill="#292623" stroke="#E7DFD1" stroke-width=".65"/>
+      <path d="M-2.7 -5H2.7V-3.6L.75 -.85V0H-.75V-.85L-2.7 -3.6Z" fill="#DA9C58" stroke="#7A4B2F" stroke-width=".55"/>
+      <path d="M-2.5 -8H2.5" fill="none" stroke="#B6AAA0" stroke-width=".65"/>
+    </g>
+    <path id="filament-pass-1" pathLength="1" d="M53.56 12.87L54.43 11.85L55.65 10.96L57.06 10.37L58.35 10.12L60.19 10.10L62.47 10.48L63.89 11.03L64.92 11.72L65.60 12.47L66.08 13.60L66.04 14.67L65.75 15.35L64.84 16.30L63.83 16.82L62.45 17.17L61.14 17.33L60.47 17.69L59.83 18.63L59.76 19.39L59.98 20.12L60.79 20.92L64.42 21.68L65.14 21.99L66.27 22.73L67.28 24.01L67.58 24.91L67.60 25.81L67.13 27.12L65.95 28.33L64.67 28.99L63.86 29.25L61.85 29.56L58.97 29.53L56.60 29.06L54.65 28.13L52.90 26.65"/>
+    <path id="filament-pass-2" pathLength="1" d="M60.80 17.25L57.80 17.25"/>
+    <path id="filament-pass-3" pathLength="1" d="M50.10 29.35L51.28 30.48L52.57 31.43L53.96 32.20L55.87 32.91L57.53 33.28L59.71 33.49L61.54 33.48L63.62 33.28L64.95 33.00L67.07 32.19L68.27 31.47L69.15 30.75L69.90 29.94L70.87 28.39L71.31 27.15L71.52 25.41L71.22 23.39L70.33 21.50L68.90 19.85L67.73 18.98L68.61 18.06L69.46 16.67L69.85 15.52L70.01 13.67L69.63 11.84L68.89 10.37L68.12 9.39L66.73 8.19L64.75 7.14L62.39 6.46L59.93 6.18L57.48 6.30L55.48 6.78L53.35 7.78L51.78 9.00L50.44 10.53"/>
+    <path id="filament-pass-4" pathLength="1" d="M57.80 21.15L60.80 21.15"/>
+    <path id="filament-pass-5" pathLength="1" d="M51.50 11.70L53.00 11.70"/>
+    <path id="filament-pass-6" pathLength="1" d="M51.00 28.00L52.25 28.00"/>
+    <path id="filament-pass-7" pathLength="1" d="M57.60 18.90L57.41 19.09L57.27 19.29L57.17 19.49L57.11 19.69L57.09 19.90L57.10 20.12L57.15 20.35L57.24 20.57L57.35 20.81L57.49 21.05L57.65 21.30L57.84 21.55L58.04 21.81L58.27 22.08L58.51 22.35L58.76 22.63L59.03 22.91L59.30 23.20L59.58 23.50L59.87 23.81L60.15 24.12L60.44 24.44L60.72 24.77L61.00 25.10"/>
+    <path id="filament-pass-8" pathLength="1" d="M82.50 32.95L90.12 32.95L92.28 32.80L94.28 32.41L96.11 31.78L97.53 31.08L99.02 30.09L100.32 28.92L101.57 27.40L102.32 26.20L103.03 24.69L103.59 22.88L103.86 21.27L103.95 19.63L103.84 18.00L103.59 16.62L103.11 15.04L102.44 13.53L101.42 11.88L100.32 10.58L99.23 9.59L97.77 8.56L96.11 7.72L94.28 7.09L92.03 6.67L90.00 6.55L82.31 6.56L81.58 6.78L80.88 7.42L80.63 7.93L80.55 8.50L80.56 31.19L80.70 31.75L81.12 32.38L81.75 32.80L82.50 32.95"/>
+    <path id="filament-pass-9" pathLength="1" d="M84.45 29.05L84.45 10.45L91.68 10.55L93.18 10.84L94.51 11.28L95.68 11.85L96.70 12.55L97.58 13.36L98.94 15.25L99.42 16.31L99.98 18.58L99.98 20.92L99.77 22.07L98.94 24.25L98.33 25.23L97.58 26.14L96.70 26.95L95.68 27.65L94.51 28.22L93.18 28.66L91.68 28.95L89.94 29.05L84.45 29.05"/>
+    <path id="filament-pass-10" pathLength="1" d="M82.00 6.50L75.55 6.50"/>
+    <path id="filament-pass-11" pathLength="1" d="M82.00 33.10L75.55 33.10"/>
+    <path id="filament-pass-12" pathLength="1" d="M120.39 7.39L110.39 21.89L110.05 22.98L110.37 24.07L110.91 24.62L112.00 24.95L133.00 24.95"/>
+    <path id="filament-pass-13" pathLength="1" d="M126.05 15.00L126.05 31.00"/>
+    <path id="filament-pass-14" pathLength="1" d="M133.00 21.05L115.71 21.05L123.61 9.61"/>
+    <path id="filament-pass-15" pathLength="1" d="M129.95 31.00L129.95 15.00"/>
+    <path id="filament-pass-16" pathLength="1" d="M122.00 7.60L124.80 8.90"/>
+    <path id="filament-pass-17" pathLength="1" d="M132.25 23.00L133.00 23.00"/>
+    <path id="filament-pass-18" pathLength="1" d="M128.00 14.50L128.00 16.00"/>
+    <path id="filament-pass-19" pathLength="1" d="M121.00 33.45L135.00 33.45"/>
+    <path id="filament-pass-20" pathLength="1" d="M143.05 8.50L143.08 22.00L143.43 24.68L144.22 27.06L144.97 28.47L145.91 29.71L147.00 30.78L148.24 31.66L149.60 32.34L151.06 32.85L152.60 33.17L154.95 33.35L156.70 33.26L158.94 32.85L160.40 32.34L161.76 31.66L163.00 30.78L164.09 29.71L165.03 28.47L165.78 27.06L166.57 24.68L166.92 22.00L166.95 8.50"/>
+    <path id="filament-pass-21" pathLength="1" d="M163.05 8.50L163.03 21.76L162.89 23.15L162.45 24.92L161.49 26.73L160.88 27.44L159.78 28.29L158.45 28.92L157.41 29.21L155.00 29.45L152.59 29.21L151.55 28.92L150.22 28.29L149.12 27.44L148.51 26.73L147.55 24.92L147.11 23.15L146.97 21.76L146.95 8.50"/>
+    <path id="filament-pass-22" pathLength="1" d="M138.15 6.12L151.90 6.12"/>
+    <path id="filament-pass-23" pathLength="1" d="M158.15 6.12L171.90 6.12"/>
+    <mask id="extruded-areas" maskUnits="userSpaceOnUse" x="44" y="0" width="132" height="40"
+      fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#filament-pass-1" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="0.21s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="0.21s" dur="0.57s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-2" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="0.86s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="0.86s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-3" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="1.07s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="1.07s" dur="0.71s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-4" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="1.86s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="1.86s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-5" stroke-width="7.85" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="2.07s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="2.07s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-6" stroke-width="7.85" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="2.30s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="2.30s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-7" stroke-width="7.1" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="2.49s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="2.49s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-8" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="2.76s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="2.76s" dur="0.94s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-9" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="3.77s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="3.77s" dur="0.66s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-10" stroke-width="3.1" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="4.58s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="4.58s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-11" stroke-width="3.25" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="4.88s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="4.88s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-12" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="5.20s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="5.20s" dur="0.47s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-13" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="5.75s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="5.75s" dur="0.17s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-14" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="6.00s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="6.00s" dur="0.34s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-15" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="6.48s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="6.48s" dur="0.17s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-16" stroke-width="7.2" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="6.72s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="6.72s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-17" stroke-width="6.5" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="6.94s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="6.94s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-18" stroke-width="6.5" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="7.13s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="7.13s" dur="0.12s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-19" stroke-width="3.9" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="7.37s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="7.37s" dur="0.15s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-20" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="7.69s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="7.69s" dur="0.69s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-21" stroke-width="4.38" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="8.45s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="8.45s" dur="0.56s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-22" stroke-width="3.9" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="9.08s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="9.08s" dur="0.15s" fill="freeze"/>
+      </use>
+      <use href="#filament-pass-23" stroke-width="4.4" stroke-dasharray="1 1" stroke-dashoffset="1" opacity="0">
+        <set attributeName="opacity" to="1" begin="9.30s" fill="freeze"/>
+        <animate attributeName="stroke-dashoffset" from="1" to="0" begin="9.30s" dur="0.15s" fill="freeze"/>
+      </use>
+    </mask>
+  </defs>
+  <g class="filament" transform="translate(3 3.6)"><use href="#lettering" color="#70513D"/></g>
+  <g class="filament" transform="translate(2 2.4)"><use href="#lettering" color="#BD8A5F"/></g>
+  <g class="filament" transform="translate(1 1.2)"><use href="#lettering" color="#996544"/></g>
+  <g class="filament">
+    <use href="#lettering" color="#F4E6CE"/>
+    <use href="#toolpath" stroke="#98623D" stroke-width="1.6"/>
+  </g>
+  <g class="printing" aria-hidden="true">
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="0.14s" dur="0.07s"/>
+      <animateMotion begin="0.14s" dur="0.07s" calcMode="paced" path="M43.00 15.00L53.56 12.87"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="0.21s" dur="0.57s"/>
+      <animateMotion begin="0.21s" dur="0.57s" calcMode="paced"><mpath href="#filament-pass-1"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="0.78s" dur="0.08s"/>
+      <animateMotion begin="0.78s" dur="0.08s" calcMode="paced" path="M52.90 26.65L60.80 17.25"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="0.86s" dur="0.12s"/>
+      <animateMotion begin="0.86s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-2"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="0.98s" dur="0.09s"/>
+      <animateMotion begin="0.98s" dur="0.09s" calcMode="paced" path="M57.80 17.25L50.10 29.35"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="1.07s" dur="0.71s"/>
+      <animateMotion begin="1.07s" dur="0.71s" calcMode="paced"><mpath href="#filament-pass-3"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="1.78s" dur="0.08s"/>
+      <animateMotion begin="1.78s" dur="0.08s" calcMode="paced" path="M50.44 10.53L57.80 21.15"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="1.86s" dur="0.12s"/>
+      <animateMotion begin="1.86s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-4"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="1.98s" dur="0.09s"/>
+      <animateMotion begin="1.98s" dur="0.09s" calcMode="paced" path="M60.80 21.15L51.50 11.70"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.07s" dur="0.12s"/>
+      <animateMotion begin="2.07s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-5"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.19s" dur="0.11s"/>
+      <animateMotion begin="2.19s" dur="0.11s" calcMode="paced" path="M53.00 11.70L51.00 28.00"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.30s" dur="0.12s"/>
+      <animateMotion begin="2.30s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-6"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.42s" dur="0.07s"/>
+      <animateMotion begin="2.42s" dur="0.07s" calcMode="paced" path="M52.25 28.00L57.60 18.90"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.49s" dur="0.12s"/>
+      <animateMotion begin="2.49s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-7"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.61s" dur="0.15s"/>
+      <animateMotion begin="2.61s" dur="0.15s" calcMode="paced" path="M61.00 25.10L82.50 32.95"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="2.76s" dur="0.94s"/>
+      <animateMotion begin="2.76s" dur="0.94s" calcMode="paced"><mpath href="#filament-pass-8"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="3.70s" dur="0.07s"/>
+      <animateMotion begin="3.70s" dur="0.07s" calcMode="paced" path="M82.50 32.95L84.45 29.05"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="3.77s" dur="0.66s"/>
+      <animateMotion begin="3.77s" dur="0.66s" calcMode="paced"><mpath href="#filament-pass-9"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="4.43s" dur="0.15s"/>
+      <animateMotion begin="4.43s" dur="0.15s" calcMode="paced" path="M84.45 29.05L82.00 6.50"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="4.58s" dur="0.12s"/>
+      <animateMotion begin="4.58s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-10"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="4.70s" dur="0.18s"/>
+      <animateMotion begin="4.70s" dur="0.18s" calcMode="paced" path="M75.55 6.50L82.00 33.10"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="4.88s" dur="0.12s"/>
+      <animateMotion begin="4.88s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-11"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="5.00s" dur="0.20s"/>
+      <animateMotion begin="5.00s" dur="0.20s" calcMode="paced" path="M75.55 33.10L120.39 7.39"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="5.20s" dur="0.47s"/>
+      <animateMotion begin="5.20s" dur="0.47s" calcMode="paced"><mpath href="#filament-pass-12"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="5.67s" dur="0.08s"/>
+      <animateMotion begin="5.67s" dur="0.08s" calcMode="paced" path="M133.00 24.95L126.05 15.00"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="5.75s" dur="0.17s"/>
+      <animateMotion begin="5.75s" dur="0.17s" calcMode="paced"><mpath href="#filament-pass-13"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="5.92s" dur="0.08s"/>
+      <animateMotion begin="5.92s" dur="0.08s" calcMode="paced" path="M126.05 31.00L133.00 21.05"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.00s" dur="0.34s"/>
+      <animateMotion begin="6.00s" dur="0.34s" calcMode="paced"><mpath href="#filament-pass-14"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.34s" dur="0.14s"/>
+      <animateMotion begin="6.34s" dur="0.14s" calcMode="paced" path="M123.61 9.61L129.95 31.00"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.48s" dur="0.17s"/>
+      <animateMotion begin="6.48s" dur="0.17s" calcMode="paced"><mpath href="#filament-pass-15"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.65s" dur="0.07s"/>
+      <animateMotion begin="6.65s" dur="0.07s" calcMode="paced" path="M129.95 15.00L122.00 7.60"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.72s" dur="0.12s"/>
+      <animateMotion begin="6.72s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-16"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.84s" dur="0.10s"/>
+      <animateMotion begin="6.84s" dur="0.10s" calcMode="paced" path="M124.80 8.90L132.25 23.00"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="6.94s" dur="0.12s"/>
+      <animateMotion begin="6.94s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-17"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.06s" dur="0.07s"/>
+      <animateMotion begin="7.06s" dur="0.07s" calcMode="paced" path="M133.00 23.00L128.00 14.50"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.13s" dur="0.12s"/>
+      <animateMotion begin="7.13s" dur="0.12s" calcMode="paced"><mpath href="#filament-pass-18"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.25s" dur="0.12s"/>
+      <animateMotion begin="7.25s" dur="0.12s" calcMode="paced" path="M128.00 16.00L121.00 33.45"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.37s" dur="0.15s"/>
+      <animateMotion begin="7.37s" dur="0.15s" calcMode="paced"><mpath href="#filament-pass-19"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.52s" dur="0.17s"/>
+      <animateMotion begin="7.52s" dur="0.17s" calcMode="paced" path="M135.00 33.45L143.05 8.50"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="7.69s" dur="0.69s"/>
+      <animateMotion begin="7.69s" dur="0.69s" calcMode="paced"><mpath href="#filament-pass-20"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="8.38s" dur="0.07s"/>
+      <animateMotion begin="8.38s" dur="0.07s" calcMode="paced" path="M166.95 8.50L163.05 8.50"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="8.45s" dur="0.56s"/>
+      <animateMotion begin="8.45s" dur="0.56s" calcMode="paced"><mpath href="#filament-pass-21"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="9.01s" dur="0.07s"/>
+      <animateMotion begin="9.01s" dur="0.07s" calcMode="paced" path="M146.95 8.50L138.15 6.12"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="9.08s" dur="0.15s"/>
+      <animateMotion begin="9.08s" dur="0.15s" calcMode="paced"><mpath href="#filament-pass-22"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="9.23s" dur="0.07s"/>
+      <animateMotion begin="9.23s" dur="0.07s" calcMode="paced" path="M151.90 6.12L158.15 6.12"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="9.30s" dur="0.15s"/>
+      <animateMotion begin="9.30s" dur="0.15s" calcMode="paced"><mpath href="#filament-pass-23"/></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+    <g opacity="0">
+      <set attributeName="opacity" to="1" begin="9.45s" dur="0.20s"/>
+      <animateMotion begin="9.45s" dur="0.20s" calcMode="paced" path="M171.90 6.12L172.00 14.00"></animateMotion>
+      <use href="#print-nozzle"/>
+    </g>
+  </g>
+</svg>

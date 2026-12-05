@@ -1,0 +1,37 @@
+/* The Templates grid and the plans, in the page's theme colours (they follow Try it). */
+.gridWrap, .plansWrap { width: min(1200px, 100% - 32px); margin: 0 auto; padding: 1rem 0 3rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips button { min-height: 40px; padding: 0 1rem; border-radius: var(--radius-btn); border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 0.9rem var(--font-ui); cursor: pointer; }
+.chips button span { font-weight: 400; color: var(--text-subtle); margin-left: 0.25rem; }
+.chips button[aria-pressed='true'] { background: var(--text-strong); border-color: var(--text-strong); color: var(--bg); }
+.chips button[aria-pressed='true'] span { color: var(--bg); opacity: 0.8; }
+@media (max-width: 640px) { .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 6px; } .chips button { flex: none; } }
+.grid { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2.5rem 1.75rem; }
+.card { display: grid; gap: 0.6rem; align-content: start; }
+.card h3 { margin: 0.3rem 0 0; font-family: var(--font-display); font-size: 1.3rem; color: var(--text-strong); }
+.shot { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--radius-box); border: 1px solid var(--border); background: var(--bg-secondary); }
+.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 0.5s cubic-bezier(.16, 1, .3, 1); }
+.shot:hover img { transform: scale(1.03); }
+.sample { margin: 0; font: 500 0.82rem var(--font-ui); color: var(--text-subtle); }
+.text { margin: 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
+.links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+.links :global(.btn) { min-height: 38px; padding: 0 1rem; font-size: 0.78rem; }
+
+.plans { display: grid; gap: 1.5rem; }
+@media (min-width: 960px) { .plans { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr); } }
+.build { display: grid; gap: 1rem; align-content: start; padding: 1.5rem 0; }
+.build h3, .plan h3 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; color: var(--text-strong); }
+.build p { margin: 0; color: var(--text-muted); max-width: 40ch; }
+.build :global(.btn) { justify-self: start; }
+.plan { display: grid; gap: 0.8rem; align-content: start; padding: 1.75rem; border-radius: var(--radius-box); border: 1px solid var(--border); background: var(--bg-raised); }
+.plan[data-featured] { border: 2px solid var(--accent); }
+.amount { margin: 0; display: flex; align-items: baseline; gap: 0.4rem; }
+.amount b { font-family: var(--font-display); font-size: 2.8rem; line-height: 1; color: var(--text-strong); }
+.amount span, .yearly { color: var(--text-muted); font-size: 0.95rem; }
+.yearly { margin: 0; }
+.plan ul { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.55rem; color: var(--text); }
+.plan li { padding-left: 1.4rem; position: relative; }
+.plan li::before { content: ''; position: absolute; left: 0.1rem; top: 0.5em; width: 0.55rem; height: 0.3rem; border-left: 2px solid var(--accent-hover); border-bottom: 2px solid var(--accent-hover); transform: rotate(-45deg); }
+.plan li.later { color: var(--text-subtle); }
+.fine { margin: 1.5rem 0 0; color: var(--text-subtle); font-size: 0.92rem; }
+@media (prefers-reduced-motion: reduce) { .shot img { transition: none; } .shot:hover img { transform: none; } }

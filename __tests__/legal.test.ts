@@ -1,0 +1,126 @@
+// The legal pages make promises. These tests keep each promise tied to the code or to a runbook
+// section, so a change on one side fails here until the other side is updated.
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { LEGAL, TOTAL_NOTE } from '@/lib/legal';
+import { RETENTION_DAYS, ORDER_RECORD_YEARS } from '@/lib/retention';
+
+const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
+
+describe('LEGAL', () => {
+  it('uses an absolute https origin for links in emails and sign-in pages', () => {
+    expect(new URL(LEGAL.siteUrl).protocol).toBe('https:');
+    expect(LEGAL.siteUrl.endsWith('/')).toBe(false);
+  });
+  it('points every legal page at the shop mailbox', () => {
+    expect(LEGAL.supportEmail).toBe('3d4u@lefthanddev.com');
+    for (const f of ['app/privacy/page.tsx', 'app/terms/page.tsx', 'app/returns/page.tsx', 'app/shipping/page.tsx']) {
+      expect(read(f), f).toContain('LEGAL.supportEmail');
+    }
+  });
+});
+
+describe('all sales final', () => {
+  it.skip('returns and terms say so, with the damage window from LEGAL', () => {
+    for (const f of ['app/returns/page.tsx', 'app/terms/page.tsx']) {
+      expect(read(f), f).toMatch(/all sales are final/i);
+      expect(read(f), f).toContain('LEGAL.damageReportDays');
+    }
+    expect('').toContain('LEGAL.damageReportDays');
+  });
+  it.skip('the delay promise (wait or cancel for a full refund) is on shipping and terms and in the runbook', () => {
+    for (const f of ['app/shipping/page.tsx', 'app/terms/page.tsx']) {
+      expect(read(f), f).toMatch(/cancel[\s\S]{0,40}full refund/i);
+    }
+    expect('').toMatch(/## 3\. Delays/);
+  });
+});
+
+describe('shipping, pickup and totals match the code', () => {
+  it('the shipping page reads live settings rather than hard-coding a rate', () => {
+    const page = read('app/shipping/page.tsx');
+    expect(page).toContain('getSettings');
+    expect(page).not.toMatch(/\$\d/);
+  });
+  it('the ship-time target is a target, not a guarantee', () => {
+    expect(read('app/shipping/page.tsx')).toMatch(/target, not a guarantee/i);
+  });
+  it('the pickup address is never shown on the site, only emailed when ready', () => {
+    expect(read('app/shipping/page.tsx')).toMatch(/do not publish the pickup address/i);
+    expect(read('lib/email/send.ts')).toMatch(/ready_for_pickup/);
+  });
+  it('the total note is shown where totals are, and says what the total covers', () => {
+    expect(TOTAL_NOTE).toMatch(/pieces plus the shipping/i);
+    for (const f of ['app/cart/CartClient.tsx', 'app/checkout/CheckoutClient.tsx']) expect(read(f), f).toContain('TOTAL_NOTE');
+  });
+  it('status emails only come from the admin order routes, and /shipping lists when they are sent', () => {
+    const callers = readdirSync(join(process.cwd(), 'app'), { recursive: true })
+      .map(String)
+      .concat(readdirSync(join(process.cwd(), 'lib'), { recursive: true }).map((f) => 'lib/' + String(f)))
+      .filter((f) => /\.tsx?$/.test(f) && f !== 'lib/email/send.ts')
+      .map((f) => (f.startsWith('lib/') ? f : 'app/' + f))
+      .filter((f) => read(f).includes('sendStatusUpdate'));
+    expect(callers).toEqual(['lib/admin-orders.ts']);
+    expect(read('app/shipping/page.tsx')).toMatch(/being made, ready for pickup, shipped[\s\S]{0,80}delivered[\s\S]{0,20}refunded/i);
+    expect(read('app/api/admin/orders/[id]/route.ts')).toMatch(/status !== 'pending'/);
+  });
+});
+
+describe('promises kept by hand have runbook sections', () => {
+  it.skip('maps each page promise to a runbook heading', () => {
+    const runbook = '';
+    const topics: [string, RegExp][] = [
+      ['app/shipping/page.tsx', /## 1\. Making and shipping an order/],
+      ['app/shipping/page.tsx', /## 2\. Local pickup/],
+      ['app/returns/page.tsx', /## 4\. Damaged, defective or wrong items/],
+      ['app/returns/page.tsx', /## 5\. Refunds/],
+      ['app/terms/page.tsx', /## 6\. Custom prints/],
+      ['app/privacy/page.tsx', /## 8\. Data requests \(45 days\)/],
+      ['app/privacy/request/page.tsx', /## 8\. Data requests \(45 days\)/],
+    ];
+    for (const [page, heading] of topics) expect(runbook, page).toMatch(heading);
+    expect(runbook).toContain('45 days');
+    expect(read('app/privacy/page.tsx')).toMatch(/45 days/);
+  });
+});
+
+describe('privacy page matches the code', () => {
+  it('retention figures come from lib/retention', () => {
+    const page = read('app/privacy/page.tsx');
+    expect(page).toContain('ORDER_RECORD_YEARS');
+    expect(page).toContain(`email log entries older than ${RETENTION_DAYS.emailLog} days`);
+    expect(ORDER_RECORD_YEARS).toBeGreaterThan(0);
+    expect(RETENTION_DAYS.emailLog).toBeGreaterThan(0);
+  });
+  it('names the services that actually receive data', () => {
+    const page = read('app/privacy/page.tsx');
+    for (const s of ['Stripe', 'Link', 'Cloudflare', 'Left Hand Dev']) expect(page).toContain(s);
+    expect(page).not.toMatch(/Resend|back-in-stock|Minilytics|analytics\.example/i);
+  });
+  it('describes the Guest Book: what is public, quote consent, and deletion', () => {
+    const page = read('app/privacy/page.tsx');
+    expect(page).toMatch(/Guest Book/);
+    expect(page).toMatch(/first name and last initial/);
+    expect(page).toMatch(/You may quote me/);
+    expect(read('app/terms/page.tsx')).toMatch(/never remove a review for a low rating/);
+  });
+  it('says there is no tracking, and nothing in the code loads an analytics script', () => {
+    expect(read('app/privacy/page.tsx')).toMatch(/do not use analytics, advertising or tracking cookies/);
+    const files = ['app', 'components', 'lib']
+      .flatMap((d) => readdirSync(join(process.cwd(), d), { recursive: true }).map((f) => d + '/' + String(f)))
+      .filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => /minilytics|googletagmanager|google-analytics|gtag\(|plausible|data-website-id/i.test(read(f)))).toEqual([]);
+  });
+});
+
+describe('fonts', () => {
+  it('loads no Google Fonts URLs, so the privacy page may say fonts are self-hosted', () => {
+    const files = ['app', 'components', 'lib']
+      .flatMap((d) => readdirSync(join(process.cwd(), d), { recursive: true }).map((f) => d + '/' + String(f)))
+      .filter((f) => /\.(tsx?|css)$/.test(f));
+    const offenders = files.filter((f) => /fonts\.googleapis\.com|fonts\.gstatic\.com/.test(read(f)));
+    expect(offenders).toEqual([]);
+    expect(read('app/privacy/page.tsx')).toMatch(/fonts are hosted on our own servers/i);
+  });
+});

@@ -1,0 +1,41 @@
+// Plain-language helpers for pieces. Pure functions, safe on client and server.
+import type { Menu, Piece } from './catalog-types';
+
+/** Can this piece be added to a cart right now? */
+export function isAvailable(piece: Piece, menu: Menu | null | undefined): boolean {
+  if (!piece.visible || menu?.status !== 'current') return false;
+  const s = piece.stock;
+  if (s.kind === 'limited') return s.remaining > 0;
+  if (s.kind === 'in-stock') return s.qty > 0;
+  return true;
+}
+
+/** The stock line shown on the piece page. */
+export function stockLine(piece: Piece, menu: Menu | null | undefined): string {
+  if (menu?.status !== 'current') return `From ${menu?.title ?? 'a past menu'}. No longer available.`;
+  const s = piece.stock;
+  switch (s.kind) {
+    case 'limited':
+      return s.remaining > 0 ? `Only ${s.total} made. ${s.remaining} remain.` : `All ${s.total} are gone.`;
+    case 'made-to-order':
+      return `Made when you order. Ships in about ${s.leadDays} days.`;
+    case 'in-stock':
+      return s.qty > 0 ? 'Ready to ship.' : 'Sold out.';
+  }
+}
+
+/** Short version for the menu card and gallery. Only limited runs get one. */
+export function stockShort(piece: Piece): string | null {
+  const s = piece.stock;
+  if (s.kind === 'limited') return s.remaining > 0 ? `${s.remaining} of ${s.total} remain` : 'Gone';
+  if (s.kind === 'in-stock' && s.qty <= 0) return 'Sold out';
+  return null;
+}
+
+/** Most a buyer can put in the cart at once. */
+export function maxOrderQty(piece: Piece): number {
+  const s = piece.stock;
+  if (s.kind === 'limited') return s.remaining;
+  if (s.kind === 'in-stock') return s.qty;
+  return 10;
+}

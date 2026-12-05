@@ -1,0 +1,165 @@
+.page {
+  padding-top: 48px;
+  padding-bottom: 80px;
+  max-width: 680px;
+}
+
+.label {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 12px;
+}
+
+.heading {
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.orderNum { color: var(--text); }
+
+.intro {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 32px;
+}
+
+/* ── status timeline ──────────────────────────────────────────── */
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+/* connector line between dots */
+.step::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 26px;
+  bottom: -10px;
+  width: 2px;
+  background: var(--border);
+}
+.step:last-child::before { display: none; }
+
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  z-index: 1;
+}
+
+.stepLabel {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.step[data-state='done'] .dot,
+.step[data-state='current'] .dot {
+  border-color: #16a34a;
+  background: #16a34a;
+}
+
+.step[data-state='current'] .stepLabel {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step[data-state='done'] .stepLabel {
+  color: var(--text);
+}
+
+.cancelledBox {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--form-error-text);
+  margin-bottom: 32px;
+}
+
+/* ── tracking + items reuse success-page styling ──────────────── */
+.trackingBox {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.trackingLabel { margin-bottom: 8px; }
+
+.trackingVal {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+}
+
+.trackingNum { font-variant-numeric: tabular-nums; }
+
+.itemsBox {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 0;
+  margin-bottom: 24px;
+}
+
+.itemList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 6px 0;
+}
+
+.totalRow {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.shipping { margin-bottom: 32px; }
+
+.shipLabel { margin-bottom: 8px; }
+
+.shipAddr {
+  font-size: 13px;
+  white-space: pre-wrap;
+  color: var(--text);
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}

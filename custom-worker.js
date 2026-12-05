@@ -1,0 +1,79 @@
+// Worker entry: the OpenNext worker plus a daily scheduled() handler for the retention purge.
+// Built output .open-next/worker.js must exist (opennextjs-cloudflare build) before deploy.
+import handler from './.open-next/worker.js';
+import { purgeExpiredData } from './lib/retention.ts';
+import { sendOwnerDigest } from './lib/owner-digest.ts';
+import { sendReviewRequests } from './lib/review-requests.ts';
+import { withHomeCache } from './lib/edge-cache.ts';
+import { gateResponse } from './lib/shop-gate.ts';
+import { assetWithRange } from './lib/asset-range.ts';
+import { publishDueSchedules } from './lib/builder/store.ts';
+import { setSiteKey, site } from './lib/site.ts';
+import { showcaseGate } from './lib/showcase.ts';
+
+export * from './.open-next/worker.js';
+
+const worker = {
+  // Go Live switch first (lib/shop-gate.ts): while the shop is offline, shop pages redirect to /offline
+  // for everyone but signed-in admins. Then the anonymous home page is served from the edge cache for up
+  // to a minute (see lib/edge-cache.ts).
+  async fetch(request, env, ctx) {
+    // Which site this Worker is (lib/sites.ts): its name, emails and legal details.
+    setSiteKey(env.SITE);
+    // publiSH's template demos (lib/showcase.ts): only /demo pages and their files, no shop gate, no
+    // database, no edge cache.
+    if (site().showcase) {
+      // publiSH's own icon (Left Hand Dev's) in place of the platform's default one.
+      if (/^\/icon\.svg$/.test(new URL(request.url).pathname)) return env.ASSETS.fetch(new URL('/templates/publish/icon.svg', request.url));
+      return showcaseGate(request) ?? handler.fetch(request, env, ctx);
+    }
+    // What's new videos, with byte ranges for iPhone Safari (lib/asset-range.ts).
+    const asset = await assetWithRange(request, env.ASSETS);
+    if (asset) return asset;
+    const sessionRole = async () => {
+      const res = await handler.fetch(
+        new Request(new URL('/api/auth/session', request.url), { headers: { cookie: request.headers.get('cookie') ?? '' } }),
+        env,
+        ctx
+      );
+      const session = res.ok ? await res.json() : null;
+      return session?.user?.role ?? null;
+    };
+    const gated = await gateResponse(request, env.DB, sessionRole);
+    if (gated) return gated;
+    return withHomeCache(request, ctx, () => handler.fetch(request, env, ctx));
+  },
+  async scheduled(_event, env, ctx) {
+    setSiteKey(env.SITE);
+    if (site().showcase) return; // nothing to do without a database
+    // Page builder: scheduled pages whose time has passed (normally published by the first visitor).
+    ctx.waitUntil(
+      publishDueSchedules(env.DB).then(
+        (n) => n && console.log('[pages] published scheduled', n),
+        (err) => console.error('[pages] scheduled publish failed', err)
+      )
+    );
+    ctx.waitUntil(
+      purgeExpiredData(env.DB).then(
+        (r) => console.log('[retention] purged', JSON.stringify(r)),
+        (err) => console.error('[retention] purge failed', err)
+      )
+    );
+    // Guest Book: one review request per order, 7 days after delivery (lib/review-requests.ts).
+    ctx.waitUntil(
+      sendReviewRequests(env.DB, env).then(
+        (r) => console.log('[review-requests]', JSON.stringify(r)),
+        (err) => console.error('[review-requests] failed', err)
+      )
+    );
+    // Owner digest: delay notices, timeframe emails, data requests and group refunds that are due.
+    ctx.waitUntil(
+      sendOwnerDigest(env.DB, env).then(
+        (r) => console.log('[digest]', JSON.stringify(r)),
+        (err) => console.error('[digest] failed', err)
+      )
+    );
+  },
+};
+
+export default worker;

@@ -1,0 +1,22 @@
+-- Add the garment size to each order line.
+--
+--   Regular product line: the single size picked (e.g. "M"), NULL when the
+--     product has no sizes.
+--   Customizer line: compact per-size breakdown of the line's qty, sizes in
+--     canonical order, e.g. "S:2, M:5, XL:1" (NULL when not specified).
+--   Group-order line: the participant's size (also on group_order_participants).
+--
+-- Plain nullable ADD COLUMN: no table rebuild, so the CHECK constraint, FKs and
+-- indexes on order_items are untouched and existing rows simply read NULL.
+--
+-- !!! DEPLOY ORDER !!!
+--   1. Back up D1 first:   npm run db:backup
+--   2. Apply this migration to remote D1:
+--        npx wrangler d1 migrations apply example --remote
+--   3. ONLY THEN deploy the code that writes order_items.size. Code deployed
+--      before this column exists fails every checkout INSERT with
+--      "table order_items has no column named size".
+--
+-- Local/test:  npx wrangler d1 migrations apply example --local
+
+ALTER TABLE order_items ADD COLUMN size TEXT;

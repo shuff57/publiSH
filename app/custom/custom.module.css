@@ -1,0 +1,164 @@
+.page { padding-top: 64px; padding-bottom: 120px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 88px;
+  align-items: start;
+}
+
+.head { position: sticky; top: 100px; }
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 6vw, 80px);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--text-strong);
+}
+
+.intro {
+  margin: 24px 0 44px;
+  max-width: 40ch;
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 18px 0 18px 48px;
+  border-top: 1px solid var(--border);
+}
+.steps li::before {
+  content: counter(step, lower-roman) '.';
+  position: absolute;
+  left: 0;
+  top: 18px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 22px;
+  color: var(--accent-hover);
+}
+.stepTitle { font-family: var(--font-display); font-size: 24px; font-weight: 500; color: var(--text-strong); }
+.stepText { margin: 4px 0 0; font-family: var(--font-display); font-size: 18px; line-height: 1.5; color: var(--text-muted); }
+
+.formWrap {
+  scroll-margin-top: 100px;
+  padding: 48px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  /* Theme the shared lhd-contact form (it inherits font and colour; these tune the rest). */
+  --lhd-cf-accent: var(--accent-hover);
+  --lhd-cf-field-bg: var(--bg);
+  --lhd-cf-border: 1px solid var(--border-strong);
+  --lhd-cf-radius: 0;
+  --lhd-cf-btn-bg: var(--accent);
+  --lhd-cf-btn-fg: var(--bg);
+  --lhd-cf-max: 100%;
+  --lhd-cf-gap: 1.25rem;
+  color: var(--text);
+}
+.formWrap :global(.lhd-cf) label { font: 500 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.formWrap :global(.lhd-cf) input, .formWrap :global(.lhd-cf) select, .formWrap :global(.lhd-cf) textarea {
+  margin-top: 8px; min-height: 48px; font: 16px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-strong);
+}
+.formWrap :global(.lhd-cf) button { min-height: 52px; font: 600 11px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
+/* The embed dims hints with opacity .75 from a style it injects later, so this needs the extra class to win;
+   that dimming plus --text-subtle failed AA contrast (e2e axe check). */
+.formWrap :global(.lhd-cf) :global(.lhd-cf-hint) { letter-spacing: 0; text-transform: none; color: var(--text-muted); opacity: 1; }
+.formWrap :global(.lhd-cf-done) p { font-family: var(--font-display); font-size: 21px; color: var(--text-strong); }
+
+.form { display: grid; gap: 26px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+.label {
+  padding: 0;
+  min-height: 18px;
+  line-height: 18px;
+  font: 500 10.5px var(--font-ui);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.optional {
+  margin-left: 6px;
+  line-height: 1;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-style: italic;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-subtle);
+}
+
+.input {
+  width: 100%;
+  padding: 13px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+.input:focus { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 1px var(--accent-hover); }
+.input[aria-invalid='true'] { border-color: var(--form-error-text); }
+.textarea { resize: vertical; min-height: 150px; line-height: 1.5; }
+
+.file { font-size: 13px; color: var(--text-muted); }
+.file::file-selector-button {
+  margin-right: 14px;
+  padding: 10px 16px;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font: 500 10.5px var(--font-ui);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.help { margin: 0; font-size: 12.5px; color: var(--text-subtle); }
+.error { margin: 0; font-size: 13px; color: var(--form-error-text); }
+
+.topics { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+.topics legend { margin-bottom: 12px; }
+.topic { position: relative; cursor: pointer; }
+.topic input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.topic span {
+  display: block;
+  padding: 10px 16px;
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--text);
+  transition: border-color 0.2s var(--ease-out), background 0.2s var(--ease-out);
+}
+.topic input:checked + span { border-color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.topic input:focus-visible + span { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+
+.submit { justify-self: start; min-height: 52px; padding: 16px 40px; }
+.submit:active { transform: translateY(1px); }
+
+.sent { padding: 24px 0; }
+.sentTitle { font-family: var(--font-display); font-size: 40px; font-weight: 400; color: var(--text-strong); }
+.sent p { margin: 16px 0 0; font-family: var(--font-display); font-size: 20px; line-height: 1.55; color: var(--text-muted); }
+.sent strong { color: var(--text-strong); font-weight: 500; }
+.sent .previewNote { font-family: var(--font-ui); font-size: 12px; color: var(--warn-text); }
+
+@media (max-width: 960px) {
+  .grid { grid-template-columns: 1fr; gap: 48px; }
+  .head { position: static; }
+}
+
+@media (max-width: 560px) {
+  .page { padding-top: 36px; padding-bottom: 80px; }
+  .formWrap { padding: 28px 20px; margin: 0 -4px; }
+  .row { grid-template-columns: 1fr; }
+  .submit { justify-self: stretch; }
+}

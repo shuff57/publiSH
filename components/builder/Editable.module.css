@@ -1,0 +1,19 @@
+/* Text that can be typed into on the editor's preview. Only used inside the editor. */
+.editable {
+  cursor: text;
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.15s ease;
+  min-width: 2ch;
+  /* Browsers let editable text break inside words; keep it wrapping as the real page does. */
+  overflow-wrap: normal;
+}
+.editable:hover { outline-color: rgba(189, 138, 95, 0.55); }
+.editable:focus { outline: 2px solid #bd8a5f; outline-offset: 4px; }
+.editable:empty::before,
+.editable[data-empty]::before {
+  content: attr(data-placeholder);
+  color: rgba(163, 156, 144, 0.6);
+  font-style: italic;
+}
+.raw { white-space: pre-wrap; }

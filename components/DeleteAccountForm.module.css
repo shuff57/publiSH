@@ -1,0 +1,8 @@
+.form { display: flex; flex-direction: column; gap: 12px; max-width: 480px; }
+.warn { font-size: 14px; margin: 0; }
+.label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.input { padding: 10px 12px; border: 1px solid var(--text-muted); font: inherit; font-size: 16px; background: transparent; color: inherit; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.error { color: var(--form-error-text, #b00020); font-size: 14px; margin: 0; }
+.danger { padding: 10px 16px; border: 1px solid var(--form-error-text, #b00020); background: transparent; color: var(--form-error-text, #b00020); font: inherit; cursor: pointer; }
+.danger:disabled { opacity: 0.6; cursor: not-allowed; }

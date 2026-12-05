@@ -1,0 +1,22 @@
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import { getD1 } from '@/lib/db';
+import { getMenuView } from '@/lib/catalog';
+import { pieceRatings } from '@/lib/guest-book';
+import BuiltPage from '@/components/site-sections/BuiltPage';
+
+// Every past menu page shares one layout, set in Admin → Pages → Past menu pages.
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const view = await getMenuView(getD1(), (await params).slug);
+  return view ? { title: view.menu.title } : {};
+}
+
+export default async function PastMenuPage({ params }: { params: Promise<{ slug: string }> }) {
+  const view = await getMenuView(getD1(), (await params).slug);
+  if (!view) notFound();
+  if (view.menu.status === 'current') redirect('/#menu');
+  const ratings = Object.fromEntries(await pieceRatings(getD1(), view.pieces.map((p) => p.id)));
+  return <BuiltPage pageKey="pastMenu" title={view.menu.title} ctx={{ pastMenu: { view, ratings } }} />;
+}

@@ -1,0 +1,189 @@
+#:schema node_modules/wrangler/config-schema.json
+# publiSH: every site runs this same build as its own Worker (lib/sites.ts, scripts/new-site.mjs).
+# 3D4U production (top level) and staging ([env.staging] below). Local dev uses the top-level
+# bindings too, with wrangler's local D1/R2 state, and .dev.vars overrides the vars.
+# Copied from example, with every example binding, domain and cron removed so nothing
+# here can ever touch the example production database, bucket or domains.
+#
+# Production is on 3d4u.lefthanddev.com (custom domain, no workers.dev). Until the maker flips the
+# Go Live switch (Admin → Settings), visitors only see /offline and /custom (lib/shop-gate.ts).
+name = "3d4u"
+# Left Hand Dev's Cloudflare account (lefthanddev.com). Pinned so a deploy can never land on the
+# example account, which the same login can also see.
+account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"
+main = "custom-worker.js"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+workers_dev = false
+# lefthanddev.com is a zone on this account; wrangler creates the DNS record and certificate.
+routes = [{ pattern = "3d4u.lefthanddev.com", custom_domain = true }]
+
+[observability]
+enabled = true
+
+# Daily retention cleanup and owner digest (scheduled() in custom-worker.js). /privacy promises the
+# cleanup runs once a day. Staging turns it off ([env.staging.triggers]).
+[triggers]
+crons = ["17 3 * * *"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+# What's new videos go through the Worker, which answers byte-range requests (lib/asset-range.ts):
+# static assets alone return the whole file, and iPhone Safari will not play a video without ranges.
+run_worker_first = ["/whats-new/*"]
+
+# Production values. `next dev` reads .dev.vars / .env.local instead, which point at localhost.
+[vars]
+# Which site this Worker is (lib/sites.ts): name, logos, emails, legal details.
+SITE = "3d4u"
+# Go Live needs Stripe LIVE keys only where SHOP_ENV is production (lib/go-live.ts).
+SHOP_ENV = "production"
+NEXT_PUBLIC_SITE_URL = "https://3d4u.lefthanddev.com"
+AUTH_URL = "https://3d4u.lefthanddev.com"
+AUTH_TRUST_HOST = "true"
+R2_PUBLIC_URL = "/api/images"
+AUTH_COOKIE_DOMAIN = ""
+
+# Created 2026-11-27 (wrangler d1 create 3d4u --location wnam). Local dev uses its own local copy.
+[[d1_databases]]
+binding = "DB"
+database_name = "3d4u"
+database_id = "YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "3d4u-images"
+
+# Cloudflare Images binding: /api/images?w= resizes uploads (lib/image-widths.ts). Free plan:
+# 5,000 unique transformations a month, then errors (the route falls back to the original).
+[images]
+binding = "IMG"
+
+# Cloudflare Email Sending, the same path as the other Left Hand Dev sites (see lhd-contact).
+# lefthanddev.com is onboarded, so orders@lefthanddev.com passes SPF/DMARC. lib/email/transport.ts.
+[[send_email]]
+name = "EMAIL"
+
+# ---------------------------------------------------------------------------
+# Staging: a private copy on workers.dev for testing real email and Stripe (sandbox).
+#   npm run deploy:staging
+# Own D1 and R2, no custom domain, no cron. Wrangler does not inherit bindings or vars into
+# an env, so everything is repeated. Secrets (AUTH_SECRET, STRIPE_*) are set per env with
+# `wrangler secret put NAME --env staging`.
+# ---------------------------------------------------------------------------
+[env.staging]
+name = "3d4u-staging"
+workers_dev = true
+# routes is inherited from the top level unless set: staging must never claim the production domain.
+routes = []
+
+# Triggers are inherited from the top level unless overridden; staging must not email the
+# owner digest about test orders.
+[env.staging.triggers]
+crons = []
+
+[env.staging.observability]
+enabled = true
+
+[env.staging.assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+run_worker_first = ["/whats-new/*"]
+
+[env.staging.vars]
+SITE = "3d4u"
+SHOP_ENV = "staging"
+NEXT_PUBLIC_SITE_URL = "https://3d4u-staging.your-account.workers.dev"
+AUTH_URL = "https://3d4u-staging.your-account.workers.dev"
+AUTH_TRUST_HOST = "true"
+AUTH_COOKIE_DOMAIN = ""
+R2_PUBLIC_URL = "/api/images"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "3d4u-staging"
+database_id = "YOUR_D1_DATABASE_ID"
+
+[[env.staging.r2_buckets]]
+binding = "IMAGES"
+bucket_name = "3d4u-staging-images"
+
+[env.staging.images]
+binding = "IMG"
+
+[[env.staging.send_email]]
+name = "EMAIL"
+
+# ---------------------------------------------------------------------------
+# A second site on the platform (the made-up example in lib/sites.ts): a staging copy on workers.dev,
+# same build, its own D1 and R2.  bash scripts/deploy-staging.sh example
+# ---------------------------------------------------------------------------
+[env.example-staging]
+name = "example-staging"
+workers_dev = true
+routes = []
+
+[env.example-staging.triggers]
+crons = []
+
+[env.example-staging.observability]
+enabled = true
+
+[env.example-staging.assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+run_worker_first = ["/whats-new/*"]
+
+[env.example-staging.vars]
+SITE = "example"
+SHOP_ENV = "staging"
+NEXT_PUBLIC_SITE_URL = "https://example-staging.your-account.workers.dev"
+AUTH_URL = "https://example-staging.your-account.workers.dev"
+AUTH_TRUST_HOST = "true"
+AUTH_COOKIE_DOMAIN = ""
+R2_PUBLIC_URL = "/api/images"
+
+# Created 2026-12-05 (wrangler d1 create example-staging --location wnam).
+[[env.example-staging.d1_databases]]
+binding = "DB"
+database_name = "example-staging"
+database_id = "YOUR_D1_DATABASE_ID"
+
+[[env.example-staging.r2_buckets]]
+binding = "IMAGES"
+bucket_name = "example-staging-images"
+
+[env.example-staging.images]
+binding = "IMG"
+
+[[env.example-staging.send_email]]
+name = "EMAIL"
+
+# ---------------------------------------------------------------------------
+# publiSH's template demos (lib/showcase.ts): Worker "publish-demo", the same build with SITE=showcase.
+# No database, bucket, secrets, cron or route: publiSH's own Worker (publish-site/) forwards
+# publish.lefthanddev.com/demo/* to it through a service binding.
+#   bash scripts/deploy-demo.sh
+# Not a "-staging" env, so `deploy-staging.sh all` never touches it.
+# ---------------------------------------------------------------------------
+[env.showcase]
+name = "publish-demo"
+workers_dev = true
+routes = []
+
+[env.showcase.triggers]
+crons = []
+
+[env.showcase.observability]
+enabled = true
+
+[env.showcase.assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[env.showcase.vars]
+SITE = "showcase"
+SHOP_ENV = "showcase"
+NEXT_PUBLIC_SITE_URL = "https://publish.lefthanddev.com"

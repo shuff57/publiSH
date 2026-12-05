@@ -1,0 +1,121 @@
+.footer {
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border);
+  margin-top: 0;
+}
+
+.inner { padding: 64px 32px 40px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  gap: 48px;
+  margin-bottom: 52px;
+}
+
+.brand { margin-bottom: 14px; filter: var(--logo-filter); }
+
+.tagline {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 300px;
+  margin: 0 0 24px;
+}
+
+.igLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
+}
+
+.colHeading {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent-hover);
+  margin-bottom: 20px;
+  display: block;
+}
+
+.colLink {
+  display: block;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text);
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+  transition: color 0.15s ease;
+}
+.colLink:hover { color: var(--accent-hover); }
+.poweredBy { color: var(--text-subtle); }
+
+.bottom {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.copyright,
+.poweredBy {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.poweredBy {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+
+.poweredBy svg {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .inner { padding: 48px 20px 32px; }
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(24px, 5vw, 48px);
+    margin-bottom: 40px;
+  }
+  .grid > div:first-child { grid-column: 1 / -1; }
+  /* inline-flex links would otherwise run together on one line */
+  .grid > nav { display: flex; flex-direction: column; align-items: flex-start; }
+  .colLink {
+    padding: 10px 0;
+    margin-bottom: 0;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .igLink {
+    padding: 10px 0;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .grid { grid-template-columns: 1fr; }
+  .grid > div:first-child { grid-column: auto; }
+}
+
+/* A site without a wordmark file shows its name (lib/sites.ts). */
+.textMark { margin: 0 0 14px; font-family: var(--font-display); font-size: 22px; letter-spacing: 0.12em; color: var(--text); }

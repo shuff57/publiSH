@@ -1,0 +1,25 @@
+.page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 64px 16px;
+  text-align: center;
+}
+.mark { width: 220px; height: auto; filter: var(--logo-filter); }
+.title {
+  max-width: 22ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 400;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: var(--text-strong);
+}
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-top: 24px; font-size: 13px; }
+.legal a { color: var(--text-muted); }
+.legal a:hover { color: var(--text-strong); }

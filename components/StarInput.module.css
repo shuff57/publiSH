@@ -1,0 +1,12 @@
+.set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.legend { margin-bottom: 8px; font: 500 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.row { display: flex; align-items: center; gap: 14px; }
+.stars { display: inline-flex; gap: 2px; }
+.star { position: relative; display: inline-flex; cursor: pointer; font-size: 32px; line-height: 1; color: var(--border-strong); padding: 4px; }
+.star[data-on='true'] { color: var(--accent-hover); }
+.star input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star:has(input:focus-visible) { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.stars:hover .star { color: var(--accent-hover); }
+.stars .star:hover ~ .star { color: var(--border-strong); }
+.word { font: 13px var(--font-ui); color: var(--text-muted); min-width: 6em; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

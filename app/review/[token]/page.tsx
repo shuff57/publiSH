@@ -1,0 +1,49 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getD1 } from '@/lib/db';
+import { getReviewContext } from '@/lib/guest-book';
+import ReviewForm from './ReviewForm';
+import styles from './review.module.css';
+
+// The Guest Book form behind an order's private review link (emailed 7 days after delivery, or reached
+// from a piece page when signed in). Never indexed.
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Leave a review', robots: { index: false, follow: false } };
+
+export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const ctx = await getReviewContext(getD1(), token);
+  if (!ctx) notFound();
+
+  return (
+    <div className={`site-container ${styles.page}`}>
+      <p className={styles.eyebrow}>The Guest Book</p>
+      <h1 className={styles.title}>{ctx.existing ? 'Your review' : 'How was it?'}</h1>
+      <p className={styles.intro}>Order #{ctx.orderId}. Rate each piece and the experience overall. It takes a minute.</p>
+
+      {ctx.closed === 'not-delivered' && (
+        <p className={styles.note}>You can review this order once it has been delivered or picked up.</p>
+      )}
+      {ctx.closed === 'too-late' && (
+        <p className={styles.note}>
+          Reviews for this order are closed. If something is wrong with it, <Link href="/custom">write to the maker</Link>.
+        </p>
+      )}
+      {!ctx.closed && (
+        <ReviewForm
+          token={token}
+          items={ctx.items}
+          displayName={ctx.displayName}
+          initial={ctx.existing ? { rating: ctx.existing.rating, comment: ctx.existing.comment, quoteOk: ctx.existing.quoteOk, pieces: ctx.existing.pieces } : null}
+        />
+      )}
+      {ctx.existing?.makerReply && (
+        <section className={styles.reply} aria-label="The maker's reply">
+          <p className={styles.eyebrow}>The maker replied</p>
+          <p>{ctx.existing.makerReply}</p>
+        </section>
+      )}
+    </div>
+  );
+}

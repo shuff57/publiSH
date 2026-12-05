@@ -1,0 +1,108 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# cloudflare workers / opennext build & local state
+/.open-next/
+.wrangler/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+.dev.vars
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+nul
+
+# claude code local state
+/.claude/
+
+# dev scratch
+/tmp/
+deploy-out.log
+/.playwright-mcp/
+
+# D1 backups — contain production PII (customers, orders), keep out of git
+/backups/
+
+# local agent-tool copies, scratch, indexes (kept on disk, not tracked)
+/.adal/
+/.agent/
+/.augment/
+/.codebuddy/
+/.commandcode/
+/.continue/
+/.cortex/
+/.crush/
+/.factory/
+/.goose/
+/.iflow/
+/.junie/
+/.kilocode/
+/.kiro/
+/.kode/
+/.mcpjam/
+/.mux/
+/.neovate/
+/.openhands/
+/.pi/
+/.pochi/
+/.qoder/
+/.qwen/
+/.roo/
+/.trae/
+/.vibe/
+/.windsurf/
+/.zencoder/
+/.sisyphus/
+/.tasks/
+/.tasksdev-server.log
+/.codegraph/
+/.msgbox/
+*.log
+/.playwright-cli/
+
+# Production build-time public values (scripts/deploy-prod.sh)
+.prod.vars
+
+# Playwright e2e: signed-in state and run output
+/e2e/.auth/
+/e2e/.results/
+/e2e/.report/
+scripts/whats-new/.build/
+
+# Per-site Stripe publishable keys for staging deploys (scripts/deploy-staging.sh)
+.*.vars
+.dev.vars.*

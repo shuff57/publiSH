@@ -1,0 +1,35 @@
+/* Mini copy of the menu card header (components/menu/MenuCard.module.css) for the accent preview. */
+.preview {
+  padding: 28px 20px 22px;
+  text-align: center;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 0 0 6px var(--bg-secondary), inset 0 0 0 7px var(--border);
+  font-family: var(--font-display);
+}
+.brand { margin: 0; font: 500 9px var(--font-ui); letter-spacing: 0.32em; color: var(--accent-hover); }
+.pTitle {
+  margin: 10px 0 0;
+  font-size: clamp(24px, 6vw, 34px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-strong);
+}
+.pServed { margin: 4px 0 0; font-style: italic; font-size: 16px; color: var(--season); }
+.rule { display: flex; align-items: center; gap: 10px; width: 60%; margin: 16px auto 14px; }
+.rule::before, .rule::after { content: ''; flex: 1; height: 1px; background: var(--accent); opacity: 0.6; }
+.rule i { width: 6px; height: 6px; transform: rotate(45deg); background: var(--season); }
+.pCourse { margin: 0; font: 500 10px var(--font-ui); letter-spacing: 0.26em; text-transform: uppercase; color: var(--accent-hover); }
+
+.colorRaw {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.colorRaw::-webkit-color-swatch-wrapper { padding: 0; }
+.colorRaw::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.colorRaw::-moz-color-swatch { border: 0; border-radius: 50%; }

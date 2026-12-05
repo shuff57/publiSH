@@ -1,0 +1,9 @@
+.row { display: grid; gap: 12px; padding: 20px 18px; background: var(--bg-secondary); border: 1px solid var(--border); }
+.row[data-hidden='true'] { border-left: 3px solid var(--warn-text); }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--text-muted); }
+.meta strong { color: var(--text-strong); font-weight: 600; }
+.meta a { color: var(--accent-hover); }
+.comment { margin: 0; font-family: var(--font-display); font-size: 18px; line-height: 1.5; color: var(--text); white-space: pre-line; }
+.pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: var(--text-muted); }
+.pieces span { color: var(--text); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

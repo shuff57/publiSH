@@ -1,0 +1,47 @@
+import { getD1 } from '@/lib/db';
+import { fail, guardWrite, ok, readJson } from '@/lib/admin-api';
+import { cancelSchedule, scheduleDoc } from '@/lib/builder/store';
+import { validateDoc } from '@/lib/builder/validate';
+import { IMAGE_URL } from '@/lib/catalog-validate';
+import { checkLook } from '@/lib/site-theme';
+import { getPageInfo } from '@/lib/site-pages';
+import { SECTION_DEFS } from '@/components/site-sections/defs';
+
+// Scheduled publish (the editor's Schedule button):
+//   PUT    { doc, at }  check the page as strictly as Publish, and make it go live at `at` (ISO time)
+//   DELETE             cancel the schedule
+// The scheduled copy goes live the first time the page is read after `at` (lib/builder/store.ts).
+type Ctx = { params: Promise<{ key: string }> };
+
+const MAX_AHEAD_MS = 366 * 24 * 3600 * 1000;
+
+export async function PUT(req: Request, ctx: Ctx) {
+  const denied = await guardWrite(req);
+  if (denied) return denied;
+  const db = getD1();
+  const info = await getPageInfo(db, (await ctx.params).key);
+  if (!info) return fail('No such page', 404);
+  const json = await readJson(req);
+  if (!json.ok) return json.res;
+  const body = (json.body ?? {}) as { doc?: unknown; at?: unknown };
+  const when = typeof body.at === 'string' ? Date.parse(body.at) : NaN;
+  if (!Number.isFinite(when)) return fail('Pick a date and time.');
+  const now = Date.now();
+  if (when < now + 60_000) return fail('Pick a time at least a minute from now, or use Publish.');
+  if (when > now + MAX_AHEAD_MS) return fail('Pick a time within the next year.');
+  const v = validateDoc(body.doc, SECTION_DEFS, { strict: true, isImageUrl: (u) => IMAGE_URL.test(u), kind: info.kind, look: checkLook });
+  if (!v.ok) return fail(v.error);
+  if (v.value.look) return fail('This draft also changes the site style. Publish it now, or choose Keep the current style, to schedule it.');
+  const at = new Date(when).toISOString();
+  await scheduleDoc(db, info.key, v.value, at);
+  return ok({ scheduledAt: at });
+}
+
+export async function DELETE(req: Request, ctx: Ctx) {
+  const denied = await guardWrite(req);
+  if (denied) return denied;
+  const info = await getPageInfo(getD1(), (await ctx.params).key);
+  if (!info) return fail('No such page', 404);
+  await cancelSchedule(getD1(), info.key);
+  return ok({ cancelled: true });
+}

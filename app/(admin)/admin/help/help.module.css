@@ -1,0 +1,31 @@
+/* Admin → Help: fold-out topics, readable on a phone. */
+.page { display: grid; gap: 14px; max-width: 760px; padding-bottom: 96px; }
+.topic {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.topic summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 18px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  color: var(--text-strong);
+  cursor: pointer;
+  list-style: none;
+}
+.topic summary::-webkit-details-marker { display: none; }
+.topic summary::after { content: '+'; font: 300 22px var(--font-ui); color: var(--accent-hover); }
+.topic[open] summary::after { content: '\2212'; }
+.topic summary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+.topic > p, .topic > ol { margin: 0; padding: 0 18px 18px; }
+.topic > p + ol { padding-top: 0; }
+.topic ol { padding-left: 38px; display: grid; gap: 8px; }
+.topic a { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.topic strong { color: var(--text-strong); font-weight: 600; }

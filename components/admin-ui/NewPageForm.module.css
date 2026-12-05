@@ -1,0 +1,37 @@
+/* Admin → Pages → New page: the starting layouts, each with a small sketch of its sections. */
+.starters { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.starter {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+}
+.starter:hover { border-color: var(--border-strong); }
+.starter:has(input:checked) { border-color: var(--accent); background: var(--bg-secondary); }
+.starter:has(input:focus-visible) { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.starter input { position: absolute; opacity: 0; pointer-events: none; }
+.starter strong { font-size: 14px; font-weight: 500; color: var(--text-strong); }
+.desc { font-size: 12.5px; line-height: 1.4; color: var(--text-subtle); }
+
+/* The sketch: three bars standing for the starting sections. */
+.sketch { display: grid; gap: 4px; height: 58px; padding: 6px; border: 1px solid var(--border); background: var(--bg-secondary); }
+.sketch i { display: block; background: var(--border-strong); }
+.sketch[data-starter='blank'] { grid-template-rows: 8px 4px 4px; align-content: start; }
+.sketch[data-starter='blank'] i:nth-child(1) { width: 55%; }
+.sketch[data-starter='blank'] i:nth-child(3) { width: 80%; }
+.sketch[data-starter='about'] { grid-template-columns: 2fr 3fr; grid-template-rows: 1fr 8px; }
+.sketch[data-starter='about'] i:nth-child(1) { grid-row: 1; background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.sketch[data-starter='about'] i:nth-child(3) { grid-column: 1 / -1; width: 60%; justify-self: center; }
+.sketch[data-starter='faq'] { grid-template-rows: repeat(3, 1fr); }
+.sketch[data-starter='event'] { grid-template-columns: 3fr 2fr; grid-template-rows: 1fr 10px; }
+.sketch[data-starter='event'] i:nth-child(2) { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.sketch[data-starter='event'] i:nth-child(3) { grid-column: 1 / -1; }
+
+@media (max-width: 720px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,65 @@
+// Templates (Admin → Pages → Templates, and a new site's first Home) must publish exactly as they
+// are, work on any site, and never carry 3D4U's words or another site's photos.
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { validateDoc } from '@/lib/builder/validate';
+import { SECTION_DEFS } from '@/components/site-sections/defs';
+import { TEMPLATES, TEMPLATE_CATEGORIES, isTemplateKey, templateDoc } from '@/components/site-sections/templates';
+import { checkLook } from '@/lib/site-theme';
+import { IMAGE_URL } from '@/lib/catalog-validate';
+import { SITES } from '@/lib/sites';
+import { setSiteKey } from '@/lib/site';
+
+afterEach(() => setSiteKey(undefined));
+
+const images = (v: unknown): string[] =>
+  typeof v === 'string' ? (v.startsWith('/templates/') ? [v] : []) : v && typeof v === 'object' ? Object.values(v).flatMap(images) : [];
+
+describe('templates', () => {
+  for (const t of TEMPLATES) {
+    it(`${t.label} publishes as it is, on any site`, () => {
+      const doc = templateDoc(t.key, 'Corner Bakery');
+      const v = validateDoc(doc, SECTION_DEFS, { strict: true, isImageUrl: (u) => IMAGE_URL.test(u), kind: 'page', look: checkLook });
+      expect(v.ok, v.ok ? '' : v.error).toBe(true);
+      // Nothing is lost in validation, and a designed template brings a look that passes as a site style.
+      if (v.ok) expect(v.value.sections.map((s) => s.id)).toEqual(doc.sections.map((s) => s.id));
+      expect(!!doc.look, 'ownLook').toBe(t.ownLook);
+      if (doc.look) expect(v.ok && v.value.look).toEqual(doc.look);
+      const ids = doc.sections.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      const json = JSON.stringify(doc);
+      expect(json).toContain('Corner Bakery');
+      expect(json).not.toMatch(/3D4U|3D[- ]print|example/i);
+      for (const src of images(doc)) expect(statSync(join('public', src)).isFile(), src).toBe(true);
+      // The gallery card's screenshot (scripts/template-previews.ts) exists for every designed one.
+      if (t.ownLook) expect(statSync(join('public/templates/previews', `${t.key}.webp`)).isFile(), t.key).toBe(true);
+      // Only general sections, plus the shop's product card.
+      for (const s of doc.sections) expect(SECTION_DEFS[s.type].group === 'shop' ? s.type : 'ok').toMatch(/^(ok|menuCard)$/);
+    });
+  }
+
+  it('four designed templates in each kind of business, each with a different look', () => {
+    for (const c of TEMPLATE_CATEGORIES.filter((c) => c.key !== 'simple')) {
+      expect(TEMPLATES.filter((t) => t.category === c.key), c.key).toHaveLength(4);
+    }
+    const looks = TEMPLATES.filter((t) => t.ownLook).map((t) => JSON.stringify(templateDoc(t.key, 'x').look));
+    expect(new Set(looks).size).toBe(looks.length);
+  });
+
+  it('every site starts from a template that exists, or 3D4U’s own Home', () => {
+    for (const s of Object.values(SITES)) expect(s.homeTemplate === null || isTemplateKey(s.homeTemplate), s.key).toBe(true);
+    expect(SITES['3d4u'].homeTemplate).toBeNull();
+  });
+
+  it('a site’s footer line is its own', async () => {
+    const { getSiteMenus, resetMenusCache, DEFAULT_MENUS } = await import('@/lib/site-menus');
+    const empty = { prepare: () => ({ all: async () => ({ results: [] }) }) } as unknown as D1Database;
+    resetMenusCache();
+    expect((await getSiteMenus(empty)).footer.tagline).toBe(DEFAULT_MENUS.footer.tagline);
+    setSiteKey('example');
+    resetMenusCache();
+    expect((await getSiteMenus(empty)).footer.tagline).toBe(SITES.example.footerTagline);
+    resetMenusCache();
+  });
+});

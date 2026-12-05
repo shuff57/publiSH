@@ -1,0 +1,38 @@
+.page {
+  padding-top: 48px;
+  padding-bottom: 80px;
+}
+
+.inner { max-width: 560px; }
+
+.title { margin-bottom: 8px; }
+
+.intro {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin-bottom: 36px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.submit { align-self: flex-start; }
+
+.success {
+  font-size: 14px;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  padding: 16px 0;
+}
+
+@media (max-width: 640px) {
+  .submit {
+    align-self: stretch;
+    width: 100%;
+  }
+}

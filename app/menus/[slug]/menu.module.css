@@ -1,0 +1,24 @@
+.page { padding-top: 28px; padding-bottom: 120px; }
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  margin-bottom: 32px;
+  font: 500 10.5px var(--font-ui);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.back:hover { color: var(--accent-hover); }
+
+.after {
+  max-width: 680px;
+  margin: 36px auto 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--text-muted);
+}
+.after a { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 4px; }

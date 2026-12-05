@@ -1,0 +1,4 @@
+.wrap { display: inline-flex; align-items: center; gap: 6px; line-height: 1; white-space: nowrap; }
+.track { position: relative; display: inline-block; letter-spacing: 2px; color: var(--border-strong); }
+.fill { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: var(--accent-hover); }
+.count { font: 12px var(--font-ui); color: var(--text-muted); letter-spacing: 0; }

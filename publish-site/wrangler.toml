@@ -1,0 +1,18 @@
+#:schema ../node_modules/wrangler/config-schema.json
+# publiSH's own site: worker.js forwards every request to the Worker "publish-demo" (main repo:
+# wrangler.toml [env.showcase], lib/showcase.ts), which draws publiSH's pages and the template demos.
+# It only redirects the old static site's addresses (/gallery/, /view/?t=, /?template=).
+# Deploy publish-demo first (npm run deploy:demo), then this: npm run deploy:publish-site
+name = "publish"
+# Left Hand Dev's account, pinned like the shop Workers.
+account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"
+compatibility_date = "2025-03-01"
+# workers.dev stays on so the page can be checked from networks that filter lefthanddev.com.
+workers_dev = true
+routes = [{ pattern = "publish.lefthanddev.com", custom_domain = true }]
+
+main = "worker.js"
+
+[[services]]
+binding = "DEMO"
+service = "publish-demo"
