@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SITES } from '@/lib/sites';
 import { setSiteKey } from '@/lib/site';
-import { PUBLISH_GALLERY, showcaseAllows, showcaseGate } from '@/lib/showcase';
+import { PUBLISH_GALLERY, showcaseAllows, showcaseGate, withShowcaseAnalytics } from '@/lib/showcase';
+import { publishMetadata } from '@/components/showcase/PublishPage';
 import { TEMPLATES, templateDoc } from '@/components/site-sections/templates';
 import { hasSampleMenu, sampleShopData } from '@/components/site-sections/sample-shop';
 import Demo from '@/app/demo/[key]/page';
@@ -110,5 +111,40 @@ describe('publiSH’s own pages', () => {
     setSiteKey('3d4u');
     const err = await ViewTemplate({ params: Promise.resolve({ key: 'kiln' }) }).then(() => null, (e) => e);
     expect(is404(err)).toBe(true);
+  });
+});
+
+describe('helping people find publiSH', () => {
+  it('serves robots.txt and a sitemap of its own pages', async () => {
+    const robots = showcaseGate(new Request('https://publish.lefthanddev.com/robots.txt'))!;
+    expect(await robots.text()).toContain('Sitemap: https://publish.lefthanddev.com/sitemap.xml');
+    const map = await showcaseGate(new Request('https://publish.lefthanddev.com/sitemap.xml'))!.text();
+    for (const p of ['/', '/templates', '/pricing', '/start']) expect(map).toContain(`<loc>https://publish.lefthanddev.com${p}</loc>`);
+    expect(map).not.toContain('/demo/');
+  });
+
+  it('every page has its own share picture and canonical address', () => {
+    for (const k of ['home', 'templates', 'pricing', 'start'] as const) {
+      const m = publishMetadata(k);
+      const img = (m.openGraph!.images as { url: string }[])[0].url;
+      expect(img).toMatch(/^https:\/\/publish\.lefthanddev\.com\/templates\/publish\/share-[a-z]+\.jpg$/);
+      expect(readFileSync(`public${new URL(img).pathname}`).length).toBeGreaterThan(10000);
+      expect(m.alternates!.canonical).toMatch(/^https:\/\/publish\.lefthanddev\.com\//);
+    }
+  });
+
+  it('allows Cloudflare’s visitor counts on publiSH’s pages, adding only those two sources', () => {
+    const csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com; connect-src 'self' https://api.stripe.com; frame-ancestors 'self'";
+    const out = withShowcaseAnalytics(new Response('x', { headers: { 'content-security-policy': csp } })).headers.get('content-security-policy')!;
+    expect(out).toContain("script-src 'self' 'unsafe-inline' https://js.stripe.com https://static.cloudflareinsights.com;");
+    expect(out).toContain("connect-src 'self' https://api.stripe.com https://cloudflareinsights.com;");
+    expect(out).toContain("frame-ancestors 'self'");
+  });
+
+  it('real sites keep their policy: the worker adds the counts only on the showcase', () => {
+    const worker = readFileSync('custom-worker.js', 'utf8');
+    const showcaseBranch = worker.slice(worker.indexOf('if (site().showcase) {'), worker.indexOf('// What’s new videos') > 0 ? worker.indexOf('// What’s new videos') : worker.indexOf("// What's new videos"));
+    expect(showcaseBranch).toContain('withShowcaseAnalytics(');
+    expect(worker.split('withShowcaseAnalytics(').length - 1).toBe(1);
   });
 });

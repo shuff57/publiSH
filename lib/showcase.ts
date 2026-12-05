@@ -26,10 +26,40 @@ export function showcaseAllows(pathname: string): boolean {
 /** publiSH's own pages (components/showcase/publish-pages.ts). */
 const PUBLISH_PATHS = new Set(['/', '/templates', '/pricing', '/start']);
 
+const ORIGIN = 'https://publish.lefthanddev.com';
+
+/** For search engines: publiSH's own pages. The demos and viewers say noindex themselves. */
+export function showcaseRobots(): string {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`;
+}
+
+export function showcaseSitemap(): string {
+  const urls = [...PUBLISH_PATHS].map((p) => `  <url><loc>${ORIGIN}${p === '/' ? '/' : p}</loc></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+/**
+ * Cloudflare's visitor counts (Web Analytics: no cookies, no personal data) are added to
+ * lefthanddev.com pages by Cloudflare. Every site's Content-Security-Policy blocks them; publiSH's own
+ * site allows them (decided 2026-12-05). Real sites keep theirs, so their privacy policies stay true.
+ */
+export function withShowcaseAnalytics(res: Response): Response {
+  const csp = res.headers.get('content-security-policy');
+  if (!csp) return res;
+  const add = (policy: string, directive: string, source: string) =>
+    policy.includes(`${directive} `) ? policy.replace(new RegExp(`${directive} ([^;]*)`), (_m, v) => `${directive} ${v} ${source}`) : `${policy}; ${directive} 'self' ${source}`;
+  const next = add(add(csp, 'script-src', 'https://static.cloudflareinsights.com'), 'connect-src', 'https://cloudflareinsights.com');
+  const out = new Response(res.body, res);
+  out.headers.set('content-security-policy', next);
+  return out;
+}
+
 /** For custom-worker.js on a showcase Worker: null lets the request through. */
 export function showcaseGate(request: Request): Response | null {
   const { pathname } = new URL(request.url);
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
+  if (pathname === '/robots.txt') return new Response(showcaseRobots(), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (pathname === '/sitemap.xml') return new Response(showcaseSitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8' } });
   if (showcaseAllows(pathname)) return null;
   // A demo page prefetching one of the sample site's links (pages the demo does not have): nothing.
   if (request.headers.has('rsc')) return new Response(null, { status: 204 });

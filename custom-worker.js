@@ -9,7 +9,7 @@ import { gateResponse } from './lib/shop-gate.ts';
 import { assetWithRange } from './lib/asset-range.ts';
 import { publishDueSchedules } from './lib/builder/store.ts';
 import { setSiteKey, site } from './lib/site.ts';
-import { showcaseGate } from './lib/showcase.ts';
+import { showcaseGate, withShowcaseAnalytics } from './lib/showcase.ts';
 
 export * from './.open-next/worker.js';
 
@@ -25,7 +25,7 @@ const worker = {
     if (site().showcase) {
       // publiSH's own icon (Left Hand Dev's) in place of the platform's default one.
       if (/^\/icon\.svg$/.test(new URL(request.url).pathname)) return env.ASSETS.fetch(new URL('/templates/publish/icon.svg', request.url));
-      return showcaseGate(request) ?? handler.fetch(request, env, ctx);
+      return showcaseGate(request) ?? withShowcaseAnalytics(await handler.fetch(request, env, ctx));
     }
     // What's new videos, with byte ranges for iPhone Safari (lib/asset-range.ts).
     const asset = await assetWithRange(request, env.ASSETS);

@@ -12,12 +12,20 @@ import { SHOWCASE_THEME } from '@/lib/showcase';
 // One of publiSH's own pages (components/showcase/publish-pages.ts) on the showcase Worker, with the
 // Try it panel to switch its design and restyle it. The pages have no shop: nothing loads data.
 
+const ORIGIN = 'https://publish.lefthanddev.com';
+/** A picture of each page for link previews (public/templates/publish/share-*.jpg, 1200x630). */
+const SHARE: Record<PublishPageKey, string> = { home: 'home', templates: 'templates', pricing: 'pricing', start: 'home' };
+
 export function publishMetadata(key: PublishPageKey): Metadata {
   const p = PUBLISH_PAGES[key];
+  const title = key === 'home' ? 'publiSH' : `${p.title} | publiSH`;
+  const image = { url: `${ORIGIN}/templates/publish/share-${SHARE[key]}.jpg`, width: 1200, height: 630, alt: `publiSH: ${p.title}` };
   return {
     title: key === 'home' ? { absolute: `publiSH: ${p.title.toLowerCase()}` } : p.title,
     description: p.description,
-    openGraph: { title: key === 'home' ? 'publiSH' : `${p.title} | publiSH`, description: p.description, images: ['/templates/cards/kiln.webp'] },
+    alternates: { canonical: `${ORIGIN}${p.path}` },
+    openGraph: { title, description: p.description, url: `${ORIGIN}${p.path}`, siteName: 'publiSH', type: 'website', images: [image] },
+    twitter: { card: 'summary_large_image', title, description: p.description, images: [image.url] },
   };
 }
 
