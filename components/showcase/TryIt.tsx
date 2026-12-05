@@ -17,6 +17,14 @@ import type { ShopData } from '@/lib/site-pages';
 import { PAIRINGS, PALETTES, SHAPES, paletteOf, themeCss, validateTheme, type SiteTheme } from '@/lib/site-theme';
 import styles from './TryIt.module.css';
 
+/** A template's colours, fonts and buttons, offered in the switcher bar. */
+export interface TemplateLook {
+  key: string;
+  /** Its sample business, as visitors know it from the gallery. */
+  label: string;
+  look: SiteTheme;
+}
+
 export interface Design {
   id: string;
   /** The template it is built from, as a visitor reads it. */
@@ -38,6 +46,8 @@ interface Props {
   ctx?: PageCtx;
   /** For card pictures: no Try it button. */
   hideButton?: boolean;
+  /** publiSH's pages: a bar under the header to switch design and template look in one click. */
+  looks?: TemplateLook[];
 }
 
 const read = (k: string): unknown => {
@@ -67,7 +77,7 @@ function cleanLayout(sec: Section, raw: unknown): Record<string, string> {
   return out;
 }
 
-export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, title, ctx, hideButton }: Props) {
+export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, title, ctx, hideButton, looks }: Props) {
   const [designId, setDesignId] = useState(designs[0].id);
   const [theme, setTheme] = useState<SiteTheme>(baseTheme);
   const [layouts, setLayouts] = useState<Layouts>({});
@@ -153,6 +163,42 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
     <>
       {/* Built only from the fixed palette, font and shape lists (lib/site-theme.ts). */}
       <style id="try-theme" dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />
+      {looks && (
+        <div className={styles.bar} role="region" aria-label="Switch templates">
+          {designs.length > 1 && (
+            <div className={styles.barGroup} role="group" aria-label="Page design">
+              <span className={styles.barLabel}>Layout</span>
+              {designs.map((d) => (
+                <button key={d.id} type="button" aria-pressed={d.id === designId} onClick={() => { setDesignId(d.id); setSelId(null); }}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={`${styles.barGroup} ${styles.barLooks}`} role="group" aria-label="Template look">
+            <span className={styles.barLabel}>Look</span>
+            {[{ key: 'publish', label: 'publiSH', look: baseTheme }, ...looks].map((l) => {
+              const p = paletteOf(l.look.palette);
+              const on = JSON.stringify(theme) === JSON.stringify(l.look);
+              return (
+                <button
+                  key={l.key}
+                  type="button"
+                  className={styles.look}
+                  aria-pressed={on}
+                  title={l.label}
+                  onClick={() => setTheme(l.look)}
+                >
+                  <i style={{ background: p.dark ? `linear-gradient(135deg, ${p.bg} 50%, ${paletteOf(p.dark).bg} 50%)` : p.bg }}>
+                    <b style={{ background: l.look.accent ?? p.accent }} />
+                  </i>
+                  <span>{l.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <PageView
         key={design.id}
         doc={doc}

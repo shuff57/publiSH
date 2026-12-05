@@ -69,7 +69,7 @@ export const PUBLISH_PAGES: Record<PublishPageKey, PublishPage> = {
         id: 'studio',
         label: 'Studio',
         sections: [
-          sec('home-hero', 'hero', { eyebrow: 'Websites for small businesses', title: 'A website for your business, built with you.', text: 'Pick a design. We set it up with your words and photos, host it, and you change it whenever you like.', primary: START, secondary: link('Browse templates', '/templates'), image: card('bakery'), imageAlt: 'The Bakery template, a sample bakery called Rise.' }, { photo: 'beside', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' }),
+          sec('home-hero', 'hero', { eyebrow: 'Websites for small businesses', title: 'A website for your business, built with you.', text: 'Pick a design. We set it up with your words and photos, host it, and you change it whenever you like.', primary: START, secondary: link('Browse templates', '/templates'), image: photo('desk-minimal'), imageAlt: 'A tidy desk with a laptop and a small plant.' }, { photo: 'beside', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' }),
           sec('home-how', 'features', { title: 'How it works', numbered: true, items: HOW }, { columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'soft', spacing: 'L' }),
           sec('home-editor', 'imageText', { title: 'Change it yourself', lede: 'Every word, photo and section is yours to change.', body: 'Press **Try it** at the bottom of this page to change its colours, fonts and layout, the way you would on your own site.', link: link('See the templates', '/templates'), image: EDITOR, imageAlt: 'The page editor: the page’s sections on the left and a live preview of a bakery site on the right.' }, { imageSide: 'right', ratio: 'landscape', valign: 'center', tone: 'plain', spacing: 'L' }),
           sec('home-faq', 'faq', { title: 'Questions', items: QUESTIONS }, { width: 'narrow', tone: 'plain', spacing: 'M' }),
@@ -149,7 +149,7 @@ export const PUBLISH_PAGES: Record<PublishPageKey, PublishPage> = {
         id: 'bakery',
         label: 'Bakery',
         sections: [
-          sec('price-hero', 'hero', { eyebrow: 'Pricing', title: 'Simple plans, no cut of your sales.', text: 'Building is quoted for your site. Hosting is one flat monthly price.', primary: START, secondary: link('See the templates', '/templates'), image: card('roastery'), imageAlt: 'The Coffee roaster template.' }, { photo: 'beside', imageSide: 'left', height: 'M', align: 'left', tone: 'plain', spacing: 'M' }),
+          sec('price-hero', 'hero', { eyebrow: 'Pricing', title: 'Simple plans, no cut of your sales.', text: 'Building is quoted for your site. Hosting is one flat monthly price.', primary: START, secondary: link('See the templates', '/templates'), image: photo('coffee-counter'), imageAlt: 'A coffee shop counter.' }, { photo: 'beside', imageSide: 'left', height: 'M', align: 'left', tone: 'plain', spacing: 'M' }),
           core('price-plans'),
           sec('price-faq', 'faq', { title: 'Questions about pricing', items: [qa('What does building a site cost?', 'It depends on how many pages and products you have, and how much writing you want from us. Tell us about it and we will send a quote.'), qa('Are there card fees?', 'Stripe charges its standard fees on card payments. publiSH takes nothing from your sales.'), qa('Can I change plans?', 'Yes. Move from Site to Shop when you start selling.')] }, { width: 'narrow', tone: 'soft', spacing: 'L' }),
         ],
@@ -185,7 +185,7 @@ export const PUBLISH_PAGES: Record<PublishPageKey, PublishPage> = {
         id: 'mend',
         label: 'Repairs and alterations',
         sections: [
-          sec('contact-hero', 'hero', { eyebrow: 'Start your site', title: 'Tell us about your business.', text: 'A few lines is enough. We reply with questions and a quote.', primary: link('Write to us', '#contact-form-title'), secondary: link('See pricing', '/pricing'), image: card('mend'), imageAlt: 'The Repairs and alterations template.' }, { photo: 'beside', imageSide: 'left', height: 'M', align: 'left', tone: 'plain', spacing: 'M' }),
+          sec('contact-hero', 'hero', { eyebrow: 'Start your site', title: 'Tell us about your business.', text: 'A few lines is enough. We reply with questions and a quote.', primary: link('Write to us', '#contact-form-title'), secondary: link('See pricing', '/pricing'), image: photo('camera-desk'), imageAlt: 'A desk with a camera and a notebook.' }, { photo: 'beside', imageSide: 'left', height: 'M', align: 'left', tone: 'plain', spacing: 'M' }),
           sec('contact-steps', 'features', { title: 'What happens next', numbered: true, items: [item('We read it', 'Every request is read by a person.'), item('A quote', 'A few questions, then a price for building your site.'), item('We build it', 'Usually a few weeks, with you checking along the way.')] }, { columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'soft', spacing: 'L' }),
           sec('contact-form', 'contact', { title: 'Your request', text: '' }, { width: 'narrow', tone: 'plain', spacing: 'L' }),
         ],

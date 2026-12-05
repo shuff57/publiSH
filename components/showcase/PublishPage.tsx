@@ -6,6 +6,7 @@ import TemplatesGrid from './TemplatesGrid';
 import { PUBLISH_PAGES, designDoc, type PublishPageKey } from './publish-pages';
 import { sampleShopData } from '@/components/site-sections/sample-shop';
 import { TEMPLATES, TEMPLATE_CATEGORIES } from '@/components/site-sections/templates';
+import { DESIGNED } from '@/components/site-sections/templates-designed';
 import { SHOWCASE_THEME } from '@/lib/showcase';
 
 // One of publiSH's own pages (components/showcase/publish-pages.ts) on the showcase Worker, with the
@@ -42,6 +43,7 @@ export default function PublishPage({ pageKey, template }: { pageKey: PublishPag
         shop={sampleShopData('', 'publiSH')}
         title={p.title}
         ctx={{ core, ...(picked ? { contactValues: { template: picked.label } } : {}) }}
+        looks={DESIGNED.map((d) => ({ key: d.key, label: d.sample, look: d.look }))}
       />
     </PublishChrome>
   );

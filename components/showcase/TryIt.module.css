@@ -55,6 +55,32 @@
 
 .fab:focus-visible, .icon:focus-visible, .panel button:focus-visible { outline: 2px solid #b48ef0; outline-offset: 2px; }
 
+/* The switcher bar on publiSH's pages: in the page's own colours, under the sticky header. */
+.bar {
+  position: sticky; top: 64px; z-index: 39;
+  display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap;
+  padding: 10px max(16px, calc((100% - 1200px) / 2));
+  background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+  font: 500 13px/1.2 var(--font-ui);
+}
+.barGroup { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Seventeen looks: one row that scrolls sideways inside the bar, never the page. */
+.barLooks { flex: 1 1 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.barLooks .barLabel { position: sticky; left: 0; z-index: 1; padding-right: 6px; background: var(--bg-secondary); }
+.barLabel { margin-right: 4px; font-weight: 650; color: var(--text-muted); }
+.barGroup > button { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+.barGroup > button[aria-pressed='true'] { background: var(--text-strong); border-color: var(--text-strong); color: var(--bg); }
+.barGroup > .look { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; }
+.look i { position: relative; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border-strong); flex: none; }
+.look b { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--bg-raised); }
+.barGroup > button:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .barGroup { flex: none; }
+}
+
 /* Phones (and the phone-size viewer): the panel is a sheet from the bottom. */
 @media (max-width: 640px) {
   .panel { top: auto; width: 100%; max-height: 72vh; border-radius: 18px 18px 0 0; padding-bottom: 32px; box-shadow: 0 -24px 48px -24px rgba(0, 0, 0, 0.6); }
