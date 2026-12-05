@@ -50,7 +50,8 @@
 @media (max-width: 640px) {
   .bar { padding: 10px 16px; }
   .what { flex-basis: 100%; order: 3; font-size: 13px; }
-  .actions { margin-left: auto; }
+  .actions { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .ghost, .cta { min-height: 34px; padding: 0 10px; font-size: 13px; }
   .header, .footer { width: calc(100% - 32px); }
   .nav { gap: 16px; }
 }

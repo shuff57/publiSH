@@ -22,6 +22,7 @@ export default function Viewer({ templateKey, label, sample }: { templateKey: st
           <button type="button" aria-pressed={size === 'desktop'} onClick={() => setSize('desktop')}>Computer</button>
           <button type="button" aria-pressed={size === 'phone'} onClick={() => setSize('phone')}>Phone</button>
         </div>
+        <Link href={`/demo/${templateKey}/edit`} className="btn btn-outline">Try the editor</Link>
         <Link href={`/start?template=${templateKey}`} className="btn">Start with this one</Link>
       </div>
       <div className={styles.stage} data-size={size}>

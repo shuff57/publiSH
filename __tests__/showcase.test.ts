@@ -9,6 +9,8 @@ import { TEMPLATES, templateDoc } from '@/components/site-sections/templates';
 import { hasSampleMenu, sampleShopData } from '@/components/site-sections/sample-shop';
 import Demo from '@/app/demo/[key]/page';
 import ViewTemplate from '@/app/demo/[key]/view/page';
+import SandboxEdit from '@/app/demo/[key]/edit/page';
+import SandboxCanvas from '@/app/demo/[key]/canvas/page';
 import { PUBLISH_PAGES } from '@/components/showcase/publish-pages';
 import { validateDoc } from '@/lib/builder/validate';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
@@ -44,11 +46,11 @@ describe('the demos stay on the demo Worker', () => {
 
 describe('what the demo Worker lets through', () => {
   it('publiSH’s pages, the demos and their viewer, and the files they load', () => {
-    for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
+    for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/demo/kiln/edit', '/demo/kiln/canvas', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
   });
 
   it('nothing of the shop, the admin or the API', () => {
-    for (const p of ['/admin', '/admin/pages/home', '/api/auth/session', '/login', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/edit', '/builder/home', '/whats-new/x.mp4', '/faq']) {
+    for (const p of ['/admin', '/admin/pages/home', '/api/auth/session', '/login', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/admin', '/builder/home', '/whats-new/x.mp4', '/faq']) {
       expect(showcaseAllows(p), p).toBe(false);
       const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`))!;
       expect(r.status, p).toBe(302);
@@ -146,5 +148,23 @@ describe('helping people find publiSH', () => {
     const showcaseBranch = worker.slice(worker.indexOf('if (site().showcase) {'), worker.indexOf('// What’s new videos') > 0 ? worker.indexOf('// What’s new videos') : worker.indexOf("// What's new videos"));
     expect(showcaseBranch).toContain('withShowcaseAnalytics(');
     expect(worker.split('withShowcaseAnalytics(').length - 1).toBe(1);
+  });
+});
+
+describe('the editor sandbox', () => {
+  it('is a 404 on a real site, editor and preview alike', async () => {
+    setSiteKey('3d4u');
+    for (const page of [SandboxEdit({ params: Promise.resolve({ key: 'kiln' }) }), SandboxCanvas({ params: Promise.resolve({ key: 'kiln' }), searchParams: Promise.resolve({}) })]) {
+      expect(is404(await page.then(() => null, (e) => e))).toBe(true);
+    }
+  });
+
+  it('opens for every template on the showcase, and not for unknown ones', async () => {
+    setSiteKey('showcase');
+    for (const t of TEMPLATES) {
+      expect(await SandboxEdit({ params: Promise.resolve({ key: t.key }) }), t.key).toBeTruthy();
+      expect(await SandboxCanvas({ params: Promise.resolve({ key: t.key }), searchParams: Promise.resolve({}) }), t.key).toBeTruthy();
+    }
+    expect(is404(await SandboxEdit({ params: Promise.resolve({ key: 'nope' }) }).then(() => null, (e) => e))).toBe(true);
   });
 });

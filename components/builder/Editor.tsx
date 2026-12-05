@@ -33,6 +33,7 @@ import { KEEP_VERSIONS, type PageVersion } from '@/lib/builder/store';
 import type { FromCanvas, ToCanvas } from './Canvas';
 import { Field, Segmented, type FieldEnv, type ImageFieldProps } from './Fields';
 import TemplateGallery, { type GalleryTemplate } from './TemplateGallery';
+import { apiStore, type EditorStore } from './editor-store';
 import styles from './Editor.module.css';
 
 export interface EditorProps {
@@ -76,6 +77,12 @@ export interface EditorProps {
   templates?: GalleryTemplate[];
   /** The kinds of business the gallery groups templates into. */
   templateCategories?: { key: string; label: string }[];
+  /** Where the page is kept. Missing: the admin API at `api` (publiSH's sandbox keeps it in the tab). */
+  store?: EditorStore;
+  /** The back link's words (default "Pages"). */
+  backLabel?: string;
+  /** Show "View page" (default true; publiSH's sandbox has no live page to open). */
+  viewLink?: boolean;
 }
 
 // ── Undo history ─────────────────────────────────────────────────────────────────────────────
@@ -169,6 +176,7 @@ function Row({ s, name, selected, locked, onSelect, onToggle }: { s: Section; na
  */
 export default function Editor(props: EditorProps) {
   const { defs, initial, api } = props;
+  const store = useMemo(() => props.store ?? apiStore(api), [props.store, api]);
   const start = initial.draft ?? initial.published ?? initial.builtIn;
   const [h, dispatch] = useReducer(history, { past: [], doc: start, future: [], lastKey: null, lastAt: 0 });
   const doc = h.doc;
@@ -308,9 +316,7 @@ export default function Editor(props: EditorProps) {
       setSaving('saving');
       const sent = doc;
       try {
-        const res = await fetch(api, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: sent }) });
-        const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-        if (!res.ok || !json.success) throw new Error(json.error || 'Could not save the draft');
+        await store.saveDraft(sent);
         savedRef.current = sent;
         setSaving('idle');
         setStatus({ tone: 'ok', text: 'Draft saved' });
@@ -320,7 +326,7 @@ export default function Editor(props: EditorProps) {
       }
     }, 900);
     return () => clearTimeout(t);
-  }, [doc, api]);
+  }, [doc, store]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -485,9 +491,7 @@ export default function Editor(props: EditorProps) {
     setPublishing(true);
     setStatus({ tone: 'info', text: 'Publishing…' });
     try {
-      const res = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc }) });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { versions: PageVersion[] } };
-      if (!res.ok || !json.success) throw new Error(json.error || 'Could not publish');
+      const json = { data: await store.publish(doc) };
       if (doc.look) {
         // The look is now the site style; the page itself keeps none. The preview reloads in the new style.
         const { look: _applied, ...rest } = doc;
@@ -498,7 +502,7 @@ export default function Editor(props: EditorProps) {
         frameRef.current?.contentWindow?.location.reload();
         setSaving('idle');
         if (json.data?.versions) setVersions(json.data.versions);
-        setStatus({ tone: 'ok', text: 'Published, with the new site style.' });
+        setStatus({ tone: 'ok', text: props.publishNote ? `Published, with the new site style. ${props.publishNote}` : 'Published, with the new site style.' });
         props.onPublished?.();
         return;
       }
@@ -533,9 +537,7 @@ export default function Editor(props: EditorProps) {
     setScheduling(true);
     setSchedError('');
     try {
-      const res = await fetch(`${api}/schedule`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc, at: new Date(ms).toISOString() }) });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { scheduledAt: string } };
-      if (!res.ok || !json.success || !json.data) throw new Error(json.error || 'Could not schedule');
+      const json = { data: await store.schedule(doc, new Date(ms).toISOString()) };
       setSchedule({ doc, at: json.data.scheduledAt });
       schedRef.current?.close();
       setStatus({ tone: 'ok', text: `Scheduled for ${when(json.data.scheduledAt)}. Visitors see this version then.` });
@@ -549,9 +551,9 @@ export default function Editor(props: EditorProps) {
   async function cancelScheduled() {
     if (!window.confirm('Cancel the scheduled version? Your draft stays as it is.')) return;
     setScheduling(true);
-    const res = await fetch(`${api}/schedule`, { method: 'DELETE' });
+    const ok = await store.unschedule().then(() => true, () => false);
     setScheduling(false);
-    if (!res.ok) {
+    if (!ok) {
       setSchedError('Could not cancel the schedule');
       return;
     }
@@ -566,8 +568,7 @@ export default function Editor(props: EditorProps) {
       ? 'Throw away the changes you have not published? The page goes back to what visitors see now.'
       : 'Throw away your changes? The page goes back to how it started.';
     if (!window.confirm(ask)) return;
-    const res = await fetch(api, { method: 'DELETE' });
-    if (!res.ok) {
+    if (!(await store.discard().then(() => true, () => false))) {
       setStatus({ tone: 'error', text: 'Could not discard the draft' });
       return;
     }
@@ -581,9 +582,7 @@ export default function Editor(props: EditorProps) {
   async function loadVersion(id: number | 'builtin') {
     let next: PageDoc | null = id === 'builtin' ? initial.builtIn : null;
     if (id !== 'builtin') {
-      const res = await fetch(`${api}/versions/${id}`);
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean; data?: PageDoc };
-      next = json.success && json.data ? json.data : null;
+      next = await store.version(id).catch(() => null);
     }
     histRef.current?.close();
     if (!next) {
@@ -620,7 +619,7 @@ export default function Editor(props: EditorProps) {
       {/* ── Top bar ── */}
       <header className={styles.bar}>
         <Link href={props.backHref} className={styles.back}>
-          <ArrowLeft size={14} aria-hidden="true" /> Pages
+          <ArrowLeft size={14} aria-hidden="true" /> {props.backLabel ?? 'Pages'}
         </Link>
         <h1 className={styles.pageName}>
           {props.pageName}
@@ -656,7 +655,7 @@ export default function Editor(props: EditorProps) {
         </div>
         <span className={styles.status} data-tone={saving === 'error' ? 'error' : status?.tone} role="status" aria-live="polite">{saveLabel}</span>
         <div className={styles.barActions}>
-          {(published || !props.notLive) && (
+          {props.viewLink !== false && (published || !props.notLive) && (
             <a href={props.pagePath} target="_blank" rel="noreferrer" className={styles.ghost}>View page</a>
           )}
           {!same(doc, live ?? initial.builtIn) && (

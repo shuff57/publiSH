@@ -69,6 +69,7 @@ export default function DemoSite({ name, label, templateKey, category, framed, c
           </p>
           <div className={styles.actions}>
             <a href="/templates" target="_top" className={styles.ghost}>All templates</a>
+            <a href={`/demo/${encodeURIComponent(templateKey)}/edit`} target="_top" className={styles.ghost}>Try the editor</a>
             <a href={`/start?template=${encodeURIComponent(templateKey)}`} target="_top" className={styles.cta}>Start with this one</a>
           </div>
         </div>

@@ -17,7 +17,7 @@ export const PUBLISH_GALLERY = 'https://publish.lefthanddev.com/templates';
 export function showcaseAllows(pathname: string): boolean {
   return (
     PUBLISH_PATHS.has(pathname.replace(/(.)\/$/, '$1')) ||
-    /^\/demo\/[a-z0-9-]+(\/view)?\/?$/.test(pathname) ||
+    /^\/demo\/[a-z0-9-]+(\/(view|edit|canvas))?\/?$/.test(pathname) ||
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/templates/')
   );
