@@ -64,6 +64,11 @@ export interface SiteConfig {
   /** The form's send button. Missing: "Send message". */
   contactButton?: string;
   /**
+   * Ask AI credits a month (lib/ai/credits.ts): Site plan 500, Shop plan 1,500. 0 or missing: Ask AI is
+   * off for this site.
+   */
+  aiCredits?: number;
+  /**
    * Where a fresh Home page starts (components/site-sections/templates.ts, a TEMPLATES key). Null:
    * 3D4U's own built-in Home. The owner can switch any page to another template in the editor.
    */
@@ -94,6 +99,8 @@ export const SITES = {
       { name: 'needed', label: 'Needed by', type: 'date' },
     ],
     contactButton: 'Send to the maker',
+    // TODO(owner): Shop plan, 1500, once Ask AI is switched on for 3D4U (decided 2026-12-05: not yet).
+    aiCredits: 0,
     homeTemplate: null,
     footerTagline: 'A small seasonal menu, bespoke pieces and repairs. Each one finished by hand.',
     legal: {

@@ -162,9 +162,10 @@ binding = "IMG"
 name = "EMAIL"
 
 # ---------------------------------------------------------------------------
-# publiSH's template demos (lib/showcase.ts): Worker "publish-demo", the same build with SITE=showcase.
-# No database, bucket, secrets, cron or route: publiSH's own Worker (publish-site/) forwards
-# publish.lefthanddev.com/demo/* to it through a service binding.
+# publiSH's own site and template demos (lib/showcase.ts): Worker "publish-demo", the same build with
+# SITE=showcase. publiSH's own Worker (publish-site/) forwards publish.lefthanddev.com to it through a
+# service binding. No bucket or route. Its small D1 only counts the editor sandbox's Ask AI requests
+# (rate_limits), purged daily by the cron; its one secret is AI_API_KEY (wrangler secret put AI_API_KEY --env showcase).
 #   bash scripts/deploy-demo.sh
 # Not a "-staging" env, so `deploy-staging.sh all` never touches it.
 # ---------------------------------------------------------------------------
@@ -174,7 +175,7 @@ workers_dev = true
 routes = []
 
 [env.showcase.triggers]
-crons = []
+crons = ["41 4 * * *"]
 
 [env.showcase.observability]
 enabled = true
@@ -187,3 +188,9 @@ binding = "ASSETS"
 SITE = "showcase"
 SHOP_ENV = "showcase"
 NEXT_PUBLIC_SITE_URL = "https://publish.lefthanddev.com"
+
+# Created 2026-12-05 (wrangler d1 create publish-demo --location wnam).
+[[env.showcase.d1_databases]]
+binding = "DB"
+database_name = "publish-demo"
+database_id = "495280c6-05e6-4e3f-9088-c0e2eda9d693"

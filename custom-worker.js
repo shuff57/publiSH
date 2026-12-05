@@ -45,7 +45,12 @@ const worker = {
   },
   async scheduled(_event, env, ctx) {
     setSiteKey(env.SITE);
-    if (site().showcase) return; // nothing to do without a database
+    // publiSH's Worker keeps only the sandbox's Ask AI counters (lib/rate-limit.ts): drop old ones.
+    if (site().showcase) {
+      const cutoff = Math.floor(Date.now() / 1000) - 2 * 24 * 60 * 60;
+      ctx.waitUntil(env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(cutoff).run().catch((err) => console.error('[showcase] purge failed', err)));
+      return;
+    }
     // Page builder: scheduled pages whose time has passed (normally published by the first visitor).
     ctx.waitUntil(
       publishDueSchedules(env.DB).then(

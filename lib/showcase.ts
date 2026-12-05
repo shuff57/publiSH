@@ -57,6 +57,8 @@ export function withShowcaseAnalytics(res: Response): Response {
 /** For custom-worker.js on a showcase Worker: null lets the request through. */
 export function showcaseGate(request: Request): Response | null {
   const { pathname } = new URL(request.url);
+  // The editor sandbox's Ask AI (app/api/sandbox/ai) is the only thing that takes a POST.
+  if (request.method === 'POST' && pathname === '/api/sandbox/ai') return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
   if (pathname === '/robots.txt') return new Response(showcaseRobots(), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   if (pathname === '/sitemap.xml') return new Response(showcaseSitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8' } });

@@ -39,6 +39,9 @@ export const RATE_POLICIES = {
   adminPassword: { limit: 10, windowSec: 60 * 60 },
   // every NextAuth POST (sign-out, provider start, callbacks) except the credentials guesses, which loginAllowed covers
   authRoutes: { limit: 120, windowSec: 60 * 60 },
+  // Ask AI in publiSH's public editor sandbox (decided 2026-12-05): 3 a day per visitor, 300 a day in all.
+  sandboxAi: { limit: 3, windowSec: 24 * 60 * 60 },
+  sandboxAiAll: { limit: 300, windowSec: 24 * 60 * 60 },
 } as const satisfies Record<string, RatePolicy>;
 
 export type RatePolicyName = keyof typeof RATE_POLICIES;

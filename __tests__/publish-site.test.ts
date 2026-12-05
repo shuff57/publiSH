@@ -60,14 +60,14 @@ describe('the publiSH Worker', () => {
     expect(toml).not.toContain('[assets]');
   });
 
-  it('the demo Worker has no database, bucket, cron or route, and staging deploys never reach it', () => {
+  it('the demo Worker has its own small database, no bucket, mail or route, and staging deploys never reach it', () => {
     const toml = readFileSync('wrangler.toml', 'utf8');
     const block = toml.slice(toml.indexOf('[env.showcase]'));
     expect(block).toMatch(/^name = "publish-demo"$/m);
     expect(block).toMatch(/^SITE = "showcase"$/m);
     expect(block).toMatch(/^routes = \[\]$/m);
-    expect(block).toMatch(/^crons = \[\]$/m);
-    expect(block).not.toMatch(/d1_databases|r2_buckets|send_email/);
+    expect(block).toMatch(/^database_name = "publish-demo"$/m);
+    expect(block).not.toMatch(/r2_buckets|send_email|database_name = "3d4u/);
     // deploy-staging.sh `all` deploys only envs named <key>-staging.
     expect(/^\[env\.([a-z0-9-]+)-staging\]$/m.test('[env.showcase]')).toBe(false);
   });

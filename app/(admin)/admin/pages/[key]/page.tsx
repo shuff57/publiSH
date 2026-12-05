@@ -7,6 +7,9 @@ import PageEditor from '@/components/site-sections/PageEditor';
 import { previewCtx, viewPath } from '@/lib/preview-context';
 import { TEMPLATES, TEMPLATE_CATEGORIES, templateDoc } from '@/components/site-sections/templates';
 import { site } from '@/lib/site';
+import { getCredits } from '@/lib/ai/credits';
+import { aiReady } from '@/lib/ai/client';
+import { PAGE_COST } from '@/lib/ai/page-edit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +23,9 @@ export default async function EditPage({ params }: { params: Promise<{ key: stri
   const info = await getPageInfo(db, (await params).key);
   if (!info) notFound();
   resetMenusCache();
-  const [state, builtIn, own, ctx, menus] = await Promise.all([getPageState(db, info.key), originalDoc(db, info), listCustomPages(db), previewCtx(db, info), getSiteMenus(db)]);
+  const [state, builtIn, own, ctx, menus, credits] = await Promise.all([getPageState(db, info.key), originalDoc(db, info), listCustomPages(db), previewCtx(db, info), getSiteMenus(db), getCredits(db)]);
+  // Ask AI: only on sites whose plan includes it (lib/sites.ts aiCredits) and with the AI key set.
+  const ai = credits.limit > 0 && aiReady() ? { endpoint: '/api/admin/ai/page', credits: { left: credits.left, limit: credits.limit }, cost: PAGE_COST } : undefined;
   return (
     <PageEditor
       // A fresh editor when the page is taken off the site or put back (Page settings → Unpublish).
@@ -31,6 +36,7 @@ export default async function EditPage({ params }: { params: Promise<{ key: stri
       api={`/api/admin/pages/${info.key}`}
       canvasUrl={`/builder/${info.key}`}
       backHref="/admin/pages"
+      ai={ai}
       initial={{ ...state, builtIn }}
       // Ordinary pages (Home, the maker, pages the owner made) can switch to a ready-made design.
       templates={info.kind === 'page' ? TEMPLATES.map((t) => ({ ...t, doc: templateDoc(t.key, site().name), preview: t.ownLook ? `/templates/previews/${t.key}.webp` : undefined })) : undefined}

@@ -4,6 +4,7 @@ import SandboxEditor from '@/components/showcase/SandboxEditor';
 import { TEMPLATES, TEMPLATE_CATEGORIES, templateDoc } from '@/components/site-sections/templates';
 import { site } from '@/lib/site';
 import { themeCss } from '@/lib/site-theme';
+import { aiReady } from '@/lib/ai/client';
 
 // publiSH's editor sandbox: the real page editor on one template's sample site, kept only in the
 // visitor's browser tab (components/showcase/SandboxEditor.tsx). Showcase Worker only.
@@ -32,7 +33,7 @@ export default async function SandboxEdit({ params }: { params: Promise<{ key: s
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CHROME }} />
-      <SandboxEditor templateKey={t.key} label={t.label} name={name} doc={doc} templates={templates} categories={TEMPLATE_CATEGORIES} photos={photos} />
+      <SandboxEditor templateKey={t.key} label={t.label} name={name} doc={doc} templates={templates} categories={TEMPLATE_CATEGORIES} photos={photos} ai={aiReady()} />
     </>
   );
 }

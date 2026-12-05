@@ -109,9 +109,11 @@ interface Props {
   templates: GalleryTemplate[];
   categories: { key: string; label: string }[];
   photos: string[];
+  /** Ask AI is set up on this Worker (its AI_API_KEY secret). */
+  ai: boolean;
 }
 
-export default function SandboxEditor({ templateKey, label, name, doc, templates, categories, photos }: Props) {
+export default function SandboxEditor({ templateKey, label, name, doc, templates, categories, photos, ai }: Props) {
   // What this tab already did here: drawn after loading, so the server's first paint never differs.
   const [saved, setSaved] = useState<{ draft: PageDoc | null; published: PageDoc } | null>(null);
   useEffect(() => {
@@ -155,6 +157,7 @@ export default function SandboxEditor({ templateKey, label, name, doc, templates
           store={store}
           backLabel="Sample"
           viewLink={false}
+          ai={ai ? { endpoint: '/api/sandbox/ai', note: 'Three AI edits a day on the sample. Your own plan comes with hundreds a month.' } : undefined}
         />
       )}
     </>

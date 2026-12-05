@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import ProductAi from './ProductAi';
 import { ArrowLeft, Plus, X } from '@phosphor-icons/react';
 import PhotoPicker from './PhotoPicker';
 import type { Menu, Piece, StockKind } from '@/lib/catalog-types';
@@ -27,13 +28,15 @@ interface Props {
   piece?: Piece;
   /** Menu to preselect for a new piece (from ?menu= on the list page). */
   defaultMenuId?: number | null;
+  /** Ask AI credits this month, when the site's plan includes Ask AI. */
+  aiCredits?: { left: number; limit: number } | null;
 }
 
 type SizeRow = { label: string; note: string; priceDelta: string };
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
-export default function PieceForm({ menus, piece, defaultMenuId }: Props) {
+export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Props) {
   const router = useRouter();
   const editing = Boolean(piece);
   const initialMenu = piece?.menuId ?? defaultMenuId ?? menus.find((m) => m.status === 'current')?.id ?? null;
@@ -195,6 +198,16 @@ export default function PieceForm({ menus, piece, defaultMenuId }: Props) {
           <textarea id="pf-story" className={ui.textarea} value={story} onChange={(e) => setStory(e.target.value)} maxLength={2000} />
           <p className={ui.help}>A few sentences: how it is made, what makes it special, how to use it.</p>
         </div>
+        {aiCredits && (
+          <ProductAi
+            credits={aiCredits}
+            input={{ name, course, material, short, story }}
+            onWrite={(t) => {
+              setShort(t.short);
+              setStory(t.story);
+            }}
+          />
+        )}
       </section>
 
       <section className={ui.section} aria-labelledby="sec-menu">

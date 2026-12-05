@@ -34,6 +34,7 @@ import type { FromCanvas, ToCanvas } from './Canvas';
 import { Field, Segmented, type FieldEnv, type ImageFieldProps } from './Fields';
 import TemplateGallery, { type GalleryTemplate } from './TemplateGallery';
 import { apiStore, type EditorStore } from './editor-store';
+import AskAi, { type AiSetup } from './AskAi';
 import styles from './Editor.module.css';
 
 export interface EditorProps {
@@ -83,6 +84,8 @@ export interface EditorProps {
   backLabel?: string;
   /** Show "View page" (default true; publiSH's sandbox has no live page to open). */
   viewLink?: boolean;
+  /** Ask AI (components/builder/AskAi.tsx). Missing: no Ask AI button. */
+  ai?: AiSetup;
 }
 
 // ── Undo history ─────────────────────────────────────────────────────────────────────────────
@@ -645,6 +648,21 @@ export default function Editor(props: EditorProps) {
             <button type="button" className={styles.iconBtn} onClick={() => { setTplOpen(true); tplRef.current?.showModal(); }} aria-label="Templates" aria-haspopup="dialog" title="Templates">
               <SquaresFour size={18} />
             </button>
+          )}
+          {props.ai && (
+            <AskAi
+              ai={props.ai}
+              doc={doc}
+              kind={props.pageKind}
+              selected={(() => {
+                const sec = selected ? doc.sections.find((x) => x.id === selected) : undefined;
+                return sec ? { id: sec.id, name: sectionName(sec, defs) } : null;
+              })()}
+              onResult={(next, summary) => {
+                commit(next);
+                setStatus({ tone: 'info', text: `${summary} It is in your draft; Undo takes it back.` });
+              }}
+            />
           )}
           <button type="button" className={styles.iconBtn} onClick={() => {
               setHistOpen(true);
