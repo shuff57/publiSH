@@ -92,3 +92,12 @@ Every photo in `photos/` is CC0 (public domain dedication) from StockSnap.io, fo
 - `photos/gig-pedals.webp`: "Stage Concert", CC0, https://stocksnap.io/photo/stage-concert-TRH6XJQVOT
 - `photos/desk-minimal.webp`: "Minimal Office", CC0, https://stocksnap.io/photo/minimal-office-SNJ2HCU9HX
 - `photos/market-truck.webp`: "Carnival Carousel", CC0, https://stocksnap.io/photo/carnival-carousel-N0KS0SFLO2
+- `photos/wood-stool.webp`: "Stool Bar", CC0, https://stocksnap.io/photo/stool-bar-4QXLX5ZULO
+- `photos/wood-spoon.webp`: "Wooden Spoon", CC0, https://stocksnap.io/photo/wooden-spoon-8M7MVSJMUK
+- `photos/wood-shavings.webp`: "Wood Shavings", CC0, https://stocksnap.io/photo/wood-shavings-AFAA384FDE
+- `photos/wood-board.webp`: "Wooden Bowl", CC0, https://stocksnap.io/photo/wooden-bowl-AMW6XPP8AT
+- `photos/wood-calipers.webp`: "Calipers Carpenter", CC0, https://stocksnap.io/photo/calipers-carpenter-GWIDWSKJJJ
+- `photos/wood-planks.webp`: "Rustic Wood", CC0, https://stocksnap.io/photo/rustic-wood-INFS5SF1MG
+- `photos/wood-bowl.webp`: "Wooden Bowl", CC0, https://stocksnap.io/photo/wooden-bowl-TIERIRY9RY
+- `photos/wood-workshop.webp`: "Carpenter Workshop", CC0, https://stocksnap.io/photo/carpenter-workshop-YPM6VH3FCW
+- `photos/wood-hands.webp`: "Carpenter Working", CC0, https://stocksnap.io/photo/carpenter-working-ZMQNOXQMZO

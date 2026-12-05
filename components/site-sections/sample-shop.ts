@@ -12,6 +12,8 @@ interface SampleMenu {
   note: string;
   accent: string;
   courses: { name: string; items: Item[] }[];
+  /** Earlier menus, for templates with a Past menus section. */
+  past?: { title: string; served: string; accent: string; cover: string; pieceCount: number }[];
 }
 
 const SAMPLE_MENUS: Record<string, SampleMenu> = {
@@ -63,6 +65,21 @@ const SAMPLE_MENUS: Record<string, SampleMenu> = {
     courses: [
       { name: 'Single origin', items: [['Huila, Colombia', 'Caramel, red apple, cocoa', 18, 'coffee-beans'], ['Sidamo, Ethiopia', 'Blueberry, jasmine, lemon', 21, 'coffee-pour']] },
       { name: 'Blends and gear', items: [['House espresso', 'Dark chocolate and hazelnut', 16, 'coffee-latte'], ['Pour-over kit', 'Dripper, filters and a bag of beans', 48, 'coffee-hand']] },
+    ],
+  },
+  grain: {
+    title: 'The Winter Bench',
+    served: 'December to February',
+    note: 'Made from one walnut and two oaks that came down nearby. When a board is gone, it is gone.',
+    accent: '#C8A45A',
+    courses: [
+      { name: 'For the kitchen', items: [['Carved spoon', 'Cherry, oiled, one of a kind', 28, 'wood-spoon'], ['Serving bowl', 'Turned from a single block of walnut', 95, 'wood-bowl']] },
+      { name: 'For the home', items: [['Drawer pulls', 'A set of four, turned to match', 48, 'wood-calipers'], ['Workshop stool', 'Oak legs, painted feet', 180, 'wood-stool'], ['Wall shelf', 'Reclaimed oak, hidden brackets', 140, 'wood-planks']] },
+      { name: 'Signature', items: [['The Long Board', 'End-grain serving board with a bowl and spoon', 240, 'wood-board']] },
+    ],
+    past: [
+      { title: 'The Autumn Bench', served: 'September to November', accent: '#B4753A', cover: 'wood-workshop', pieceCount: 7 },
+      { title: 'The Summer Bench', served: 'June to August', accent: '#8FA35A', cover: 'wood-shavings', pieceCount: 5 },
     ],
   },
   shop: {
@@ -119,5 +136,17 @@ export function sampleShopData(key: string, brand: string): ShopData {
         pieces: courses.flatMap((c) => c.pieces),
       }
     : null;
-  return { view, ratings: {}, shop: { average: 0, count: 0 }, quotes: [], orders: 0, soldMin: Number.MAX_SAFE_INTEGER, past: [], brand, sample: true };
+  const past = (m?.past ?? []).map((p, i) => ({
+    id: 100 + i,
+    slug: `sample-past-${i + 1}`,
+    title: p.title,
+    served: p.served,
+    status: 'past' as const,
+    accent: p.accent,
+    note: '',
+    cover: `/templates/photos/${p.cover}.webp`,
+    courses: [],
+    pieceCount: p.pieceCount,
+  }));
+  return { view, ratings: {}, shop: { average: 0, count: 0 }, quotes: [], orders: 0, soldMin: Number.MAX_SAFE_INTEGER, past, brand, sample: true };
 }

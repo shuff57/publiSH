@@ -33,7 +33,7 @@ const SITES_FILE = 'lib/sites.ts';
 const WRANGLER_FILE = 'wrangler.toml';
 /** components/site-sections/templates.ts TEMPLATES keys (__tests__/new-site.test.ts keeps them equal). */
 export const TEMPLATE_KEYS = [
-  'kiln', 'pantry', 'greenhouse', 'spoke', 'bakery', 'roastery', 'streetfood', 'winebar',
+  'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'bakery', 'roastery', 'streetfood', 'winebar',
   'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight',
   'shop', 'studio', 'portfolio', 'local', 'soon',
 ];

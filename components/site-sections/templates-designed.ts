@@ -91,6 +91,25 @@ export const DESIGNED: DesignedTemplate[] = [
       sec('spoke-cta', 'cta', { title: 'Bring it in', text: 'Walk-ins welcome. Booked services jump the queue.', primary: link('Book a service', '/custom#form'), secondary: link() }, { align: 'left', tone: 'plain', spacing: 'L' }),
     ],
   },
+  {
+    // Inspired by 3D4U's own home page (a seasonal menu of pieces, the maker, past menus), for any maker
+    // who sells in seasons. Its own business, words, photos and look.
+    key: 'grain',
+    label: 'Woodworker',
+    category: 'shops',
+    sample: 'Grain & Gather',
+    description: 'Candle-lit and printed: a seasonal menu of pieces with prices, a closer look, the maker’s bench, past menus.',
+    look: look('ink', 'editorial', 'soft'),
+    build: (name) => [
+      sec('grain-hero', 'menuHero', { button: 'See the menu', betweenTitle: 'A new menu is on the bench', betweenText: 'The next season’s pieces are being made. The past menus are still here to browse.' }, { imageSide: 'right', height: 'L', tone: 'plain', spacing: 'M' }),
+      sec('grain-menu', 'menuCard', {}, { tone: 'glow', spacing: 'L' }),
+      sec('grain-uses', 'features', { title: `What ${name} makes`, numbered: false, items: [item('For the kitchen', 'Boards, bowls and spoons made to be used every day.', '', link('See the menu', '/#menu')), item('Commissions', 'A shelf, a stool or a table, made to fit.', '', link('Ask about one', '/custom')), item('Repairs', 'A wobbly chair or a split board, put right.', '', link('Ask about a repair', '/custom?topic=repair')), item('Gifts', 'Each piece can carry a name or a date.', '', link('This season', '/#menu'))] }, { columns: '4', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'L' }),
+      sec('grain-gallery', 'pieceGallery', { title: 'A closer look' }, { tone: 'plain', spacing: 'M' }),
+      sec('grain-maker', 'imageText', { title: 'One bench, one pair of hands', lede: 'Every piece starts as a rough board.', body: 'Say where the wood comes from, how long a piece takes and what you will not make. Replace this photo with one of your own bench.', link: link('Meet the maker', '/maker'), image: ph('wood-hands'), imageAlt: 'Hands planing a board at a workbench' }, { imageSide: 'left', ratio: 'portrait', valign: 'center', tone: 'soft', spacing: 'L' }),
+      sec('grain-quote', 'quote', { text: 'It has been on the table every day for a year, and it only looks better.', cite: 'A buyer', primary: link(), secondary: link() }, { textSize: 'M', align: 'center', tone: 'plain', spacing: 'L' }),
+      sec('grain-past', 'pastMenus', { title: 'Past menus', linkLabel: 'All past menus' }, { tone: 'plain', spacing: 'L' }),
+    ],
+  },
 
   // ── Food and drink ────────────────────────────────────────────────────────────────────────
   {

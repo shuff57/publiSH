@@ -9,6 +9,7 @@ import { TEMPLATES, TEMPLATE_CATEGORIES, isTemplateKey, templateDoc } from '@/co
 import { checkLook } from '@/lib/site-theme';
 import { IMAGE_URL } from '@/lib/catalog-validate';
 import { SITES } from '@/lib/sites';
+import { hasSampleMenu } from '@/components/site-sections/sample-shop';
 import { setSiteKey } from '@/lib/site';
 
 afterEach(() => setSiteKey(undefined));
@@ -34,14 +35,16 @@ describe('templates', () => {
       for (const src of images(doc)) expect(statSync(join('public', src)).isFile(), src).toBe(true);
       // The gallery card's screenshot (scripts/template-previews.ts) exists for every designed one.
       if (t.ownLook) expect(statSync(join('public/templates/previews', `${t.key}.webp`)).isFile(), t.key).toBe(true);
-      // Only general sections, plus the shop's product card.
-      for (const s of doc.sections) expect(SECTION_DEFS[s.type].group === 'shop' ? s.type : 'ok').toMatch(/^(ok|menuCard)$/);
+      // Only general sections, plus the shop's menu sections, which every site has and which show
+      // sample products beside the sample business (components/site-sections/sample-shop.ts).
+      for (const s of doc.sections) expect(SECTION_DEFS[s.type].group === 'shop' ? s.type : 'ok').toMatch(/^(ok|menuCard|menuHero|pieceGallery|pastMenus)$/);
+      if (doc.sections.some((s) => SECTION_DEFS[s.type].group === 'shop')) expect(hasSampleMenu(t.key), `${t.key} sample menu`).toBe(true);
     });
   }
 
-  it('four designed templates in each kind of business, each with a different look', () => {
+  it('at least four designed templates in each kind of business, each with a different look', () => {
     for (const c of TEMPLATE_CATEGORIES.filter((c) => c.key !== 'simple')) {
-      expect(TEMPLATES.filter((t) => t.category === c.key), c.key).toHaveLength(4);
+      expect(TEMPLATES.filter((t) => t.category === c.key).length, c.key).toBeGreaterThanOrEqual(4);
     }
     const looks = TEMPLATES.filter((t) => t.ownLook).map((t) => JSON.stringify(templateDoc(t.key, 'x').look));
     expect(new Set(looks).size).toBe(looks.length);
