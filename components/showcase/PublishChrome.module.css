@@ -15,4 +15,4 @@
   .link[href='/templates'] { display: inline; }
 }
 /* Small lines above headings take the accent here (on creators' sites they take the menu's colour). */
-.page { --season: var(--accent-hover); }
+.page { --season: var(--accent-hover); --season-text: var(--accent-hover); }

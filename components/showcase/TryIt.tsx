@@ -46,7 +46,7 @@ interface Props {
   ctx?: PageCtx;
   /** For card pictures: no Try it button. */
   hideButton?: boolean;
-  /** publiSH's pages: a bar under the header to switch design and template look in one click. */
+  /** publiSH's pages: layout buttons beside Try it, and these templates' looks in the panel. */
   looks?: TemplateLook[];
 }
 
@@ -163,42 +163,6 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
     <>
       {/* Built only from the fixed palette, font and shape lists (lib/site-theme.ts). */}
       <style id="try-theme" dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />
-      {looks && (
-        <div className={styles.bar} role="region" aria-label="Switch templates">
-          {designs.length > 1 && (
-            <div className={styles.barGroup} role="group" aria-label="Page design">
-              <span className={styles.barLabel}>Layout</span>
-              {designs.map((d) => (
-                <button key={d.id} type="button" aria-pressed={d.id === designId} onClick={() => { setDesignId(d.id); setSelId(null); }}>
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className={`${styles.barGroup} ${styles.barLooks}`} role="group" aria-label="Template look">
-            <span className={styles.barLabel}>Look</span>
-            {[{ key: 'publish', label: 'publiSH', look: baseTheme }, ...looks].map((l) => {
-              const p = paletteOf(l.look.palette);
-              const on = JSON.stringify(theme) === JSON.stringify(l.look);
-              return (
-                <button
-                  key={l.key}
-                  type="button"
-                  className={styles.look}
-                  aria-pressed={on}
-                  title={l.label}
-                  onClick={() => setTheme(l.look)}
-                >
-                  <i style={{ background: p.dark ? `linear-gradient(135deg, ${p.bg} 50%, ${paletteOf(p.dark).bg} 50%)` : p.bg }}>
-                    <b style={{ background: l.look.accent ?? p.accent }} />
-                  </i>
-                  <span>{l.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
       <PageView
         key={design.id}
         doc={doc}
@@ -212,17 +176,31 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
         )}
       />
 
-      {!hideButton && <button
-        ref={buttonRef}
-        type="button"
-        className={styles.fab}
-        aria-expanded={open}
-        aria-controls="try-panel"
-        onClick={() => setOpen((o) => !o)}
-        data-try-fab=""
-      >
-        <SlidersHorizontal size={18} aria-hidden="true" /> Try it
-      </button>}
+      {!hideButton && (
+        <div className={styles.dock}>
+          {/* publiSH's pages: the page's layouts, one click each, beside Try it. */}
+          {looks && designs.length > 1 && (
+            <div className={styles.layouts} role="group" aria-label="Page layout">
+              {designs.map((d) => (
+                <button key={d.id} type="button" aria-pressed={d.id === designId} onClick={() => { setDesignId(d.id); setSelId(null); }}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            ref={buttonRef}
+            type="button"
+            className={styles.fab}
+            aria-expanded={open}
+            aria-controls="try-panel"
+            onClick={() => setOpen((o) => !o)}
+            data-try-fab=""
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" /> Try it
+          </button>
+        </div>
+      )}
 
       <aside id="try-panel" ref={panelRef} className={styles.panel} hidden={!open} aria-labelledby="try-title" tabIndex={-1}>
         <div className={styles.head}>
@@ -242,6 +220,25 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
                   {d.label}
                 </button>
               ))}
+            </div>
+          </fieldset>
+        )}
+
+        {looks && (
+          <fieldset className={styles.group}>
+            <legend className={styles.legend}>Template looks</legend>
+            <div className={styles.looks}>
+              {[{ key: 'publish', label: 'publiSH', look: baseTheme }, ...looks].map((l) => {
+                const p = paletteOf(l.look.palette);
+                return (
+                  <button key={l.key} type="button" aria-pressed={JSON.stringify(theme) === JSON.stringify(l.look)} onClick={() => setTheme(l.look)}>
+                    <i style={{ background: p.dark ? `linear-gradient(135deg, ${p.bg} 50%, ${paletteOf(p.dark).bg} 50%)` : p.bg }}>
+                      <b style={{ background: l.look.accent ?? p.accent }} />
+                    </i>
+                    {l.label}
+                  </button>
+                );
+              })}
             </div>
           </fieldset>
         )}
