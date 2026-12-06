@@ -3,6 +3,7 @@ import TryIt from './TryIt';
 import PublishChrome from './PublishChrome';
 import PlanTable from './PlanTable';
 import TemplatesGrid from './TemplatesGrid';
+import RunningOn from './RunningOn';
 import { PUBLISH_PAGES, designDoc, type PublishPageKey } from './publish-pages';
 import { sampleShopData } from '@/components/site-sections/sample-shop';
 import { TEMPLATES, TEMPLATE_CATEGORIES } from '@/components/site-sections/templates';
@@ -53,6 +54,7 @@ export default function PublishPage({ pageKey, template }: { pageKey: PublishPag
         ctx={{ core, ...(picked ? { contactValues: { template: picked.label } } : {}) }}
         looks={DESIGNED.map((d) => ({ key: d.key, label: d.sample, look: d.look }))}
       />
+      {pageKey === 'home' && <RunningOn />}
     </PublishChrome>
   );
 }

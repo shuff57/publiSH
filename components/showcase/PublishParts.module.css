@@ -35,3 +35,21 @@
 .plan li.later { color: var(--text-subtle); }
 .fine { margin: 1.5rem 0 0; color: var(--text-subtle); font-size: 0.92rem; }
 @media (prefers-reduced-motion: reduce) { .shot img { transition: none; } .shot:hover img { transform: none; } }
+
+/* Running on publiSH (Home): the client sites, in the page's theme colours. */
+.runningWrap { width: min(1200px, 100% - 32px); margin: 0 auto; padding: 3rem 0 4rem; border-top: 1px solid var(--border); }
+.runningTitle { margin: 0 0 1.75rem; font-family: var(--font-display); font-size: clamp(1.9rem, 3.6vw, 2.75rem); font-weight: 400; color: var(--text-strong); }
+.runningTitle span { color: var(--accent-hover); }
+.client { display: grid; overflow: hidden; border-radius: var(--radius-box); border: 1px solid var(--border); background: var(--bg-raised); text-decoration: none; color: inherit; transition: transform 0.25s cubic-bezier(.16, 1, .3, 1), border-color 0.2s; }
+.client:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.client:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+@media (min-width: 820px) { .client { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+.clientMark { display: grid; place-items: center; min-height: 220px; padding: 2.5rem; background: #0d0c0b; }
+.clientMark img { width: min(260px, 70%); height: auto; }
+.clientBody { display: grid; gap: 0.7rem; align-content: center; padding: 2rem; }
+.clientStatus { justify-self: start; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1.5px solid var(--text-muted); color: var(--text-muted); font: 600 0.78rem var(--font-ui); letter-spacing: 0.02em; }
+.clientName { font-family: var(--font-display); font-size: 1.6rem; color: var(--text-strong); }
+.clientText { max-width: 48ch; color: var(--text-muted); line-height: 1.5; }
+.clientUses { font: 500 0.88rem var(--font-ui); color: var(--text-subtle); }
+.clientUrl { font: 600 0.9rem var(--font-ui); color: var(--accent-hover); }
+@media (prefers-reduced-motion: reduce) { .client { transition: none; } }

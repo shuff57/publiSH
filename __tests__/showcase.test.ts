@@ -168,3 +168,17 @@ describe('the editor sandbox', () => {
     expect(is404(await SandboxEdit({ params: Promise.resolve({ key: 'nope' }) }).then(() => null, (e) => e))).toBe(true);
   });
 });
+
+describe('Running on publiSH', () => {
+  it('shows 3D4U with its own words and address, on Home only', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { default: RunningOn } = await import('@/components/showcase/RunningOn');
+    const html = renderToStaticMarkup(RunningOn());
+    expect(html).toContain('href="https://3d4u.lefthanddev.com"');
+    expect(html).toContain(SITES['3d4u'].description);
+    expect(html).toContain('Opening soon');
+    expect(readFileSync('public/templates/publish/3d4u-logo.svg', 'utf8')).toContain('<svg');
+    const page = readFileSync('components/showcase/PublishPage.tsx', 'utf8');
+    expect(page).toContain("{pageKey === 'home' && <RunningOn />}");
+  });
+});
