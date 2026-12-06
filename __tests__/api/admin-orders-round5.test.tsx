@@ -182,7 +182,7 @@ describe('owner digest', () => {
     expect(d.delayDue.map((i) => i.text)).toEqual([expect.stringMatching(/^Order #2:/)]);
     expect(d.privacyDue).toHaveLength(1);
     expect(d.privacyDue[0].text).toMatch(/a@x\.com.*5 days left/);
-    expect(renderDigest(d).subject).toBe('3D4U: 2 things due today');
+    expect(renderDigest(d).subject).toBe('4U3D: 2 things due today');
   });
   it('emails the maker address from Settings through the EMAIL binding; skips when nothing is due', async () => {
     const send = vi.fn().mockResolvedValue({});

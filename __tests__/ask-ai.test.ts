@@ -113,7 +113,7 @@ describe('credits', () => {
     }
   });
 
-  it('3D4U has Ask AI off for now (decided 2026-12-05)', () => {
+  it('4U3D has Ask AI off for now (decided 2026-12-05)', () => {
     expect(SITES['3d4u'].aiCredits).toBe(0);
   });
 });

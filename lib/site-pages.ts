@@ -1,4 +1,4 @@
-// Server side of the page builder for 3D4U: which doc a page shows, and the live shop data its shop
+// Server side of the page builder for 4U3D: which doc a page shows, and the live shop data its shop
 // sections need (current menu, ratings, quotes, past menus). Only what the page uses is loaded.
 import { cache } from 'react';
 import { getCurrentMenuView, listPublicMenus } from './catalog';

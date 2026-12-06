@@ -29,7 +29,7 @@ describe('size in order emails', () => {
       items,
       trackingUrl: 'http://x/orders/9',
     });
-    // 3D4U: the HTML puts the options summary on its own line under the name; text keeps "Name (options)".
+    // 4U3D: the HTML puts the options summary on its own line under the name; text keeps "Name (options)".
     expect(r.html).toMatch(/Vest<\/span>[\s\S]*?>M<\/span>/);
     expect(r.html).toMatch(/Classic Tee<\/span>[\s\S]*?>XL<\/span>/);
     expect(r.text).toContain('Vest (M)');
@@ -246,8 +246,8 @@ describe('account emails carry this site’s name', () => {
     const { passwordReset } = await import('@/lib/email/templates/password-reset');
     const w = welcome({ name: 'Ann', accountUrl: 'https://x/a' });
     const r = passwordReset({ email: 'a@x.com', resetUrl: 'https://x/r', expiresInMinutes: 30 });
-    expect(w.subject).toBe('Welcome to 3D4U');
-    expect(r.subject).toBe('Reset your 3D4U password');
+    expect(w.subject).toBe('Welcome to 4U3D');
+    expect(r.subject).toBe('Reset your 4U3D password');
     for (const m of [w, r]) expect(`${m.subject} ${m.html} ${m.text}`).not.toMatch(/threads/i);
     expect(w.text).toContain('Hi Ann,');
   });

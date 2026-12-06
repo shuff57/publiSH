@@ -70,7 +70,7 @@ export function showcaseGate(request: Request): Response | null {
 
 /**
  * The look the simple templates are shown in on the demos. The simple templates keep the site's own
- * style, but the demo Worker has no site style, and the platform default is 3D4U's.
+ * style, but the demo Worker has no site style, and the platform default is 4U3D's.
  */
 export const NEUTRAL_LOOK: SiteTheme = { palette: 'paper', accent: null, fonts: 'modern', buttons: 'soft' };
 

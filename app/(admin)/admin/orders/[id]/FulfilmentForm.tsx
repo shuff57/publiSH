@@ -17,7 +17,7 @@ interface Props {
   tracking: string;
   /** Recorded refunds cover the whole total (e.g. a Stripe dashboard refund): "refunded" may be saved. */
   fullyRefunded?: boolean;
-  /** 3D4U: which statuses make sense depends on how the order is delivered. */
+  /** 4U3D: which statuses make sense depends on how the order is delivered. */
   fulfillment?: 'ship' | 'pickup';
 }
 

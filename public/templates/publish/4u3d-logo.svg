@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="147" height="40" viewBox="38 0 147 40" role="img" aria-labelledby="title">
+  <title id="title">4U3D</title>
+  <defs>
+    <g id="toolpath" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path transform="translate(66.5 0)" d="M52 11.7C54 8.9 57.1 7.8 60.8 8.2C70.4 9.1 70.3 18.8 61.7 19.2H57.8M61.7 19.2C72 19.7 72.3 30.9 62 31.5C57.4 31.8 54.1 30.8 51.5 28"/>
+      <path transform="translate(66.5 0)" d="M82.5 31V8.5H90C106 8.5 106 31 90 31Z"/>
+      <path transform="translate(-60.6 0)" d="M122 8.5L112 23H133M128 15V31"/>
+      <path transform="translate(-60.6 0)" d="M145 8.5V21C145 28 149 31.4 155 31.4S165 28 165 21V8.5"/>
+    </g>
+    <g id="lettering">
+      <use href="#toolpath" stroke="currentColor" stroke-width="6.2"/>
+      <g fill="currentColor">
+        <circle transform="translate(66.5 0)" cx="52" cy="11.7" r="3.8"/>
+        <circle transform="translate(66.5 0)" cx="51.5" cy="28" r="3.8"/>
+        <path transform="translate(66.5 0)" d="M75.3 5.4H88.5V10.1H79.4C79.4 7.6 78.2 6.7 75.3 6.7ZM75.3 32.8C78.2 32.8 79.4 31.9 79.4 29.4H88.5V34.1H75.3Z"/>
+        <path transform="translate(-60.6 0)" d="M120.7 32.8C124.3 32.8 124.9 31 124.9 28.7H131.1C131.1 31 131.7 32.8 135.3 32.8V34.1H120.7Z"/>
+        <path transform="translate(-60.6 0)" d="M137.9 5.4H152.1V6.7C148.5 6.7 148.1 8.7 148.1 11H141.9C141.9 8.7 141.5 6.7 137.9 6.7ZM157.9 5.4H172.1V6.7C168.5 6.7 168.1 8.7 168.1 11H161.9C161.9 8.7 161.5 6.7 157.9 6.7Z"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#lettering" x="3" y="3.6" color="#70513D"/>
+  <use href="#lettering" x="2" y="2.4" color="#BD8A5F"/>
+  <use href="#lettering" x="1" y="1.2" color="#996544"/>
+  <use href="#lettering" color="#F4E6CE"/>
+  <use href="#toolpath" stroke="#98623D" stroke-width="1.6"/>
+</svg>

@@ -1,7 +1,7 @@
 // Which site this Worker is (lib/sites.ts). Server side only: the Worker entry (custom-worker.js) sets
 // globalThis.__SITE_KEY__ from the `SITE` var on every request and cron run; `next dev` and tests read
-// process.env.SITE. Missing means 3D4U, so a Worker without the var behaves exactly as before. An
-// unknown value throws: a typo must never quietly serve 3D4U's name and legal details on another site.
+// process.env.SITE. Missing means 4U3D, so a Worker without the var behaves exactly as before. An
+// unknown value throws: a typo must never quietly serve 4U3D's name and legal details on another site.
 // Relative imports only: custom-worker.js bundles this file outside Next.js.
 import { DEFAULT_SITE, SITES, isSiteKey, type SiteConfig, type SiteKey } from './sites';
 

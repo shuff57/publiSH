@@ -138,7 +138,7 @@ export interface ApiResponse<T> {
 export type OrderStatus =
   | 'pending'
   | 'processing'
-  /** 3D4U: a pickup order is ready; the buyer gets the private pickup details by email. */
+  /** 4U3D: a pickup order is ready; the buyer gets the private pickup details by email. */
   | 'ready_for_pickup'
   | 'shipped'
   | 'out_for_delivery'

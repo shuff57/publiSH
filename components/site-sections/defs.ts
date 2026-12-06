@@ -1,4 +1,4 @@
-// 3D4U's section types for the page builder: what each one is called, the fields the owner fills in,
+// 4U3D's section types for the page builder: what each one is called, the fields the owner fills in,
 // which layout presets it offers, and what a new one starts with. The look of each lives in render.tsx.
 // Pure data, so the server can validate pages without loading any components.
 import type { FieldDef, LinkValue, SectionDefs } from '@/lib/builder/types';

@@ -92,7 +92,7 @@ export const DESIGNED: DesignedTemplate[] = [
     ],
   },
   {
-    // Inspired by 3D4U's own home page (a seasonal menu of pieces, the maker, past menus), for any maker
+    // Inspired by 4U3D's own home page (a seasonal menu of pieces, the maker, past menus), for any maker
     // who sells in seasons. Its own business, words, photos and look.
     key: 'grain',
     label: 'Woodworker',

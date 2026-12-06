@@ -2,7 +2,7 @@
 # Build and deploy a staging copy on workers.dev. Every site runs the same build; the wrangler env
 # picks the site (its SITE var), database, bucket and secrets.
 #
-#   bash scripts/deploy-staging.sh              3D4U staging     (env "staging")
+#   bash scripts/deploy-staging.sh              4U3D staging     (env "staging")
 #   bash scripts/deploy-staging.sh <key>        any other site   (env "<key>-staging", scripts/new-site.mjs)
 #   bash scripts/deploy-staging.sh all          one build, deployed to every staging site
 #   NO_BUILD=1 bash scripts/deploy-staging.sh example   reuse the last build
@@ -15,7 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID
 
-# Per site: wrangler env, address, and the file holding its Stripe TEST publishable key. 3D4U came
+# Per site: wrangler env, address, and the file holding its Stripe TEST publishable key. 4U3D came
 # first and keeps env "staging" and .dev.vars; every other site follows <key>-staging.
 env_of() { [ "$1" = 3d4u ] && echo staging || echo "$1-staging"; }
 url_of() { echo "https://$( [ "$1" = 3d4u ] && echo 3d4u-staging || echo "$1-staging" ).your-account.workers.dev"; }

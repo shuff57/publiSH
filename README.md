@@ -13,7 +13,7 @@ with its own database, photos, login and admin. Live at [publish.lefthanddev.com
 - **publiSH's own site** is drawn by the same build (`SITE=showcase`, `lib/showcase.ts`), with a Try it panel
   that restyles any page with the editor's own choices.
 
-The `SITE` var picks the site from `lib/sites.ts`. 3D4U (3d4u.lefthanddev.com) is the first site and the
+The `SITE` var picks the site from `lib/sites.ts`. 4U3D (4u3d.lefthanddev.com) is the first site and the
 default; `example` is a made-up second one.
 
 ## Run it locally

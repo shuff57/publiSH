@@ -127,7 +127,7 @@ describe('editing helpers', () => {
     expect(ops.getPath(ops.setPath(uses.content, 'items.0.link.label', 'Go'), 'items.0.link')).toEqual({ label: 'Go', href: '/#menu' });
     const hero = ops.setPath({ primary: { label: 'A', href: '/' } }, 'primary.label', 'B');
     expect(hero.primary).toEqual({ label: 'B', href: '/' });
-    expect(ops.sectionName(uses, SECTION_DEFS)).toBe('What 3D4U is for');
+    expect(ops.sectionName(uses, SECTION_DEFS)).toBe('What 4U3D is for');
     expect(ops.sectionName(doc.sections[1], SECTION_DEFS)).toBe('Menu card');
   });
 

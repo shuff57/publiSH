@@ -49,7 +49,7 @@ export function checkKey(key) {
   return null;
 }
 
-/** The names everything for a site gets (3D4U predates the rule and keeps "staging"). */
+/** The names everything for a site gets (4U3D predates the rule and keeps "staging"). */
 export function namesFor(key) {
   const env = `${key}-staging`;
   return { env, worker: env, db: env, bucket: `${env}-images`, url: `https://${env}.${WORKERS_SUBDOMAIN}`, vars: `.${env}.vars` };

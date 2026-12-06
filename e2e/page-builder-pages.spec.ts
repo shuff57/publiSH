@@ -56,7 +56,7 @@ test('make a page, publish it, put it in the menu, move it, delete it', async ({
   await visitor.goto(`/${slug}`);
   await expect(visitor.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(visitor.getByText(`Visitors read this. ${ts}`)).toBeVisible();
-  await expect(visitor).toHaveTitle(`${name} | 3D4U`);
+  await expect(visitor).toHaveTitle(`${name} | 4U3D`);
 
   // Put it in the header menu.
   await page.goto('/admin/pages');

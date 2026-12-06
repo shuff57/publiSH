@@ -18,7 +18,7 @@ export interface CartItem {
   qty: number;
   size?: string;
   /**
-   * 3D4U: stable key for the chosen options (finish, size, personalization), so the same
+   * 4U3D: stable key for the chosen options (finish, size, personalization), so the same
    * piece with different options is a separate cart line. Older lines fall back to `size`.
    */
   variant?: string;
@@ -41,7 +41,7 @@ type CartAction =
 
 const STORAGE_KEY = '3d4u_cart_v1';
 
-/** The line key: `variant` for 3D4U pieces, `size` for lines saved by older code. */
+/** The line key: `variant` for 4U3D pieces, `size` for lines saved by older code. */
 export function lineKey(i: CartItem): string | undefined {
   return i.variant ?? i.size;
 }

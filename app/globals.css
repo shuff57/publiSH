@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ─── 3D4U Design Tokens ─────────────────────────────────────────────────────
+/* ─── 4U3D Design Tokens ─────────────────────────────────────────────────────
    One timeless dark theme for every season. Each menu adds a single small
    seasonal accent (--season), set inline from the menu's data. The permanent
    accent is burnished bronze. All text pairs below pass WCAG AA on --bg. */
@@ -59,7 +59,7 @@ html, body {
   font-size: 15px;
   font-weight: 400;
   line-height: 1.6;
-  /* Cormorant's default old-style figures drop the 3 in "3D4U" below the line. */
+  /* Cormorant's default old-style figures drop the 3 in "4U3D" below the line. */
   font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

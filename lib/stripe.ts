@@ -109,7 +109,7 @@ async function stripePost<T>(path: string, form: URLSearchParams, idempotencyKey
 }
 
 /**
- * 3D4U order payment. Card and Link only: Apple Pay and Google Pay come through "card", and
+ * 4U3D order payment. Card and Link only: Apple Pay and Google Pay come through "card", and
  * Link lets returning buyers pay with their saved card and address after a one-time code.
  * The shipping address is recorded on the payment so it shows in the Stripe dashboard.
  */

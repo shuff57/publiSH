@@ -60,7 +60,7 @@ export function homeDefault(maker: MakerPage): PageDoc {
         id: 'home-uses',
         type: 'features',
         content: {
-          title: 'What 3D4U is for',
+          title: 'What 4U3D is for',
           numbered: false,
           items: [
             { title: 'Gifts', text: 'Made in small runs, with a name or a date if you like.', image: '', link: link('See the menu', '/#menu') },

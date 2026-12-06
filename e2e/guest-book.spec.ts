@@ -37,7 +37,7 @@ test('a delivered order is reviewed through its private link and shows on the sh
   await expect(page.getByRole('heading', { level: 1, name: 'How was it?' })).toBeVisible();
   await expect(page.getByText('Robin G.', { exact: true })).toBeVisible();
   await page.getByRole('group', { name }).getByRole('radio', { name: /^5 stars/ }).check();
-  await page.getByRole('group', { name: 'Your experience with 3D4U' }).getByRole('radio', { name: /^5 stars/ }).check();
+  await page.getByRole('group', { name: 'Your experience with 4U3D' }).getByRole('radio', { name: /^5 stars/ }).check();
   await page.locator('#rv-comment').fill(comment);
   await page.getByRole('checkbox', { name: /You may quote me/ }).check();
   await page.getByRole('button', { name: 'Add to the Guest Book' }).click();

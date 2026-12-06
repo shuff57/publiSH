@@ -18,7 +18,7 @@ const params = { params: Promise.resolve({ id: '1', reviewId: '1' }) };
 
 describe('every /api/admin route answers 401 without an admin', () => {
   it('finds the admin routes', () => {
-    expect(Object.keys(modules).length).toBeGreaterThanOrEqual(12); // 3D4U: pieces, menus, order, settings, upload, orders, privacy
+    expect(Object.keys(modules).length).toBeGreaterThanOrEqual(12); // 4U3D: pieces, menus, order, settings, upload, orders, privacy
   });
 
   for (const [file, load] of Object.entries(modules)) {

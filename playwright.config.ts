@@ -6,7 +6,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? 'https://3d4u-staging.your-account.workers.dev';
-if (/3d4u\.lefthanddev\.com/.test(BASE_URL)) throw new Error('e2e must never run against production');
+if (/(3d4u|4u3d)\.lefthanddev\.com/.test(BASE_URL)) throw new Error('e2e must never run against production');
 
 export default defineConfig({
   testDir: './e2e',

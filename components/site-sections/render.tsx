@@ -1,4 +1,4 @@
-// How each 3D4U section looks. Used by the real pages (server-rendered) and by the editor's preview
+// How each 4U3D section looks. Used by the real pages (server-rendered) and by the editor's preview
 // (client), so nothing here may load data: shop data comes in as props (lib/site-pages.ts).
 import { Fragment } from 'react';
 import Link from 'next/link';

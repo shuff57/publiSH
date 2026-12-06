@@ -11,7 +11,7 @@ export interface OrderItemWithProduct extends OrderItem {
   productSlug: string;
   /** Catalog line was final sale when ordered (false for custom/group lines, which are always final sale). */
   finalSale: boolean;
-  /** 3D4U: exactly what the buyer typed for this line, if anything. */
+  /** 4U3D: exactly what the buyer typed for this line, if anything. */
   personalization?: string | null;
 }
 

@@ -216,7 +216,7 @@ function lookCss(look: Record<string, unknown>): string {
   return v.ok ? themeCss(v.value) : '';
 }
 
-/** 3D4U's page editor: the builder's Editor with this site's sections, uploader, pages and settings. */
+/** 4U3D's page editor: the builder's Editor with this site's sections, uploader, pages and settings. */
 export default function PageEditor({ info: start, ownPages, ...props }: Props) {
   const [info, setInfo] = useState(start);
   const [published, setPublished] = useState(!!props.initial.published);

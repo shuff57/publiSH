@@ -23,7 +23,7 @@ interface OrderRow {
   tracking_carrier: string | null;
   tracking_number: string | null;
   stripe_payment_intent_id: string | null;
-  /** 3D4U (migration 0042). */
+  /** 4U3D (migration 0042). */
   fulfillment?: 'ship' | 'pickup' | null;
 }
 
@@ -84,7 +84,7 @@ export async function updateOrderFulfilment(
         error: `This order is ${row.status}, so its status cannot be changed. Place a new order if needed.`,
       };
     }
-    // 3D4U: pickup orders are never shipped, and shipped orders are never "ready for pickup".
+    // 4U3D: pickup orders are never shipped, and shipped orders are never "ready for pickup".
     const pickup = row.fulfillment === 'pickup';
     if (pickup && (status === 'shipped' || status === 'out_for_delivery')) {
       return { ok: false, status: 400, error: 'This is a pickup order. Mark it "Ready for pickup" instead.' };

@@ -141,8 +141,8 @@ describe('confirming', () => {
   it('both emails carry this site’s name, not another site’s', () => {
     const c = privacyRequestConfirm({ type: 'export', confirmUrl: 'http://x/c', ttlHours: 24 });
     const a = privacyRequestAlert({ requestId: 1, email: 'a@x.com', type: 'export', details: '', dueDate: '2026-12-01', adminUrl: 'http://x/a' });
-    expect(c.subject).toBe('Confirm your data request: 3D4U');
-    expect(a.subject).toBe('New data request (export): 3D4U');
+    expect(c.subject).toBe('Confirm your data request: 4U3D');
+    expect(a.subject).toBe('New data request (export): 4U3D');
   });
 
   it('logs a web request with the confirmation date as received date, once', async () => {

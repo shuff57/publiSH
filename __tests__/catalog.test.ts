@@ -1,4 +1,4 @@
-// 3D4U catalog: validation, saving pieces and menus, the one-current-menu rule, and what
+// 4U3D catalog: validation, saving pieces and menus, the one-current-menu rule, and what
 // the shop pages can see. Runs the real migrations and SQL against node:sqlite.
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';

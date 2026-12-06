@@ -1,5 +1,5 @@
 // `--site <key>` for the admin scripts: that site's staging database on workers.dev, named by
-// scripts/new-site.mjs (<key>-staging, wrangler env <key>-staging). 3D4U keeps --staging/--remote.
+// scripts/new-site.mjs (<key>-staging, wrangler env <key>-staging). 4U3D keeps --staging/--remote.
 export function siteTarget(argv: string[]): string[] | null {
   const i = argv.indexOf('--site');
   if (i === -1) return null;

@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Old example routes now covered by 3D4U pages.
+  // Old example routes now covered by 4U3D pages.
   async redirects() {
     return [
       { source: "/contact", destination: "/custom", permanent: false },

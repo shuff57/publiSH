@@ -1,6 +1,6 @@
 // The platform runs one Worker per site with the same build; the Worker's SITE var picks the site
-// (lib/site.ts). A Worker without the var must behave exactly like 3D4U did before, and a typo must
-// fail loudly instead of quietly showing 3D4U's name and legal details on another site.
+// (lib/site.ts). A Worker without the var must behave exactly like 4U3D did before, and a typo must
+// fail loudly instead of quietly showing 4U3D's name and legal details on another site.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,13 +14,13 @@ afterEach(() => {
 });
 
 describe('which site this Worker is', () => {
-  it('is 3D4U when SITE is not set, with the same details as before', () => {
+  it('is 4U3D when SITE is not set, with the same details as before', () => {
     expect(siteKey()).toBe('3d4u');
-    expect(site().name).toBe('3D4U');
-    expect(site().emailFrom).toEqual({ email: 'orders@lefthanddev.com', name: '3D4U' });
-    expect(LEGAL.businessName).toBe('3D4U');
-    expect(LEGAL.supportEmail).toBe('3d4u@lefthanddev.com');
-    expect(LEGAL.siteUrl).toBe('https://3d4u.lefthanddev.com');
+    expect(site().name).toBe('4U3D');
+    expect(site().emailFrom).toEqual({ email: 'orders@lefthanddev.com', name: '4U3D' });
+    expect(LEGAL.businessName).toBe('4U3D');
+    expect(LEGAL.supportEmail).toBe('4u3d@lefthanddev.com');
+    expect(LEGAL.siteUrl).toBe('https://4u3d.lefthanddev.com');
     expect(LEGAL.damageReportDays).toBe(14);
     expect(LEGAL.privacyUpdated).toBe('December 4, 2026');
   });
@@ -31,7 +31,7 @@ describe('which site this Worker is', () => {
     expect(LEGAL.businessName).toBe('Example Studio');
     expect(publicSite()).toMatchObject({ key: 'example', name: 'Example Studio' });
     setSiteKey(undefined);
-    expect(LEGAL.businessName).toBe('3D4U');
+    expect(LEGAL.businessName).toBe('4U3D');
     process.env.SITE = 'example';
     expect(siteKey()).toBe('example');
   });
@@ -57,7 +57,7 @@ describe('which site this Worker is', () => {
     const { wrapHtml, textFooter, returnsUrl } = await import('@/lib/email/templates/_layout');
     const html = wrapHtml('<p>hi</p>', 'pre');
     expect(html).toContain('Example Studio');
-    expect(html).not.toContain('3D4U');
+    expect(html).not.toContain('4U3D');
     expect(textFooter()).toContain('https://example-staging.your-account.workers.dev');
     expect(returnsUrl()).toBe('https://example-staging.your-account.workers.dev/returns');
   });
@@ -80,11 +80,13 @@ describe('nothing site-specific is fixed at build time', () => {
     }
   });
 
-  it('no "3D4U" left in what visitors see, outside the site list', () => {
+  it('no "4U3D" left in what visitors see, outside the site list', () => {
     for (const { p, s } of src) {
       if (p.endsWith(join('lib', 'sites.ts')) || p.endsWith(join('site-sections', 'defaults.ts'))) continue;
-      // Comments may name 3D4U; strings and JSX may not.
+      // Comments may name 4U3D; strings and JSX may not.
       const code = s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+      expect(code, p).not.toMatch(/['"`>]\s*[^'"`<\n]*4U3D/);
+      // The old name (the business is officially 4U3D) is gone everywhere visitors could see it.
       expect(code, p).not.toMatch(/['"`>]\s*[^'"`<\n]*3D4U/);
     }
   });
@@ -105,7 +107,7 @@ describe('enquiries stay with their own site', () => {
     expect(SITES.example.contactForm).toBeNull();
   });
 
-  it('3D4U’s form asks exactly what it asked before (lhd-contact refuses anything else)', () => {
+  it('4U3D’s form asks exactly what it asked before (lhd-contact refuses anything else)', () => {
     expect(SITES['3d4u'].contactFields).toEqual([
       { name: 'topic', label: 'What is this about?', type: 'choice', required: true, options: ['A bespoke piece', 'A repair or replacement part', 'A question about an order', 'Something else'] },
       { name: 'budget', label: 'Budget', type: 'choice', options: ['Not sure yet', 'Under $50', '$50 to $150', '$150 to $300', 'Over $300'] },

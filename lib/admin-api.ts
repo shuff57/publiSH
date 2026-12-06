@@ -1,4 +1,4 @@
-// Shared plumbing for the 3D4U admin JSON routes: admin session, same-origin check,
+// Shared plumbing for the 4U3D admin JSON routes: admin session, same-origin check,
 // JSON body, numeric id param, and the { success, data | error } response shape.
 import { NextResponse } from 'next/server';
 import { requireAdmin } from './auth/guards';

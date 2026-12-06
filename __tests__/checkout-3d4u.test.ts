@@ -1,4 +1,4 @@
-// 3D4U checkout: line pricing, shipping rules, and the session route end to end against the
+// 4U3D checkout: line pricing, shipping rules, and the session route end to end against the
 // real migrations (Stripe mocked; no network).
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';

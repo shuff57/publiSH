@@ -47,3 +47,12 @@ describe('custom-worker.js', () => {
     expect(toml).toMatch(/^crons = \["\d+ \d+ \* \* \*"\]/m);
   });
 });
+
+describe('a renamed site', () => {
+  it('its old address sends every page to the same page on the new one', async () => {
+    const { default: worker } = await import('../custom-worker.js');
+    const res = await worker.fetch(new Request('https://3d4u.lefthanddev.com/menus/winter?x=1'), { SITE: '3d4u', DB: {}, ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }, { waitUntil: () => {} });
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('https://4u3d.lefthanddev.com/menus/winter?x=1');
+  });
+});

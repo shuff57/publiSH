@@ -199,7 +199,7 @@ describe('share pictures and search text', () => {
     expect(shareImageUrl('/placeholders/a.jpg', 'https://shop.example')).toBe('https://shop.example/placeholders/a.jpg');
     const m = pageMetadata({ title: 'Care', description: '', shareImage: '', doc: d, path: '/care' });
     // Next.js merges openGraph shallowly: the whole object must be there.
-    expect(m.openGraph).toMatchObject({ title: 'Care | 3D4U', type: 'website', description: expect.any(String), images: [{ url: expect.stringMatching(/\/api\/images\/g\.webp\?w=1200$/) }] });
+    expect(m.openGraph).toMatchObject({ title: 'Care | 4U3D', type: 'website', description: expect.any(String), images: [{ url: expect.stringMatching(/\/api\/images\/g\.webp\?w=1200$/) }] });
     expect(m).not.toHaveProperty('description'); // empty: the site-wide one stays
     expect(m.twitter).toMatchObject({ card: 'summary_large_image' });
     expect(pageMetadata({ path: '/', doc: doc([]) as never }).twitter).toMatchObject({ card: 'summary' });

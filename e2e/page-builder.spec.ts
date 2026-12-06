@@ -83,7 +83,7 @@ test('on a phone the editor shows one part at a time', async ({ browser }) => {
   await page.goto('/admin/pages/home');
   await expect(page.frameLocator('iframe').locator('[data-sid]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Sections', exact: true }).click();
-  await page.getByRole('button', { name: 'What 3D4U is for', exact: true }).click();
+  await page.getByRole('button', { name: 'What 4U3D is for', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Layout' }).getByRole('group', { name: 'Columns' })).toBeVisible();
   const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(scroll, 'page scrolls sideways').toBeLessThanOrEqual(client);

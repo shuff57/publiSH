@@ -1,5 +1,5 @@
 // Templates (Admin → Pages → Templates, and a new site's first Home) must publish exactly as they
-// are, work on any site, and never carry 3D4U's words or another site's photos.
+// are, work on any site, and never carry 4U3D's words or another site's photos.
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -31,7 +31,7 @@ describe('templates', () => {
       expect(new Set(ids).size).toBe(ids.length);
       const json = JSON.stringify(doc);
       expect(json).toContain('Corner Bakery');
-      expect(json).not.toMatch(/3D4U|3D[- ]print|example/i);
+      expect(json).not.toMatch(/4U3D|3D4U|3D[- ]print|example/i);
       for (const src of images(doc)) expect(statSync(join('public', src)).isFile(), src).toBe(true);
       // The gallery card's screenshot (scripts/template-previews.ts) exists for every designed one.
       if (t.ownLook) expect(statSync(join('public/templates/previews', `${t.key}.webp`)).isFile(), t.key).toBe(true);
@@ -50,7 +50,7 @@ describe('templates', () => {
     expect(new Set(looks).size).toBe(looks.length);
   });
 
-  it('every site starts from a template that exists, or 3D4U’s own Home', () => {
+  it('every site starts from a template that exists, or 4U3D’s own Home', () => {
     for (const s of Object.values(SITES)) expect(s.homeTemplate === null || isTemplateKey(s.homeTemplate), s.key).toBe(true);
     expect(SITES['3d4u'].homeTemplate).toBeNull();
   });

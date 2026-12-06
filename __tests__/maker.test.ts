@@ -1,4 +1,4 @@
-// 3D4U maker words: the migration seed, and the fallback when the table is missing. Since the page
+// 4U3D maker words: the migration seed, and the fallback when the table is missing. Since the page
 // builder they only seed the built-in Home and Maker layouts. Runs the real migrations against node:sqlite.
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';

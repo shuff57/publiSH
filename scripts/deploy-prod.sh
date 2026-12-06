@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and deploy PRODUCTION (top-level wrangler.toml: Worker "3d4u" on 3d4u.lefthanddev.com,
+# Build and deploy PRODUCTION (top-level wrangler.toml: Worker "3d4u" on 4u3d.lefthanddev.com,
 # D1 "3d4u", R2 "3d4u-images").
 #
 #   bash scripts/deploy-prod.sh     (npm run deploy)
@@ -42,4 +42,4 @@ NEXT_PUBLIC_CONTACT_ORIGIN="https://contact.lefthanddev.com" \
 VARS=()
 [ -n "$PK" ] && VARS=(--var "STRIPE_PUBLISHABLE_KEY:$PK")
 npx opennextjs-cloudflare deploy -- "${VARS[@]}"
-node scripts/wait-live.mjs https://3d4u.lefthanddev.com
+node scripts/wait-live.mjs https://4u3d.lefthanddev.com

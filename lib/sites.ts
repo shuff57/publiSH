@@ -68,9 +68,11 @@ export interface SiteConfig {
    * off for this site.
    */
   aiCredits?: number;
+  /** Addresses the site used to have: they redirect to siteUrl's host (custom-worker.js). */
+  previousHosts?: string[];
   /**
    * Where a fresh Home page starts (components/site-sections/templates.ts, a TEMPLATES key). Null:
-   * 3D4U's own built-in Home. The owner can switch any page to another template in the editor.
+   * 4U3D's own built-in Home. The owner can switch any page to another template in the editor.
    */
   homeTemplate: string | null;
   /** The footer's line under the logo until the owner edits it (Admin → Pages → Menus). */
@@ -86,11 +88,11 @@ export interface SiteConfig {
 export const SITES = {
   '3d4u': {
     key: '3d4u',
-    name: '3D4U',
+    name: '4U3D',
     description: 'A small seasonal menu, bespoke pieces and repairs, made in small numbers and finished by hand.',
-    logo: { src: '/brand/3d4u-filament-trace.svg', width: 147, height: 51, recolor: true },
-    wordmark: { src: '/brand/3d4u-wordmark.svg', width: 147, height: 40, recolor: true },
-    emailFrom: { email: 'orders@lefthanddev.com', name: '3D4U' },
+    logo: { src: '/brand/4u3d-filament-trace.svg', width: 147, height: 51, recolor: true },
+    wordmark: { src: '/brand/4u3d-wordmark.svg', width: 147, height: 40, recolor: true },
+    emailFrom: { email: 'orders@lefthanddev.com', name: '4U3D' },
     emailTagline: 'seasonal 3D-printed pieces, finished by hand',
     contactForm: '3d4u',
     contactFields: [
@@ -99,20 +101,22 @@ export const SITES = {
       { name: 'needed', label: 'Needed by', type: 'date' },
     ],
     contactButton: 'Send to the maker',
-    // TODO(owner): Shop plan, 1500, once Ask AI is switched on for 3D4U (decided 2026-12-05: not yet).
+    // TODO(owner): Shop plan, 1500, once Ask AI is switched on for 4U3D (decided 2026-12-05: not yet).
     aiCredits: 0,
+    // Renamed 2026-12-06: the business's filed name is 4U3D.
+    previousHosts: ['3d4u.lefthanddev.com'],
     homeTemplate: null,
     footerTagline: 'A small seasonal menu, bespoke pieces and repairs. Each one finished by hand.',
     legal: {
-      businessName: '3D4U',
+      businessName: '4U3D',
       // Shop mailbox on the Left Hand Dev mail server (Stalwart).
-      supportEmail: '3d4u@lefthanddev.com',
+      supportEmail: '4u3d@lefthanddev.com',
       // TODO(owner): the real postal address before launch.
       mailingAddress: '[Mailing address: city, CA ZIP]',
       damageReportDays: 14,
       inStockShipDays: 3,
       pickupHoldDays: 30,
-      siteUrl: 'https://3d4u.lefthanddev.com',
+      siteUrl: 'https://4u3d.lefthanddev.com',
       updated: 'November 27, 2026',
       // The privacy policy changed on its own (videos from YouTube and Vimeo, maps from OpenFreeMap).
       privacyUpdated: 'December 4, 2026',

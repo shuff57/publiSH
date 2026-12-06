@@ -14,7 +14,7 @@ describe('LEGAL', () => {
     expect(LEGAL.siteUrl.endsWith('/')).toBe(false);
   });
   it('points every legal page at the shop mailbox', () => {
-    expect(LEGAL.supportEmail).toBe('3d4u@lefthanddev.com');
+    expect(LEGAL.supportEmail).toBe('4u3d@lefthanddev.com');
     for (const f of ['app/privacy/page.tsx', 'app/terms/page.tsx', 'app/returns/page.tsx', 'app/shipping/page.tsx']) {
       expect(read(f), f).toContain('LEGAL.supportEmail');
     }

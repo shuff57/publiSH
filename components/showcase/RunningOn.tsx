@@ -2,11 +2,11 @@ import { SITES } from '@/lib/sites';
 import styles from './PublishParts.module.css';
 
 // "Running on publiSH" on Home: the client sites, as proof that publiSH runs real shops. Each
-// site's words come from its own entry in lib/sites.ts. 3D4U is behind its Go Live switch for now.
+// site's words come from its own entry in lib/sites.ts. 4U3D is behind its Go Live switch for now.
 const CLIENTS = [
   {
     key: '3d4u' as const,
-    logo: '/templates/publish/3d4u-logo.svg',
+    logo: '/templates/publish/4u3d-logo.svg',
     status: 'Opening soon',
     uses: ['Seasonal menus', 'Bespoke requests', 'Stripe checkout', 'Reviews'],
   },

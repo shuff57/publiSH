@@ -20,6 +20,13 @@ const worker = {
   async fetch(request, env, ctx) {
     // Which site this Worker is (lib/sites.ts): its name, emails and legal details.
     setSiteKey(env.SITE);
+    // An address the site used to have (lib/sites.ts previousHosts): the same page on its current one.
+    const host = new URL(request.url).host;
+    if (site().previousHosts?.includes(host)) {
+      const to = new URL(request.url);
+      to.host = new URL(site().legal.siteUrl).host;
+      return Response.redirect(to.href, 301);
+    }
     // publiSH's template demos (lib/showcase.ts): only /demo pages and their files, no shop gate, no
     // database, no edge cache.
     if (site().showcase) {

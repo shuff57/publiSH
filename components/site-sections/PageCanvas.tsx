@@ -8,7 +8,7 @@ import { SECTION_DEFS } from './defs';
 import PageView from './render';
 import type { PageCtx } from './context';
 
-/** The editor's preview of a 3D4U page: the engine's Canvas with this site's sections. */
+/** The editor's preview of a 4U3D page: the engine's Canvas with this site's sections. */
 export default function PageCanvas({ initialDoc, shop, title, ctx }: { initialDoc: PageDoc; shop: ShopData; title: string; ctx?: PageCtx }) {
   return (
     <Canvas initialDoc={initialDoc} labelOf={(s) => sectionName(s, SECTION_DEFS)}>
