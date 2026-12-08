@@ -14,12 +14,13 @@ import { defaultDoc, isPageKey, isStarterKey, PAGE_INFO, starterDoc, type PageKe
 import { isTemplateKey, templateDoc } from '@/components/site-sections/templates';
 import type { MakerPage } from './catalog-types';
 import { site } from './site';
+import { shopWords } from './shop-words';
 
 /** A built-in page before the owner changes it. Home is the site's starting template, if it has one. */
 function builtInDoc(key: PageKey, maker: MakerPage): PageDoc {
   const s = site();
   if (key === 'home' && isTemplateKey(s.homeTemplate)) return templateDoc(s.homeTemplate, s.name);
-  return defaultDoc(key, maker);
+  return defaultDoc(key, maker, s.shopWords !== 'menu');
 }
 
 export interface ShopData {
@@ -30,13 +31,18 @@ export interface ShopData {
   orders: number;
   soldMin: number;
   past: (Menu & { pieceCount: number })[];
-  /** The name on the menu card when it is not the site's own (a template's sample business). */
+  /**
+   * The name at the top of the menu card: the site's own (set on the server, since the card also
+   * renders in the browser, where site() does not know the site), or a template's sample business.
+   */
   brand?: string;
   /** Made-up products (components/site-sections/sample-shop.ts): shown, but not links. */
   sample?: boolean;
+  /** The line under the current menu card, from the site's shop words (none when missing). */
+  sign?: string;
 }
 
-const NEEDS_VIEW = new Set(['menuHero', 'menuCard', 'pieceGallery']);
+const NEEDS_VIEW = new Set(['menuHero', 'menuCard', 'pieceGallery', 'products']);
 
 /** A page the editor can open: Home and Maker (built in), or one the owner made. */
 export interface PageInfo {
@@ -128,6 +134,8 @@ export async function loadShopData(db: D1Database, types?: Set<string>): Promise
     orders,
     soldMin,
     past: menus.filter((m) => m.status === 'past'),
+    brand: site().name,
+    sign: shopWords(site()).sign,
   };
 }
 

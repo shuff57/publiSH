@@ -24,6 +24,7 @@ export const SECTION_DEFS: SectionDefs = {
       { kind: 'link', key: 'secondary', label: 'Second button' },
       { kind: 'image', key: 'image', label: 'Photo' },
       { kind: 'text', key: 'imageAlt', label: 'Photo description', max: 160, help: 'For people who cannot see the photo. Leave empty if it is only decoration.' },
+      { kind: 'text', key: 'video', label: 'Moving photo', max: 300, help: 'Optional: a short looping video on this site (an .mp4 address starting with /). It plays silently over the photo; the photo shows while it loads and for anyone whose device asks for less motion.' },
     ],
     layout: { photo: 'beside', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' },
     defaults: () => ({ eyebrow: '', title: 'A new heading', text: 'One or two lines about it.', primary: link('See the menu', '/#menu'), secondary: link(), image: '', imageAlt: '' }),
@@ -82,12 +83,38 @@ export const SECTION_DEFS: SectionDefs = {
         ],
       },
     ],
-    layout: { columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'plain', spacing: 'M' },
+    layout: { style: 'cards', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'plain', spacing: 'M' },
     defaults: () => ({
       title: 'A heading',
       numbered: false,
       items: [1, 2, 3].map((n) => ({ title: `Point ${n}`, text: 'A line or two.', image: '', link: link() })),
     }),
+    // Style "People": round photos, a name and a role. Style "Logos": each column's photo is a logo,
+    // its title the logo's name (read out instead of the picture), with no text.
+    starters: [
+      {
+        id: 'people',
+        label: 'People',
+        description: 'The team: a round photo, a name and a line about each person.',
+        layout: { style: 'people', columns: '3', align: 'center' },
+        content: () => ({
+          title: 'Who we are',
+          numbered: false,
+          items: [1, 2, 3].map((n) => ({ title: `Name ${n}`, text: 'What they do here.', image: '', link: link() })),
+        }),
+      },
+      {
+        id: 'logos',
+        label: 'Logos',
+        description: 'A row of logos: partners, suppliers, or where you have been featured.',
+        layout: { style: 'logos', columns: '4', align: 'center', spacing: 'S' },
+        content: () => ({
+          title: 'As seen in',
+          numbered: false,
+          items: [1, 2, 3, 4].map((n) => ({ title: `Name ${n}`, text: '', image: '', link: link() })),
+        }),
+      },
+    ],
   },
 
   gallery: {
@@ -161,6 +188,151 @@ export const SECTION_DEFS: SectionDefs = {
     ],
     layout: { textSize: 'L', align: 'center', tone: 'plain', spacing: 'L' },
     defaults: () => ({ text: 'A line worth remembering.', cite: '', primary: link(), secondary: link() }),
+  },
+
+  reviews: {
+    type: 'reviews',
+    label: 'Reviews',
+    description: 'What customers say: a few short quotes with a name and stars.',
+    group: 'content',
+    titleField: 'title',
+    fields: [
+      TITLE,
+      {
+        kind: 'list',
+        key: 'items',
+        label: 'Reviews',
+        itemLabel: 'Review',
+        min: 1,
+        max: 12,
+        fields: [
+          { kind: 'textarea', key: 'text', label: 'What they said', max: 500, required: true, inline: true },
+          { kind: 'text', key: 'name', label: 'Name', max: 60, inline: true, help: 'Only what they agreed to share, such as a first name.' },
+          { kind: 'text', key: 'detail', label: 'Where it is from', max: 60, inline: true, help: 'Optional, for example “Google review” or “Wedding, June 2026”.' },
+          {
+            kind: 'select',
+            key: 'stars',
+            label: 'Stars',
+            options: [
+              { value: '', label: 'No stars' },
+              { value: '5', label: '5' },
+              { value: '4', label: '4' },
+              { value: '3', label: '3' },
+              { value: '2', label: '2' },
+              { value: '1', label: '1' },
+            ],
+          },
+        ],
+      },
+      { kind: 'link', key: 'link', label: 'Link below', help: 'Optional, for example to all your reviews on Google.' },
+    ],
+    layout: { columns: '3', align: 'left', tone: 'soft', spacing: 'M' },
+    defaults: () => ({
+      title: 'What people say',
+      items: [1, 2, 3].map((n) => ({ text: 'A sentence or two a customer wrote about you.', name: `Customer ${n}`, detail: '', stars: '5' })),
+      link: link(),
+    }),
+  },
+
+  priceList: {
+    type: 'priceList',
+    label: 'Price list',
+    description: 'Services or dishes with a short line and a price, in groups if you like.',
+    group: 'content',
+    titleField: 'title',
+    fields: [
+      TITLE,
+      { kind: 'textarea', key: 'intro', label: 'Text under the heading', max: 300, inline: true },
+      {
+        kind: 'list',
+        key: 'items',
+        label: 'Prices',
+        itemLabel: 'Item',
+        min: 1,
+        max: 80,
+        fields: [
+          { kind: 'text', key: 'heading', label: 'Group heading above this item', max: 60, inline: true, help: 'Optional. Starts a new group, for example “Haircuts” or “Starters”.' },
+          { kind: 'text', key: 'name', label: 'Name', max: 80, required: true, inline: true },
+          { kind: 'textarea', key: 'text', label: 'Short line', max: 200, inline: true },
+          { kind: 'text', key: 'price', label: 'Price', max: 30, inline: true, help: 'As it should read: “$25”, “from $40”, “$12 / $18”.' },
+        ],
+      },
+      { kind: 'textarea', key: 'note', label: 'Note under the list', max: 300, inline: true, help: 'Optional, for example “Prices include tax.”' },
+    ],
+    layout: { columns: '1', width: 'narrow', align: 'left', tone: 'plain', spacing: 'M' },
+    layoutLabels: { columns: 'Groups side by side' },
+    defaults: () => ({
+      title: 'Prices',
+      intro: '',
+      items: [
+        { heading: '', name: 'First item', text: 'A short line about it.', price: '$25' },
+        { heading: '', name: 'Second item', text: 'A short line about it.', price: '$40' },
+        { heading: '', name: 'Third item', text: '', price: 'from $60' },
+      ],
+      note: '',
+    }),
+  },
+
+  hours: {
+    type: 'hours',
+    label: 'Hours and location',
+    description: 'When you are open, the address and phone, and a map that loads when someone asks for it.',
+    group: 'content',
+    titleField: 'title',
+    fields: [
+      TITLE,
+      {
+        kind: 'list',
+        key: 'hours',
+        label: 'Opening hours',
+        itemLabel: 'Line',
+        min: 0,
+        max: 10,
+        fields: [
+          { kind: 'text', key: 'days', label: 'Days', max: 40, required: true, inline: true, placeholder: 'Monday – Friday' },
+          { kind: 'text', key: 'time', label: 'Hours', max: 60, inline: true, placeholder: '11 am – 9 pm, or Closed' },
+        ],
+      },
+      { kind: 'textarea', key: 'note', label: 'Note under the hours', max: 300, inline: true, help: 'Optional, for example holiday hours or “Kitchen closes at 8:30”.' },
+      { kind: 'textarea', key: 'address', label: 'Address', max: 200, inline: true },
+      { kind: 'text', key: 'phone', label: 'Phone', max: 30, inline: true, help: 'Shown as written. On a phone, tapping it calls.' },
+      { kind: 'geo', key: 'pin', label: 'Place on the map', help: 'Optional. Search for the address and pick the right place; without it, no map is shown.' },
+    ],
+    layout: { imageSide: 'right', ratio: 'square', tone: 'plain', spacing: 'M' },
+    layoutLabels: { imageSide: 'Map side', ratio: 'Map shape' },
+    defaults: () => ({
+      title: 'Hours and location',
+      hours: [
+        { days: 'Monday – Friday', time: '11 am – 9 pm' },
+        { days: 'Saturday – Sunday', time: '10 am – 10 pm' },
+      ],
+      note: '',
+      address: '',
+      phone: '',
+      pin: '',
+    }),
+  },
+
+  newsletter: {
+    type: 'newsletter',
+    label: 'Email sign-up',
+    description: 'A box where visitors join your email list. Each address is confirmed by email first.',
+    group: 'content',
+    titleField: 'title',
+    maxPerPage: 1,
+    fields: [
+      TITLE,
+      { kind: 'textarea', key: 'text', label: 'Text', max: 300, inline: true, help: 'Say what you will send and how often, for example “New pieces and classes, about once a month.”' },
+      { kind: 'text', key: 'button', label: 'Button', max: 30, inline: true },
+      { kind: 'text', key: 'done', label: 'After signing up', max: 200, help: 'Shown in place of the box once someone signs up.' },
+    ],
+    layout: { width: 'narrow', align: 'center', tone: 'soft', spacing: 'M' },
+    defaults: () => ({
+      title: 'Join the email list',
+      text: 'News and new pieces, now and then. Leave any time.',
+      button: 'Sign up',
+      done: 'Almost done: check your inbox and click the link to confirm.',
+    }),
   },
 
   faq: {
@@ -351,6 +523,21 @@ export const SECTION_DEFS: SectionDefs = {
     defaults: () => ({}),
   },
 
+  products: {
+    type: 'products',
+    label: 'Products',
+    description: 'The current collection as a grid of cards: photo, name and price, each opening its product page. Each category gets its own row.',
+    group: 'shop',
+    titleField: 'title',
+    maxPerPage: 1,
+    fields: [
+      TITLE,
+      { kind: 'textarea', key: 'intro', label: 'Text under the heading', max: 300, inline: true },
+    ],
+    layout: { columns: '3', ratio: 'square', tone: 'plain', spacing: 'L' },
+    defaults: () => ({ title: 'Shop', intro: '' }),
+  },
+
   pieceGallery: {
     type: 'pieceGallery',
     label: 'Pieces gallery',
@@ -523,6 +710,10 @@ export const HEADING_FIELD: Record<string, string> = {
   video: 'title',
   map: 'title',
   faq: 'title',
+  reviews: 'title',
+  priceList: 'title',
+  hours: 'title',
+  newsletter: 'title',
   cta: 'title',
   contact: 'title',
   pieceGallery: 'title',

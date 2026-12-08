@@ -1,0 +1,24 @@
+/* publiSH's own admin (components/owner/OwnerAdmin.tsx): the admin shell's look, plus its site list. */
+.tools { display: flex; align-items: center; gap: 12px; }
+.card { max-width: 440px; margin: 64px auto; display: grid; gap: 16px; }
+.error { color: var(--danger, #A3312A); margin: 0; }
+.notice { margin: 0; }
+.list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; }
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--surface, transparent);
+}
+.rowText { display: grid; gap: 2px; min-width: 0; }
+.address { color: var(--text-muted, inherit); font-size: 0.875rem; overflow-wrap: anywhere; }
+.reach { font-size: 0.8125rem; color: var(--text-muted, inherit); white-space: nowrap; }
+.reach[data-reach='up']::before { content: '● '; color: var(--ok-text); }
+.reach[data-reach='down']::before { content: '● '; color: var(--danger, #A3312A); }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+}

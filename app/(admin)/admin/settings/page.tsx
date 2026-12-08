@@ -3,10 +3,11 @@ import { CaretRight } from '@phosphor-icons/react/dist/ssr';
 import { getD1 } from '@/lib/db';
 import { getSettings } from '@/lib/catalog';
 import SettingsForm from '@/components/admin-ui/SettingsForm';
-import AdminPasswordForm from '@/components/admin-ui/AdminPasswordForm';
+import AdminPasswordGate from '@/components/admin-ui/AdminPasswordGate';
 import GoLiveCard from '@/components/admin-ui/GoLiveCard';
 import { getShopStatus, goLiveProblems } from '@/lib/go-live';
 import TaxCard from '@/components/admin-ui/TaxCard';
+import ExportCard from '@/components/admin-ui/ExportCard';
 import { getTaxSettings } from '@/lib/tax';
 import ui from '../admin-ui.module.css';
 
@@ -20,7 +21,7 @@ export default async function SettingsPage() {
         settings={await getSettings(getD1())}
         top={<GoLiveCard status={await getShopStatus(getD1())} problems={goLiveProblems()} />}
       />
-      <AdminPasswordForm />
+      <AdminPasswordGate />
       {/* Below the password form, which pulls itself up under the settings save bar. */}
       <div className={ui.form} style={{ marginTop: 20 }}>
         <TaxCard tax={await getTaxSettings(getD1())} />
@@ -47,6 +48,7 @@ export default async function SettingsPage() {
             </li>
           </ul>
         </section>
+        <ExportCard />
       </div>
     </>
   );

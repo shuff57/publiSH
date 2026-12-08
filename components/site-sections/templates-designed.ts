@@ -1,4 +1,4 @@
-// The designed templates: sixteen whole pages, each with its own look (palette, fonts, buttons),
+// The designed templates: whole pages, each with its own look (palette, fonts, buttons),
 // photos and sample words, for four kinds of business. Picking one in the editor loads the page and
 // its look into the draft; both reach visitors when the page is published (PageDoc.look).
 // Photos are CC0 (public/templates/photos, credits in public/templates/CREDITS.md). Sample names
@@ -111,6 +111,25 @@ export const DESIGNED: DesignedTemplate[] = [
     ],
   },
 
+  {
+    // For candle makers who pour in seasons and also teach: the scents as an ordinary shop grid, two
+    // sizes, a workshop and candle care. Warm ivory and classic type, like a label on a jar.
+    key: 'candles',
+    label: 'Candle maker',
+    category: 'shops',
+    sample: 'Wick & Willow',
+    description: 'Warm and quiet: the scents as a shop grid, jars and tins, a pour-your-own workshop, candle care.',
+    look: look('ivory', 'classic', 'soft'),
+    build: (name) => [
+      sec('candle-hero', 'hero', { eyebrow: 'Small-batch soy candles', title: name, text: 'Hand poured in small batches, one scent at a time.', primary: link('Shop the scents', '/#products'), secondary: link('Candle-making workshops', '#candle-class-title'), image: ph('candle-window'), imageAlt: 'A lit candle in a glass jar on a wooden table by a window' }, { photo: 'beside', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' }),
+      sec('candle-shop', 'products', { title: 'This season’s scents', intro: 'Soy wax, poured by hand in small batches. When a scent is gone, it is gone until next year.' }, { columns: '3', ratio: 'square', tone: 'soft', spacing: 'L' }),
+      sec('candle-sizes', 'features', { title: 'Every scent comes two ways', numbered: false, items: [item('The jar', 'For the table or the nightstand. Say its size and how long it burns.', 'candle-jar'), item('The tin', 'Small enough for a bag or a desk. Say its size and price.', 'candle-tin'), item('As a gift', 'Wrapped and tagged, ready to hand over.', 'candle-gifts')] }, { columns: '3', ratio: 'portrait', rhythm: 'stepped', align: 'left', tone: 'plain', spacing: 'L' }),
+      sec('candle-class', 'imageText', { title: 'Pour your own', lede: 'A cozy evening, a jar of your own scent to take home.', body: 'Say where the workshop is, how long it takes, what it costs and what everyone leaves with. Replace this photo with one from your own table.', link: link('Ask about the next one', '/custom#form'), image: ph('candle-glow'), imageAlt: 'A candle glowing in a jar beside a closed tin' }, { imageSide: 'left', ratio: 'portrait', valign: 'center', tone: 'soft', spacing: 'L' }),
+      sec('candle-care', 'faq', { title: 'Candle care', items: [qa('How long should the first burn be?', 'Until the melted wax reaches the edge of the jar, about two to three hours. It keeps the candle from tunnelling.'), qa('Do I trim the wick?', 'Yes, to about a quarter inch before every light.'), qa('How long can it burn at a time?', 'Up to four hours, then let it cool. Never leave a lit candle alone.')] }, { width: 'narrow', tone: 'plain', spacing: 'L' }),
+      sec('candle-cta', 'cta', { title: 'Favors, gifts and custom scents', text: 'Weddings, showers and teacher gifts. Say how many and when.', primary: link('Ask about an order', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+    ],
+  },
+
   // ── Food and drink ────────────────────────────────────────────────────────────────────────
   {
     key: 'bakery',
@@ -168,6 +187,27 @@ export const DESIGNED: DesignedTemplate[] = [
       sec('wine-intro', 'text', { title: 'Pour slowly', body: 'Say what kind of evening people can expect: the room, the music, who chooses the wine and how. Keep it short; the photos do the rest.', link: link() }, { width: 'narrow', align: 'center', textSize: 'L', tone: 'plain', spacing: 'L' }),
       sec('wine-list', 'features', { title: 'By the glass', numbered: false, items: [item('Something sparkling', 'Name a favourite and where it is from.', 'wine-glasses'), item('A white for the table', 'Describe it in a few words.', 'wine-bottles'), item('A red to linger over', 'Say what it goes with.', 'wine-pour')] }, { columns: '3', ratio: 'portrait', rhythm: 'even', align: 'center', tone: 'soft', spacing: 'L' }),
       sec('wine-private', 'imageText', { title: 'Private evenings', lede: 'The back room seats twelve.', body: 'Tastings, birthdays and long dinners. Say what is included and how to book.', link: link('Ask about the room', '/custom#form'), image: ph('wine-barrels'), imageAlt: 'A wine bar with barrel tables' }, { imageSide: 'right', ratio: 'landscape', valign: 'center', tone: 'plain', spacing: 'L' }),
+    ],
+  },
+
+  {
+    // A beer hall or German restaurant: the printed menu with prices, what is on tap, the garden,
+    // festivals and catering. Its own made-up business, words, photos and look.
+    key: 'beerhall',
+    label: 'Beer hall',
+    category: 'food',
+    sample: 'The Linden Garden',
+    description: 'Warm and hearty: the menu with prices, what is on tap, the garden, festivals and catering.',
+    look: look('forest', 'bold', 'soft', '#E3A93F'),
+    build: (name) => [
+      sec('hall-hero', 'hero', { eyebrow: 'Beer garden and kitchen', title: name, text: 'Schnitzel, sausages and pretzels from the kitchen, cold beer from the tap, and long tables out under the trees.', primary: link('See the menu', '#menu'), secondary: link('Plan a party', '/custom#form'), image: ph('hall-stein'), imageAlt: 'A mug of beer on a garden table' }, { photo: 'behind', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' }),
+      sec('hall-menu', 'menuCard', {}, { tone: 'glow', spacing: 'L' }),
+      sec('hall-tap', 'features', { title: 'On tap', numbered: false, items: [item('Helles', 'Light and malty, poured into a proper glass.', 'hall-tap'), item('Hefeweizen', 'Cloudy wheat beer, banana and clove.', 'hall-wheat'), item('Dunkel', 'A dark lager that tastes of bread crust.', 'hall-pint'), item('Radler', 'Half beer, half lemonade, for long afternoons.', 'hall-cheers')] }, { columns: '4', ratio: 'portrait', rhythm: 'even', align: 'left', tone: 'soft', spacing: 'L' }),
+      sec('hall-garden', 'imageText', { title: 'The garden', lede: 'Long tables, string lights and room for everyone.', body: 'Say when the garden opens, whether children and dogs are welcome and how many people fit. A photo of your own garden on a busy night does the rest.', link: link(), image: ph('hall-patio'), imageAlt: 'A busy patio under string lights at night' }, { imageSide: 'right', ratio: 'landscape', valign: 'center', tone: 'plain', spacing: 'L' }),
+      sec('hall-quote', 'quote', { text: 'Big plates, cold beer, and the owners stop by every table.', cite: 'A regular', primary: link(), secondary: link() }, { textSize: 'M', align: 'center', tone: 'soft', spacing: 'L' }),
+      sec('hall-fest', 'imageText', { title: 'Festivals and parties', lede: 'Every autumn, two bands and a full hall.', body: 'Say what you host through the year, how tickets work and how to book the hall for a birthday or a team night.', link: link('Ask about a party', '/custom#form'), image: ph('hall-wurst-stand'), imageAlt: 'A sausage stand lit up at night' }, { imageSide: 'left', ratio: 'landscape', valign: 'center', tone: 'plain', spacing: 'L' }),
+      sec('hall-visit', 'features', { title: 'Visit', numbered: false, items: [item('Kitchen', 'Tuesday to Sunday, eleven till nine.'), item('Beer garden', 'Open from noon when the weather is kind.'), item('Find us', 'Say where you are and where to park.')] }, { columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'M' }),
+      sec('hall-cta', 'cta', { title: 'Feeding a crowd?', text: 'Catering from twenty plates to four hundred, picked up or delivered hot.', primary: link('Ask about catering', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
     ],
   },
 
@@ -293,5 +333,6 @@ export const DESIGNED: DesignedTemplate[] = [
 ];
 
 export function designedDoc(t: DesignedTemplate, name: string): PageDoc {
-  return { version: DOC_VERSION, sections: t.build(name), look: { ...t.look } };
+  // The category is also the kind of business for the privacy policy (lib/privacy-kinds.ts).
+  return { version: DOC_VERSION, sections: t.build(name), look: { ...t.look }, policy: t.category };
 }

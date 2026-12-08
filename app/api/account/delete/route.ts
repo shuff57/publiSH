@@ -11,7 +11,9 @@ const fail = (error: string, status: number) =>
   NextResponse.json<ApiResponse<never>>({ success: false, error }, { status });
 
 // Deletes the signed-in customer's own account. The target is always the session's customerId,
-// never a client-supplied id. The body must confirm with the account email.
+// never a client-supplied id. The body must confirm with the account email, retyped: LeftHandDev
+// customers have no shop password to ask for (and the shop never sees their LeftHandDev one). Admins
+// have no customer record and are refused (401).
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return fail('Forbidden', 403);
 

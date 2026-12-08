@@ -4,10 +4,13 @@
 # (publish-site/worker.js), so deploy this one first.
 #
 #   bash scripts/deploy-demo.sh             (npm run deploy:demo)
+#   bash scripts/deploy-demo.sh --staging   publiSH's staging copy, Worker "publish-staging" (check here first)
 #   NO_BUILD=1 bash scripts/deploy-demo.sh  reuse the last build
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID
+ENV=showcase URL=https://publish-demo.your-account.workers.dev
+[ "${1:-}" = --staging ] && ENV=showcase-stage URL=https://publish-staging.your-account.workers.dev
 
 if [ -z "${NO_BUILD:-}" ]; then
   restore() { [ -f .env.local.deploying ] && mv .env.local.deploying .env.local || true; }
@@ -16,9 +19,8 @@ if [ -z "${NO_BUILD:-}" ]; then
   NEXT_PUBLIC_CONTACT_ORIGIN="https://contact.lefthanddev.com" npx opennextjs-cloudflare build
   restore
 fi
-npx opennextjs-cloudflare deploy -- --env showcase
+npx opennextjs-cloudflare deploy -- --env "$ENV"
 # publiSH's pages and every demo must answer (wait-live.mjs checks a shop's home page instead).
-URL=https://publish-demo.your-account.workers.dev
 KEYS=$(npx --silent tsx scripts/publish-site-shots.ts --keys)
 [ -n "$KEYS" ] || { echo "No template keys" >&2; exit 1; }
 PATHS="/ /templates /pricing /start"

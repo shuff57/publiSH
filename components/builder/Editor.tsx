@@ -2,22 +2,29 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUUpLeft,
   ArrowUUpRight,
   ArrowUp,
+  Browser,
+  CaretDown,
+  CheckCircle,
   ClockCounterClockwise,
   Copy,
   Desktop,
   DeviceMobile,
   DotsSixVertical,
+  DotsThree,
   Eye,
   EyeSlash,
   LockSimple,
+  PencilSimple,
   Plus,
   SquaresFour,
+  Stack,
   Timer,
   Trash,
   X,
@@ -28,7 +35,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { layoutControls } from '@/lib/builder/layout';
 import { allowedOn } from '@/lib/builder/validate';
 import { duplicateSection, insertAfter, insertBefore, moveBefore, moveListItem, moveSection, newSection, removeSection, sectionName, setPath, updateSection } from '@/lib/builder/ops';
-import { focusKey, type FieldValue, type PageDoc, type Section, type SectionDefs } from '@/lib/builder/types';
+import { focusKey, type FieldValue, type PageCheck, type PageDoc, type Section, type SectionDefs } from '@/lib/builder/types';
 import { KEEP_VERSIONS, type PageVersion } from '@/lib/builder/store';
 import type { FromCanvas, ToCanvas } from './Canvas';
 import { Field, Segmented, type FieldEnv, type ImageFieldProps } from './Fields';
@@ -67,11 +74,10 @@ export interface EditorProps {
   pageKind?: string;
   /** A menu link dragged on the preview (see Canvas, navMove): save the new order, or say why not. */
   onNavMove?: (nav: string, from: number, to: number) => Promise<string | null>;
-  /** A small icon for each section type on the Insert tiles. */
-  tileIcon?: (type: string) => React.ReactNode;
-  /** Extra controls for the top bar, e.g. a page's own settings. */
-  barExtra?: React.ReactNode;
-  onPublished?: () => void;
+  /** A small icon for each Add tile: a section type, or "type:starter" for one of its starters. */
+  tileIcon?: (tile: string) => React.ReactNode;
+  /** After Publish, with the page as published (a look in it has just become the site style). */
+  onPublished?: (doc: PageDoc) => void;
   /** A draft's site look (PageDoc.look) as CSS for the preview. Without it, looks are not shown or kept. */
   lookCss?: (look: Record<string, unknown>) => string;
   /** Ready-made designs this page can switch to (Templates in the top bar). Each loads into the draft. */
@@ -86,6 +92,46 @@ export interface EditorProps {
   viewLink?: boolean;
   /** Ask AI (components/builder/AskAi.tsx). Missing: no Ask AI button. */
   ai?: AiSetup;
+  /** The site's own side panels (its pages, style, menus...), after Add and Sections in the rail. */
+  panels?: EditorPanel[];
+  /** The panel open when the editor starts (default "sections"); also from ?panel= on the address. */
+  initialPanel?: string;
+  /** The panel the page name in the top bar opens, e.g. the site's list of pages. */
+  titlePanel?: string;
+  /** Extra entries for the More menu, e.g. a page's own settings. */
+  moreItems?: { label: string; icon?: React.ReactNode; onSelect: () => void }[];
+  /** Pixels above the editor kept for the host's own strip (publiSH's sandbox banner). Default 0: full screen. */
+  top?: number;
+  /**
+   * What to check on the page (the site knows its sections): shown in a Checks panel, and the "fix"
+   * ones again before Publish, which then asks whether to publish anyway. Missing: no Checks panel.
+   */
+  checks?: (doc: PageDoc) => PageCheck[];
+  /** Filled with the panel context after each render, for the host's own dialogs (e.g. page settings). */
+  contextRef?: React.RefObject<PanelContext | null>;
+}
+
+/** What a site's own panel gets from the editor. */
+export interface PanelContext {
+  doc: PageDoc;
+  /** Changes the draft (one undo step; the same key within a second is one step). */
+  commit: (doc: PageDoc, key?: string) => void;
+  /** Saves the draft now. False when it could not be saved (the editor says why). */
+  flush: () => Promise<boolean>;
+  /** Saves the draft, then goes to another address in the admin. */
+  go: (href: string) => void;
+  /** Loads the preview again, e.g. after the menus changed. */
+  reloadPreview: () => void;
+  say: (tone: 'info' | 'ok' | 'error', text: string) => void;
+}
+
+export interface EditorPanel {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  render: (ctx: PanelContext) => React.ReactNode;
+  /** A dot on the panel's button, e.g. "this draft changes the site style". */
+  dot?: (doc: PageDoc) => boolean;
 }
 
 // ── Undo history ─────────────────────────────────────────────────────────────────────────────
@@ -173,12 +219,14 @@ function Row({ s, name, selected, locked, onSelect, onToggle }: { s: Section; na
 // ── The editor ───────────────────────────────────────────────────────────────────────────────
 
 /**
- * The page editor: the section list on the left, the live page in the middle and the selected
- * section's settings on the right. Changes save as a draft by themselves; Publish shows them to
- * visitors. On a phone the three parts become tabs.
+ * The page editor, one screen for the whole site: a rail of panels on the left (Add, Sections and
+ * the site's own: its pages, style and menus), the live page in the middle, and the selected
+ * section's settings on the right (only while one is selected). Changes save as a draft by
+ * themselves; Publish shows them to visitors. On a phone the parts become tabs.
  */
 export default function Editor(props: EditorProps) {
   const { defs, initial, api } = props;
+  const router = useRouter();
   const store = useMemo(() => props.store ?? apiStore(api), [props.store, api]);
   const start = initial.draft ?? initial.published ?? initial.builtIn;
   const [h, dispatch] = useReducer(history, { past: [], doc: start, future: [], lastKey: null, lastAt: 0 });
@@ -186,15 +234,20 @@ export default function Editor(props: EditorProps) {
   const [published, setPublished] = useState<PageDoc | null>(initial.published);
   const [versions, setVersions] = useState(initial.versions);
   const [selected, setSelected] = useState<string | null>(null);
-  /** Where the Add list puts a section when it was opened from a + on the page. */
+  /** Where Add puts a section when it was opened from a + on the page. */
   const [addSpot, setAddSpot] = useState<{ before: string | null } | null>(null);
-  /** The left panel: the page's sections, or the Insert tiles. */
-  const [leftView, setLeftView] = useState<'list' | 'insert'>('list');
+  const extraPanels = props.panels ?? [];
+  const panelIds = ['add', 'sections', ...extraPanels.map((p) => p.id), ...(props.checks ? ['checks'] : [])];
+  const firstPanel = props.initialPanel && panelIds.includes(props.initialPanel) ? props.initialPanel : 'sections';
+  /** The open side panel on a computer (null: closed, the page gets the room). */
+  const [panel, setPanel] = useState<string | null>(firstPanel);
+  /** The part shown on a phone: the page, the selected section's settings, or a panel. */
+  const [tab, setTab] = useState<string>(props.initialPanel && panelIds.includes(props.initialPanel) ? props.initialPanel : 'page');
   const [view, setView] = useState<'desktop' | 'phone'>('desktop');
-  const [tab, setTab] = useState<'sections' | 'page' | 'settings'>('page');
   const [status, setStatus] = useState<Status>(initial.draft && !same(initial.draft, initial.builtIn) ? { tone: 'info', text: 'Draft restored' } : null);
   const [saving, setSaving] = useState<'idle' | 'pending' | 'saving' | 'error'>('idle');
   const [publishing, setPublishing] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   // Dates are shown in the viewer's own time zone, so the History list is only drawn in the browser.
   const [histOpen, setHistOpen] = useState(false);
   const [schedule, setSchedule] = useState<{ doc: PageDoc; at: string } | null>(
@@ -203,9 +256,10 @@ export default function Editor(props: EditorProps) {
   const [schedAt, setSchedAt] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [schedError, setSchedError] = useState('');
-  const addRef = useRef<HTMLDialogElement>(null);
   const histRef = useRef<HTMLDialogElement>(null);
+  const preflightRef = useRef<HTMLDialogElement>(null);
   const tplRef = useRef<HTMLDialogElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
   // The gallery is drawn only while open, so its Preview frame never loads in the background.
   const [tplOpen, setTplOpen] = useState(false);
   useEffect(() => {
@@ -229,6 +283,12 @@ export default function Editor(props: EditorProps) {
   const selDef = sel ? defs[sel.type] : null;
 
   const commit = useCallback((next: PageDoc, key?: string) => dispatch({ t: 'set', doc: next, key }), []);
+
+  /** Opens a side panel (on a phone: its tab). */
+  const show = useCallback((id: string) => {
+    setPanel(id);
+    setTab(id);
+  }, []);
 
   // ── Preview iframe ──
   const docRef = useRef(doc);
@@ -312,14 +372,42 @@ export default function Editor(props: EditorProps) {
   const scale = stage.w && deviceW > stage.w ? stage.w / deviceW : 1;
 
   // ── Autosave the draft ──
+  // Publish and Discard clear the stored draft, so a draft save must never land after them: Publish
+  // waits for a save on its way, none starts while it runs, and a save that finishes after one of
+  // them (the epoch moved on) changes nothing here.
+  const inflight = useRef<Promise<void> | null>(null);
+  const epoch = useRef(0);
+  /** No draft save starts while Publish or Discard runs. */
+  const holdSaves = useRef(false);
+  /** Saves `d` as the draft. True when nothing replaced the draft meanwhile (Publish, Discard). */
+  const saveNow = useCallback(
+    async (d: PageDoc) => {
+      const mine = epoch.current;
+      const p = store.saveDraft(d);
+      inflight.current = p;
+      try {
+        await p;
+      } finally {
+        if (inflight.current === p) inflight.current = null;
+      }
+      return mine === epoch.current;
+    },
+    [store]
+  );
+  /** Waits for a draft save already on its way (its failure is reported by whoever started it). */
+  const settle = async () => {
+    if (inflight.current) await inflight.current.catch(() => {});
+  };
+
   useEffect(() => {
     if (same(doc, savedRef.current)) return;
     setSaving('pending');
     const t = setTimeout(async () => {
+      if (holdSaves.current) return;
       setSaving('saving');
       const sent = doc;
       try {
-        await store.saveDraft(sent);
+        if (!(await saveNow(sent))) return;
         savedRef.current = sent;
         setSaving('idle');
         setStatus({ tone: 'ok', text: 'Draft saved' });
@@ -329,7 +417,34 @@ export default function Editor(props: EditorProps) {
       }
     }, 900);
     return () => clearTimeout(t);
-  }, [doc, store]);
+  }, [doc, saveNow]);
+
+  /** Saves the draft now, without waiting for the autosave: before going to another page. */
+  const flush = useCallback(async () => {
+    if (inflight.current) await inflight.current.catch(() => {});
+    const d = docRef.current;
+    if (same(d, savedRef.current)) return true;
+    setSaving('saving');
+    try {
+      if (await saveNow(d)) {
+        savedRef.current = d;
+        setSaving('idle');
+      }
+      return true;
+    } catch (e) {
+      setSaving('error');
+      setStatus({ tone: 'error', text: `${e instanceof Error ? e.message : 'Could not save the draft'}. Stay on this page and try again.` });
+      return false;
+    }
+  }, [saveNow]);
+
+  /** Leaves the editor for another address in the same app, once the draft is safe. */
+  const go = useCallback(
+    async (href: string) => {
+      if (await flush()) router.push(href);
+    },
+    [flush, router]
+  );
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -358,6 +473,31 @@ export default function Editor(props: EditorProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // ── More menu: closes on Escape, on a click outside, or once something in it is picked ──
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMoreOpen(false);
+      moreRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    // The first entry shown (some are only for narrow screens).
+    [...(moreRef.current?.querySelectorAll<HTMLElement>('[data-more-list] > *') ?? [])].find((el) => el.offsetParent)?.focus();
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
+  const pick = (fn: () => void) => () => {
+    setMoreOpen(false);
+    fn();
+  };
+
   // ── Section actions ──
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -365,19 +505,27 @@ export default function Editor(props: EditorProps) {
     return m;
   }, [doc]);
 
-  /** Adds a section: at `spot` (the + on the page, or a drop from the Insert tiles), else after the selected one. */
-  function add(type: string, spot: { before: string | null } | null = addSpot) {
-    const s = newSection(defs[type]);
+  /**
+   * Adds a section: at `spot` (the + on the page, or a drop on the page), else after the selected one.
+   * `tile` is a section type, or "type:starter" for one of its starters (SectionDef.starters).
+   */
+  function add(tile: string, spot: { before: string | null } | null = addSpot) {
+    const [type, starter] = tile.split(':');
+    if (!defs[type]) return;
+    const s = newSection(defs[type], starter);
     commit(spot ? insertBefore(doc, spot.before, s) : insertAfter(doc, selected, s));
     setSelected(s.id);
-    addRef.current?.close();
+    setAddSpot(null);
+    // The new section's settings open on the right; the list shows where it went.
+    setPanel('sections');
     setTab('settings');
     requestAnimationFrame(() => send({ type: 'select', id: s.id, scroll: true }));
   }
 
+  /** The one way to add: the Add panel, remembering a spot picked with a + on the page. */
   function openAdd(spot: { before: string | null } | null) {
     setAddSpot(spot);
-    addRef.current?.showModal();
+    show('add');
   }
   // The preview's messages are handled in an effect that is set up once: it reaches these through refs.
   const openAddRef = useRef(openAdd);
@@ -401,15 +549,24 @@ export default function Editor(props: EditorProps) {
     navMoveRef.current = navMove;
   });
 
-  /** What may be added to this page, in the order of the Add list. */
-  const addable = (['content', 'shop'] as const).map((g) => ({
-    group: g,
-    defs: Object.values(defs)
-      .filter((d) => d.group === g && !d.required && allowedOn(d, props.pageKind))
-      .map((d) => ({ def: d, full: !!d.maxPerPage && (counts.get(d.type) ?? 0) >= d.maxPerPage })),
-  }));
+  /** What may be added to this page, in the order of the Add panel. */
+  const addable = (['content', 'shop'] as const)
+    .map((g) => ({
+      group: g,
+      defs: Object.values(defs)
+        .filter((d) => d.group === g && !d.required && allowedOn(d, props.pageKind))
+        .flatMap((d) => {
+          const full = !!d.maxPerPage && (counts.get(d.type) ?? 0) >= d.maxPerPage;
+          // A section's starters follow it as tiles of their own ("People" after "Columns").
+          return [
+            { key: d.type, label: d.label, description: d.description, full },
+            ...(d.starters ?? []).map((st) => ({ key: `${d.type}:${st.id}`, label: st.label, description: st.description, full })),
+          ];
+        }),
+    }))
+    .filter((g) => g.defs.length > 0);
 
-  // ── Insert tiles: click to add after the selected section, or drag onto the page ──
+  // ── Add panel: click to add, or drag onto the page ──
   const insertTypeRef = useRef<string | null>(null);
   const [insertDrag, setInsertDrag] = useState<{ type: string; label: string; x: number; y: number } | null>(null);
 
@@ -491,10 +648,16 @@ export default function Editor(props: EditorProps) {
 
   // ── Publish, discard, history ──
   async function publish() {
+    const sent = doc;
+    let ok = false;
+    holdSaves.current = true;
     setPublishing(true);
     setStatus({ tone: 'info', text: 'Publishing…' });
     try {
-      const json = { data: await store.publish(doc) };
+      await settle();
+      epoch.current++;
+      const json = { data: await store.publish(sent) };
+      ok = true;
       if (doc.look) {
         // The look is now the site style; the page itself keeps none. The preview reloads in the new style.
         const { look: _applied, ...rest } = doc;
@@ -506,11 +669,11 @@ export default function Editor(props: EditorProps) {
         setSaving('idle');
         if (json.data?.versions) setVersions(json.data.versions);
         setStatus({ tone: 'ok', text: props.publishNote ? `Published, with the new site style. ${props.publishNote}` : 'Published, with the new site style.' });
-        props.onPublished?.();
+        props.onPublished?.(doc);
         return;
       }
       setPublished(doc);
-      props.onPublished?.();
+      props.onPublished?.(doc);
       savedRef.current = doc;
       setSaving('idle');
       if (json.data?.versions) setVersions(json.data.versions);
@@ -519,7 +682,10 @@ export default function Editor(props: EditorProps) {
     } catch (e) {
       setStatus({ tone: 'error', text: e instanceof Error ? e.message : 'Could not publish' });
     } finally {
+      holdSaves.current = false;
       setPublishing(false);
+      // Changes made while it published (or kept when it failed) still need saving as the draft.
+      if (!same(docRef.current, ok ? sent : savedRef.current)) void flush();
     }
   }
 
@@ -571,8 +737,14 @@ export default function Editor(props: EditorProps) {
       ? 'Throw away the changes you have not published? The page goes back to what visitors see now.'
       : 'Throw away your changes? The page goes back to how it started.';
     if (!window.confirm(ask)) return;
-    if (!(await store.discard().then(() => true, () => false))) {
+    holdSaves.current = true;
+    await settle();
+    epoch.current++;
+    const done = await store.discard().then(() => true, () => false);
+    holdSaves.current = false;
+    if (!done) {
       setStatus({ tone: 'error', text: 'Could not discard the draft' });
+      if (!same(docRef.current, savedRef.current)) void flush();
       return;
     }
     savedRef.current = back;
@@ -606,9 +778,10 @@ export default function Editor(props: EditorProps) {
     setSelected(null);
     setStatus({
       tone: 'info',
-      text: t.doc.look
-        ? `${t.label} template loaded, with its colours and fonts. Both go live when you publish. Undo goes back.`
-        : `${t.label} template loaded. Change any words or photos, then Publish. Undo goes back.`,
+      text:
+        (t.doc.look
+          ? `${t.label} template loaded, with its colours and fonts. Both go live when you publish. Undo goes back.`
+          : `${t.label} template loaded. Change any words or photos, then Publish. Undo goes back.`) + (t.note ? ` ${t.note}` : ''),
     });
   }
 
@@ -616,37 +789,137 @@ export default function Editor(props: EditorProps) {
   const saveLabel = saving === 'pending' || saving === 'saving' ? 'Saving…' : status?.text;
 
   const names = Object.fromEntries(doc.sections.map((s) => [s.id, sectionName(s, defs)]));
+  const changedFromLive = !same(doc, live ?? initial.builtIn);
+  const panelCtx: PanelContext = {
+    doc,
+    commit,
+    flush,
+    go: (href) => void go(href),
+    reloadPreview: () => frameRef.current?.contentWindow?.location.reload(),
+    say: (tone, text) => setStatus({ tone, text }),
+  };
+  const { contextRef } = props;
+  useEffect(() => {
+    if (contextRef) contextRef.current = panelCtx;
+  });
+  const found = useMemo(() => props.checks?.(doc) ?? [], [props, doc]);
+  const fixes = found.filter((c) => c.level === 'fix');
+  /** Opens a check's section (or its own fix), from the Checks panel or the note before Publish. */
+  const openCheck = (c: PageCheck) => {
+    preflightRef.current?.close();
+    if (c.section) {
+      selectFromPanel(c.section);
+      setTab('settings');
+    } else c.fix?.run();
+  };
+  /** Publish, after saying what still needs fixing (never blocks: "Publish anyway" goes ahead). */
+  const askPublish = () => {
+    if (fixes.length) preflightRef.current?.showModal();
+    else void publish();
+  };
+  const checkList = (list: PageCheck[]) => (
+    <ul className={styles.checks}>
+      {list.map((c) => (
+        <li key={c.id} data-level={c.level}>
+          <span className={styles.checkText}>
+            <strong>{c.level === 'fix' ? 'Fix' : 'Tip'}</strong> {c.text}
+          </span>
+          {(c.section || c.fix) && (
+            <button type="button" className={styles.secondary} onClick={() => openCheck(c)}>
+              {c.fix && !c.section ? c.fix.label : 'Show me'}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const rail: { id: string; label: string; icon: React.ReactNode; dot?: boolean }[] = [
+    { id: 'add', label: 'Add', icon: <Plus size={20} aria-hidden="true" /> },
+    { id: 'sections', label: 'Sections', icon: <Stack size={20} aria-hidden="true" /> },
+    ...extraPanels.map((p) => ({ id: p.id, label: p.label, icon: p.icon, dot: p.dot?.(doc) })),
+    ...(props.checks ? [{ id: 'checks', label: 'Checks', icon: <CheckCircle size={20} aria-hidden="true" />, dot: fixes.length > 0 }] : []),
+  ];
+  const titlePanel = props.titlePanel && panelIds.includes(props.titlePanel) ? props.titlePanel : null;
+  // A phone shows one part: the page, the selected section's settings, or a side panel.
+  const phonePart = tab === 'page' ? 'stage' : tab === 'settings' ? 'right' : 'left';
+  const where = addSpot
+    ? addSpot.before
+      ? `It goes before “${names[addSpot.before]}”.`
+      : 'It goes at the end of the page.'
+    : selected
+      ? `It goes after “${names[selected]}”.`
+      : 'It goes at the end of the page.';
 
   return (
-    <div className={styles.editor} data-tab={tab}>
+    <div
+      className={styles.editor}
+      data-panel={panel ? undefined : 'none'}
+      data-settings={sel ? '' : undefined}
+      data-phone={phonePart}
+      style={props.top ? ({ '--editor-top': `${props.top}px` } as React.CSSProperties) : undefined}
+    >
       {/* ── Top bar ── */}
       <header className={styles.bar}>
-        <Link href={props.backHref} className={styles.back}>
-          <ArrowLeft size={14} aria-hidden="true" /> {props.backLabel ?? 'Pages'}
+        <Link
+          href={props.backHref}
+          className={styles.back}
+          aria-label={`Back to ${props.backLabel ?? 'Pages'}`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            void go(props.backHref);
+          }}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{props.backLabel ?? 'Pages'}</span>
         </Link>
-        <h1 className={styles.pageName}>
-          {props.pageName}
+        <div className={styles.titleBlock}>
+          <h1 className={styles.pageName}>
+            {titlePanel ? (
+              <button
+                type="button"
+                className={styles.titleBtn}
+                aria-label={`${props.pageName}, switch to another page`}
+                aria-expanded={panel === titlePanel}
+                title="Switch to another page"
+                onClick={() => (panel === titlePanel && tab === titlePanel ? setPanel(null) : show(titlePanel))}
+              >
+                <span>{props.pageName}</span>
+                <CaretDown size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              props.pageName
+            )}
+          </h1>
           <span className={styles.state} data-unpublished={unpublished || undefined}>{stateLabel}</span>
-        </h1>
+          {schedule && (
+            <button type="button" className={styles.schedChip} onClick={openSchedule} aria-haspopup="dialog" title={`Goes live ${when(schedule.at)}`}>
+              <Timer size={13} aria-hidden="true" /> Scheduled
+            </button>
+          )}
+        </div>
         <div className={styles.viewSwitch} role="group" aria-label="Preview size">
-          <button type="button" className={styles.iconBtn} aria-pressed={view === 'desktop'} onClick={() => setView('desktop')} aria-label="Computer view">
+          <button type="button" className={styles.iconBtn} aria-pressed={view === 'desktop'} onClick={() => setView('desktop')} aria-label="Computer view" title="Computer view">
             <Desktop size={18} />
           </button>
-          <button type="button" className={styles.iconBtn} aria-pressed={view === 'phone'} onClick={() => setView('phone')} aria-label="Phone view">
+          <button type="button" className={styles.iconBtn} aria-pressed={view === 'phone'} onClick={() => setView('phone')} aria-label="Phone view" title="Phone view">
             <DeviceMobile size={18} />
           </button>
         </div>
-        {props.barExtra}
         <div className={styles.barTools}>
-          <button type="button" className={styles.iconBtn} onClick={() => dispatch({ t: 'undo' })} disabled={!h.past.length} aria-label="Undo">
+          <button type="button" className={styles.iconBtn} onClick={() => dispatch({ t: 'undo' })} disabled={!h.past.length} aria-label="Undo" title="Undo (Ctrl+Z)">
             <ArrowUUpLeft size={18} />
           </button>
-          <button type="button" className={styles.iconBtn} onClick={() => dispatch({ t: 'redo' })} disabled={!h.future.length} aria-label="Redo">
+          <button type="button" className={styles.iconBtn} onClick={() => dispatch({ t: 'redo' })} disabled={!h.future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
             <ArrowUUpRight size={18} />
           </button>
+        </div>
+        <span className={styles.status} data-tone={saving === 'error' ? 'error' : status?.tone} role="status" aria-live="polite">{saveLabel}</span>
+        <div className={styles.barActions}>
           {!!props.templates?.length && (
-            <button type="button" className={styles.iconBtn} onClick={() => { setTplOpen(true); tplRef.current?.showModal(); }} aria-label="Templates" aria-haspopup="dialog" title="Templates">
-              <SquaresFour size={18} />
+            <button type="button" className={styles.ghost} data-wide="" onClick={() => { setTplOpen(true); tplRef.current?.showModal(); }} aria-haspopup="dialog">
+              <SquaresFour size={16} aria-hidden="true" /> Templates
             </button>
           )}
           {props.ai && (
@@ -654,130 +927,194 @@ export default function Editor(props: EditorProps) {
               ai={props.ai}
               doc={doc}
               kind={props.pageKind}
-              selected={(() => {
-                const sec = selected ? doc.sections.find((x) => x.id === selected) : undefined;
-                return sec ? { id: sec.id, name: sectionName(sec, defs) } : null;
-              })()}
+              selected={sel ? { id: sel.id, name: sectionName(sel, defs) } : null}
               onResult={(next, summary) => {
                 commit(next);
                 setStatus({ tone: 'info', text: `${summary} It is in your draft; Undo takes it back.` });
               }}
             />
           )}
-          <button type="button" className={styles.iconBtn} onClick={() => {
-              setHistOpen(true);
-              histRef.current?.showModal();
-            }} aria-label="History">
-            <ClockCounterClockwise size={18} />
-          </button>
-        </div>
-        <span className={styles.status} data-tone={saving === 'error' ? 'error' : status?.tone} role="status" aria-live="polite">{saveLabel}</span>
-        <div className={styles.barActions}>
           {props.viewLink !== false && (published || !props.notLive) && (
-            <a href={props.pagePath} target="_blank" rel="noreferrer" className={styles.ghost}>View page</a>
+            <a href={props.pagePath} target="_blank" rel="noreferrer" className={styles.ghost} data-wide="">View page</a>
           )}
-          {!same(doc, live ?? initial.builtIn) && (
-            <button type="button" className={styles.ghost} onClick={discard}>Discard</button>
-          )}
-          <button
-            type="button"
-            className={styles.ghost}
-            data-scheduled={schedule ? '' : undefined}
-            onClick={openSchedule}
-            aria-haspopup="dialog"
-            title={schedule ? `Goes live ${when(schedule.at)}` : 'Publish at a set time'}
-          >
-            <Timer size={15} aria-hidden="true" /> {schedule ? 'Scheduled' : 'Schedule'}
-          </button>
-          <button type="button" className={styles.primary} onClick={publish} disabled={publishing || !unpublished}>
+          <button type="button" className={styles.primary} onClick={askPublish} disabled={publishing || !unpublished}>
             Publish
           </button>
+          <div className={styles.more} ref={moreRef}>
+            <button type="button" className={styles.iconBtn} aria-expanded={moreOpen} aria-controls="editor-more" aria-label="More" title="More" onClick={() => setMoreOpen((o) => !o)}>
+              <DotsThree size={20} weight="bold" />
+            </button>
+            {moreOpen && (
+              <div id="editor-more" className={styles.moreList} data-more-list="">
+                {!!props.templates?.length && (
+                  <button type="button" data-narrow="" onClick={pick(() => { setTplOpen(true); tplRef.current?.showModal(); })}>
+                    <SquaresFour size={16} aria-hidden="true" /> Templates
+                  </button>
+                )}
+                {props.viewLink !== false && (published || !props.notLive) && (
+                  <a href={props.pagePath} target="_blank" rel="noreferrer" data-narrow="" onClick={() => setMoreOpen(false)}>
+                    <Eye size={16} aria-hidden="true" /> View page
+                  </a>
+                )}
+                <button type="button" onClick={pick(openSchedule)} aria-haspopup="dialog">
+                  <Timer size={16} aria-hidden="true" /> {schedule ? 'Scheduled…' : 'Schedule…'}
+                </button>
+                <button type="button" onClick={pick(() => { setHistOpen(true); histRef.current?.showModal(); })} aria-haspopup="dialog">
+                  <ClockCounterClockwise size={16} aria-hidden="true" /> History
+                </button>
+                {props.moreItems?.map((m) => (
+                  <button key={m.label} type="button" onClick={pick(m.onSelect)} aria-haspopup="dialog">
+                    {m.icon} {m.label}
+                  </button>
+                ))}
+                {changedFromLive && (
+                  <button type="button" data-danger="" onClick={pick(discard)}>
+                    <Trash size={16} aria-hidden="true" /> Discard changes
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Phone: one part at a time. */}
       <nav className={styles.tabs} aria-label="Editor parts">
-        {(['sections', 'page', 'settings'] as const).map((t) => (
-          <button key={t} type="button" className={styles.tab} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'sections' ? 'Sections' : t === 'page' ? 'Page' : 'Settings'}
+        {[
+          { id: 'page', label: 'Preview', icon: <Browser size={18} aria-hidden="true" /> },
+          ...rail.slice(0, 2),
+          { id: 'settings', label: 'Edit', icon: <PencilSimple size={18} aria-hidden="true" /> },
+          ...rail.slice(2),
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={styles.tab}
+            aria-pressed={tab === t.id}
+            onClick={() => (t.id === 'page' || t.id === 'settings' ? setTab(t.id) : show(t.id))}
+          >
+            {t.icon}
+            <span>{t.label}</span>
+            {'dot' in t && t.dot && <i className={styles.dot}><span className="sr-only"> (changed in this draft)</span></i>}
           </button>
         ))}
       </nav>
 
-      {/* ── Section list ── */}
-      <aside className={`${styles.panel} ${styles.left}`} aria-label="Sections">
-        <div className={styles.panelHead}>
-          <h2 className={styles.panelTitle}>Sections</h2>
-          <button type="button" className={styles.secondary} onClick={() => openAdd(null)}>
-            <Plus size={14} aria-hidden="true" /> Add
+      {/* ── Rail: which side panel is open ── */}
+      <nav className={styles.rail} aria-label="Editor panels">
+        {rail.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className={styles.railBtn}
+            aria-pressed={panel === r.id}
+            onClick={() => {
+              if (panel === r.id) {
+                setPanel(null);
+                setTab('page');
+              } else show(r.id);
+            }}
+          >
+            {r.icon}
+            <span>{r.label}</span>
+            {r.dot && <i className={styles.dot}><span className="sr-only"> (changed in this draft)</span></i>}
           </button>
-        </div>
-        {doc.look && props.lookCss && (
-          <div className={styles.lookNote} role="note">
-            <p>This draft also changes the <strong>site style</strong>: colours, fonts and buttons on every page, when you publish.</p>
-            <button type="button" className={styles.secondary} onClick={() => {
-                const { look: _dropped, ...rest } = doc;
-                void _dropped;
-                commit(rest);
-                setStatus({ tone: 'info', text: 'Keeping the current site style. Undo brings the template’s style back.' });
-              }}>Keep the current style</button>
-          </div>
-        )}
-        <div className={styles.leftSwitch} role="group" aria-label="Left panel">
-          <button type="button" aria-pressed={leftView === 'list'} onClick={() => setLeftView('list')}>On this page</button>
-          <button type="button" aria-pressed={leftView === 'insert'} onClick={() => setLeftView('insert')}>Insert</button>
-        </div>
-        {leftView === 'list' ? (
-          <>
-        <DndContext id="page-sections" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={doc.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            <ol className={styles.rows}>
-              {doc.sections.map((s) => (
-                <Row
-                  key={s.id}
-                  s={s}
-                  name={names[s.id]}
-                  selected={s.id === selected}
-                  locked={!!defs[s.type]?.required}
-                  onSelect={() => {
-                    selectFromPanel(s.id);
-                    setTab('settings');
-                  }}
-                  onToggle={() => commit(updateSection(doc, s.id, (x) => ({ ...x, hidden: !x.hidden })))}
-                />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
-        {doc.sections.length === 0 && <p className={styles.help}>No sections yet. Add one to start.</p>}
-        <p className={styles.help}>Drag to reorder, here or on the page itself. Hidden sections stay here but visitors do not see them.</p>
-          </>
-        ) : (
-        <section className={styles.insert} aria-label="Insert">
-          <p className={styles.help}>Click to add after the selected section, or drag onto the page where you want it.</p>
-          {addable.map(({ group, defs: list }) => (
-            <div key={group} className={styles.tileGroup}>
-              <h3 className={styles.groupTitle}>{group === 'content' ? 'Your words and photos' : 'From your shop'}</h3>
-              <ul className={styles.tiles}>
-                {list.map(({ def: d, full }) => (
-                  <li key={d.type}>
-                    <button
-                      type="button"
-                      className={styles.tile}
-                      disabled={full}
-                      title={full ? 'Already on this page.' : d.description}
-                      onClick={() => add(d.type, null)}
-                      onPointerDown={(e) => startTile(e, d.type, d.label)}
-                    >
-                      {props.tileIcon?.(d.type)}
-                      <span>{d.label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+        ))}
+      </nav>
+
+      {/* ── Side panel ── */}
+      <aside className={`${styles.panel} ${styles.left}`} aria-label={rail.find((r) => r.id === panel)?.label ?? 'Panel'}>
+        {panel === 'add' && (
+          <section className={styles.insert} aria-label="Add a section">
+            <div className={styles.panelHead}>
+              <h2 className={styles.panelTitle}>Add a section</h2>
             </div>
-          ))}
-        </section>
+            <div className={styles.where}>
+              <p>{where}</p>
+              {addSpot && (
+                <button type="button" className={styles.inlineLink} onClick={() => setAddSpot(null)}>
+                  {selected ? 'After the selected one instead' : 'At the end instead'}
+                </button>
+              )}
+            </div>
+            <p className={styles.help}>Click one to add it, or drag it onto the page where you want it.</p>
+            {addable.map(({ group, defs: list }) => (
+              <div key={group} className={styles.tileGroup}>
+                <h3 className={styles.groupTitle}>{group === 'content' ? 'Your words and photos' : 'From your shop'}</h3>
+                <ul className={styles.tiles}>
+                  {list.map((t) => (
+                    <li key={t.key}>
+                      <button type="button" className={styles.tile} disabled={t.full} onClick={() => add(t.key)} onPointerDown={(e) => startTile(e, t.key, t.label)}>
+                        <span className={styles.tileIcon}>{props.tileIcon?.(t.key) ?? <Plus size={18} aria-hidden="true" />}</span>
+                        <span className={styles.tileText}>
+                          <strong>{t.label}</strong>
+                          <span>{t.full ? 'Already on this page.' : t.description}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {panel === 'sections' && (
+          <>
+            <div className={styles.panelHead}>
+              <h2 className={styles.panelTitle}>Sections</h2>
+            </div>
+            {doc.look && props.lookCss && (
+              <div className={styles.lookNote} role="note">
+                <p>This draft also changes the <strong>site style</strong>: colours, fonts and buttons on every page, when you publish.</p>
+                <button type="button" className={styles.secondary} onClick={() => {
+                    const { look: _dropped, ...rest } = doc;
+                    void _dropped;
+                    commit(rest);
+                    setStatus({ tone: 'info', text: 'Keeping the current site style. Undo brings the new style back.' });
+                  }}>Keep the current style</button>
+              </div>
+            )}
+            <DndContext id="page-sections" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={doc.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                <ol className={styles.rows}>
+                  {doc.sections.map((s) => (
+                    <Row
+                      key={s.id}
+                      s={s}
+                      name={names[s.id]}
+                      selected={s.id === selected}
+                      locked={!!defs[s.type]?.required}
+                      onSelect={() => {
+                        selectFromPanel(s.id);
+                        setTab('settings');
+                      }}
+                      onToggle={() => commit(updateSection(doc, s.id, (x) => ({ ...x, hidden: !x.hidden })))}
+                    />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
+            {doc.sections.length === 0 && <p className={styles.help}>No sections yet. Add one to start.</p>}
+            <button type="button" className={`${styles.secondary} ${styles.addBelow}`} onClick={() => openAdd(null)}>
+              <Plus size={14} aria-hidden="true" /> Add a section
+            </button>
+            <p className={styles.help}>Drag to reorder, here or on the page itself. Hidden sections stay here but visitors do not see them.</p>
+          </>
+        )}
+
+        {extraPanels.map((p) => (panel === p.id ? <div key={p.id} className={styles.extra}>{p.render(panelCtx)}</div> : null))}
+
+        {panel === 'checks' && props.checks && (
+          <section className={styles.extra} aria-label="Checks">
+            <div className={styles.panelHead}>
+              <h2 className={styles.panelTitle}>Checks</h2>
+            </div>
+            <p className={styles.help}>
+              What could stop people finding this page or reading all of it. Fixes matter most; tips help searches and shared links.
+            </p>
+            {found.length === 0 ? <p className={styles.checksDone}>Nothing to fix on this page.</p> : checkList([...fixes, ...found.filter((c) => c.level === 'tip')])}
+          </section>
         )}
       </aside>
 
@@ -798,24 +1135,24 @@ export default function Editor(props: EditorProps) {
         </div>
       )}
 
-      {/* ── Settings ── */}
+      {/* ── Settings: only while a section is selected (on a phone, the Edit tab) ── */}
       <aside className={`${styles.panel} ${styles.right}`} aria-label="Section settings">
         {!sel || !selDef ? (
           <div className={styles.none}>
-            <p>Click a section on the page, or in the list, to change it.</p>
-            <p className={styles.help}>You can also click any text on the page and type, or drag a section by its name tag (or an empty part of it) to move it.</p>
+            <p>Tap a section on the page, or in Sections, to change it.</p>
+            <p className={styles.help}>You can also tap any text on the page and type.</p>
           </div>
         ) : (
           <>
             <div className={styles.panelHead}>
               <h2 className={styles.panelTitle}>{selDef.label}</h2>
-              <button type="button" className={styles.iconBtn} onClick={() => selectFromPanel(null)} aria-label="Close settings">
+              <button type="button" className={styles.iconBtn} onClick={() => { selectFromPanel(null); setTab('page'); }} aria-label="Close settings" title="Close settings">
                 <X size={16} />
               </button>
             </div>
             <div className={styles.secTools}>
-              <button type="button" className={styles.iconBtn} onClick={() => commit(moveSection(doc, index, index - 1))} disabled={index <= 0} aria-label="Move up"><ArrowUp size={16} /></button>
-              <button type="button" className={styles.iconBtn} onClick={() => commit(moveSection(doc, index, index + 1))} disabled={index >= doc.sections.length - 1} aria-label="Move down"><ArrowDown size={16} /></button>
+              <button type="button" className={styles.iconBtn} onClick={() => commit(moveSection(doc, index, index - 1))} disabled={index <= 0} aria-label="Move up" title="Move up"><ArrowUp size={16} /></button>
+              <button type="button" className={styles.iconBtn} onClick={() => commit(moveSection(doc, index, index + 1))} disabled={index >= doc.sections.length - 1} aria-label="Move down" title="Move down"><ArrowDown size={16} /></button>
               <button
                 type="button"
                 className={styles.iconBtn}
@@ -830,13 +1167,14 @@ export default function Editor(props: EditorProps) {
               >
                 <Copy size={16} />
               </button>
-              <button type="button" className={styles.iconBtn} onClick={() => patchSel((s) => ({ ...s, hidden: !s.hidden }))} aria-label={sel.hidden ? 'Show' : 'Hide'} disabled={locked}>
+              <button type="button" className={styles.iconBtn} onClick={() => patchSel((s) => ({ ...s, hidden: !s.hidden }))} aria-label={sel.hidden ? 'Show' : 'Hide'} title={sel.hidden ? 'Show to visitors' : 'Hide from visitors'} disabled={locked}>
                 {sel.hidden ? <EyeSlash size={16} /> : <Eye size={16} />}
               </button>
               <button
                 type="button"
                 className={`${styles.iconBtn} ${styles.danger}`}
                 aria-label="Delete section"
+                title="Delete section"
                 disabled={locked}
                 onClick={() => {
                   if (!window.confirm(`Delete “${names[sel.id]}”? You can Undo.`)) return;
@@ -886,39 +1224,22 @@ export default function Editor(props: EditorProps) {
         )}
       </aside>
 
-      {/* ── Add a section ── */}
-      <dialog ref={addRef} className={styles.dialog} aria-labelledby="add-title" onClose={() => setAddSpot(null)}>
+      {/* ── History ── */}
+      <dialog ref={preflightRef} className={styles.dialog} aria-labelledby="preflight-title">
         <div className={styles.dialogHead}>
-          <h2 id="add-title" className={styles.panelTitle}>Add a section</h2>
-          <button type="button" className={styles.iconBtn} onClick={() => addRef.current?.close()} aria-label="Close"><X size={16} /></button>
+          <h2 id="preflight-title" className={styles.panelTitle}>Before you publish</h2>
+          <button type="button" className={styles.iconBtn} onClick={() => preflightRef.current?.close()} aria-label="Close"><X size={16} /></button>
         </div>
         <p className={styles.help}>
-          {addSpot
-            ? addSpot.before
-              ? `It goes before “${names[addSpot.before]}”.`
-              : 'It goes at the end of the page.'
-            : selected
-              ? `It goes after “${names[selected]}”.`
-              : 'It goes at the end of the page.'}
+          {fixes.length === 1 ? 'One thing' : `${fixes.length} things`} on this page could leave some visitors out. You can fix {fixes.length === 1 ? 'it' : 'them'} first, or publish now and come back to {fixes.length === 1 ? 'it' : 'them'}.
         </p>
-        {addable.map(({ group, defs: list }) => (
-          <section key={group} className={styles.addGroup}>
-            <h3 className={styles.groupTitle}>{group === 'content' ? 'Your words and photos' : 'From your shop'}</h3>
-            <ul className={styles.addList}>
-              {list.map(({ def: d, full }) => (
-                <li key={d.type}>
-                  <button type="button" className={styles.addItem} onClick={() => add(d.type)} disabled={full}>
-                    <strong>{d.label}</strong>
-                    <span>{full ? 'Already on this page.' : d.description}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {checkList(fixes)}
+        <div className={styles.dialogActions}>
+          <button type="button" className={styles.secondary} onClick={() => { preflightRef.current?.close(); show('checks'); }}>Fix first</button>
+          <button type="button" className={styles.primary} onClick={() => { preflightRef.current?.close(); void publish(); }}>Publish anyway</button>
+        </div>
       </dialog>
 
-      {/* ── History ── */}
       <dialog ref={histRef} className={styles.dialog} aria-labelledby="hist-title">
         <div className={styles.dialogHead}>
           <h2 id="hist-title" className={styles.panelTitle}>History</h2>

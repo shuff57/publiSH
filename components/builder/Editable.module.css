@@ -8,8 +8,8 @@
   /* Browsers let editable text break inside words; keep it wrapping as the real page does. */
   overflow-wrap: normal;
 }
-.editable:hover { outline-color: rgba(189, 138, 95, 0.55); }
-.editable:focus { outline: 2px solid #bd8a5f; outline-offset: 4px; }
+.editable:hover { outline-color: rgba(116, 72, 214, 0.55); }
+.editable:focus { outline: 2px solid #7448D6; outline-offset: 4px; }
 .editable:empty::before,
 .editable[data-empty]::before {
   content: attr(data-placeholder);

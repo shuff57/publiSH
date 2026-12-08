@@ -32,12 +32,31 @@ describe('palettes', () => {
     }
   });
 
-  it('Bronze is exactly the original look in globals.css and the admin', () => {
+  it('Bronze is exactly the original look in globals.css', () => {
     const b = theme.paletteOf('bronze');
-    for (const file of ['app/globals.css', 'app/(admin)/admin/admin-layout.module.css']) {
+    for (const file of ['app/globals.css']) {
       const css = readFileSync(file, 'utf8');
       for (const [k, v] of [['--bg', b.bg], ['--text', b.text], ['--text-muted', b.muted], ['--accent', b.accent], ['--accent-hover', b.accentHover], ['--border-strong', b.borderStrong]])
         expect(css, `${file} ${k}`).toMatch(new RegExp(`${k}: ${v};`, 'i'));
+    }
+  });
+});
+
+describe('the admin', () => {
+  // One admin look for every site (decided 2026-12-06): publiSH's own, scoped to the admin shell.
+  it('wears publiSH’s look, light or dark with the device, whatever the site’s style', () => {
+    const layout = readFileSync('app/(admin)/admin/layout.tsx', 'utf8');
+    expect(layout).toMatch(/themeCss\(ADMIN_THEME, `\.\$\{styles\.shell\}`\)/);
+    expect(theme.ADMIN_THEME.palette).toBe('lhd');
+    const css = theme.themeCss(theme.ADMIN_THEME, '.shell');
+    expect(css.startsWith('.shell{')).toBe(true);
+    expect(css).toContain('@media (prefers-color-scheme: dark){.shell{');
+    expect(css).not.toContain(':root');
+  });
+
+  it('keeps no colour of one site in its styles', () => {
+    for (const file of ['app/(admin)/admin/admin-layout.module.css', 'app/(admin)/admin/admin-ui.module.css', 'components/builder/Editor.module.css', 'components/builder/Canvas.module.css', 'components/builder/Editable.module.css']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/#0D0C0B|#A9744A|#BD8A5F|169, 116, 74|189, 138, 95/i);
     }
   });
 });

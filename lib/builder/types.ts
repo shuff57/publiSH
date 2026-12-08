@@ -43,6 +43,28 @@ export interface PageDoc {
    * published, e.g. from a template. Opaque to the engine: the site checks it (ValidateOptions.look).
    */
   look?: Record<string, unknown>;
+  /**
+   * The kind of business a template is for (e.g. 'food'). Publishing it as the Home page switches the
+   * site's privacy policy wording to that kind. Opaque to the engine: the site checks it
+   * (ValidateOptions.policy).
+   */
+  policy?: string;
+}
+
+/**
+ * One finding of a page check (the editor's Checks panel and the note before Publish). The site works
+ * them out (it knows its own sections); the engine only lists them and helps fix them.
+ */
+export interface PageCheck {
+  id: string;
+  /** "fix": people may miss something (a photo with no description, a button that goes nowhere).
+   *  "tip": it would help searches or sharing (a search description, a share picture). */
+  level: 'fix' | 'tip';
+  text: string;
+  /** The section to open to fix it. */
+  section?: string;
+  /** Another way to fix it, e.g. opening the page's settings. */
+  fix?: { label: string; run: () => void };
 }
 
 // ── Fields ───────────────────────────────────────────────────────────────────────────────────
@@ -82,11 +104,28 @@ export type LayoutKey =
   | 'align'
   | 'valign'
   | 'textSize'
-  | 'rhythm';
+  | 'rhythm'
+  | 'style';
 
 export type Layout = Partial<Record<LayoutKey, string>>;
 
 // ── Section definitions ──────────────────────────────────────────────────────────────────────
+
+/**
+ * A ready-made way to start one kind of section, offered as its own tile in the Add panel (e.g.
+ * "People" is Columns with round photos). It is the same section type afterwards: its layout can be
+ * switched back in the side panel.
+ */
+export interface SectionStarter {
+  id: string;
+  label: string;
+  /** One line, shown on its tile. */
+  description: string;
+  /** Layout choices on top of the section's own defaults. */
+  layout?: Layout;
+  /** Content instead of the section's defaults. */
+  content?: () => Content;
+}
 
 export interface SectionDef {
   type: string;
@@ -112,6 +151,8 @@ export interface SectionDef {
    *  sentence, or null. `strict` is true when publishing. */
   check?: (content: Content, strict: boolean) => string | null;
   defaults: () => Content;
+  /** Extra tiles in the Add panel that start this section another way (SectionStarter). */
+  starters?: SectionStarter[];
 }
 
 export type SectionDefs = Record<string, SectionDef>;

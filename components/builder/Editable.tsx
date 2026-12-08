@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import RichBody from './RichBody';
+import { liftPlus } from '@/components/LiftPlus';
 import { useEdit } from './EditContext';
 import styles from './Editable.module.css';
 
@@ -47,7 +48,9 @@ export default function Editable({ sid, path, value, as: Tag = 'span', className
     sel?.addRange(range);
   }, [active, mode, gen]);
 
-  const shown = mode === 'rich' ? <RichBody src={value} className={pClassName} /> : value;
+  // Headings in the display font: a "+" between capitals sits at their middle (components/LiftPlus.tsx).
+  const heading = typeof Tag === 'string' && /^h[1-3]$/.test(Tag);
+  const shown = mode === 'rich' ? <RichBody src={value} className={pClassName} /> : heading ? liftPlus(value) : value;
   if (!edit) return <Tag id={id} className={className}>{shown}</Tag>;
 
   const cls = `${className ?? ''} ${styles.editable}`;

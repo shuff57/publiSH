@@ -10,9 +10,11 @@ import type { EditorStore } from '@/components/builder/editor-store';
 import type { ImageFieldProps } from '@/components/builder/Fields';
 import type { GalleryTemplate } from '@/components/builder/TemplateGallery';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
+import { pageChecks } from '@/components/site-sections/checks';
 import type { PageDoc } from '@/lib/builder/types';
 import { themeCss, validateTheme } from '@/lib/site-theme';
 import styles from './SandboxEditor.module.css';
+import Wordmark from './Wordmark';
 
 /** Where this template's sandbox keeps its draft and its "published" page and look. */
 export const sandboxKeys = (templateKey: string) => ({
@@ -132,7 +134,7 @@ export default function SandboxEditor({ templateKey, label, name, doc, templates
   return (
     <>
       <div className={styles.banner} role="region" aria-label="Sandbox">
-        <Link href="/" className={styles.brand} aria-label="publiSH home">publi<span>SH</span></Link>
+        <Link href="/" className={styles.brand} aria-label="publiSH home"><Wordmark className={styles.mark} /></Link>
         <p className={styles.what}>
           <strong>The real editor</strong>, on the {label} sample. Nothing you change is saved: close the tab and it is gone.
         </p>
@@ -147,6 +149,7 @@ export default function SandboxEditor({ templateKey, label, name, doc, templates
           canvasUrl={`/demo/${templateKey}/canvas`}
           backHref={`/demo/${templateKey}/view`}
           defs={SECTION_DEFS}
+          checks={(d) => pageChecks(d)}
           initial={{ draft: saved.draft, published: saved.published, builtIn: doc, publishedAt: null, versions: [] }}
           ImageField={ImageField}
           linkSuggestions={[{ href: '/', label: 'Home' }, { href: '/#menu', label: 'The menu' }, { href: '/custom', label: 'Requests' }]}
@@ -157,6 +160,8 @@ export default function SandboxEditor({ templateKey, label, name, doc, templates
           store={store}
           backLabel="Sample"
           viewLink={false}
+          // The sandbox strip stays above the editor (SandboxEditor.module.css).
+          top={60}
           ai={ai ? { endpoint: '/api/sandbox/ai', note: 'Three AI edits a day on the sample. Your own plan comes with hundreds a month.' } : undefined}
         />
       )}

@@ -3,11 +3,15 @@ import { getD1 } from '@/lib/db';
 import { hashPassword } from '@/lib/auth/password';
 import { sendWelcome } from '@/lib/email/send';
 import { limitByIp } from '@/lib/rate-limit';
+import { PASSWORD_LOGIN_ENDED, passwordLoginAllowed } from '@/lib/auth/grace';
 
 
 type Body = { name?: unknown; email?: unknown; password?: unknown };
 
 export async function POST(req: Request) {
+  // Ended by PASSWORD_LOGIN=off (lib/auth/grace.ts): sign in with LeftHandDev instead.
+  if (!passwordLoginAllowed()) return NextResponse.json({ error: PASSWORD_LOGIN_ENDED }, { status: 403 });
+
   const limited = await limitByIp(req, 'register', 'plain');
   if (limited) return limited;
 

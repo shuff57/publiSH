@@ -10,9 +10,12 @@ import { shippingFor, type Fulfillment } from '@/lib/checkout/pricing';
 import type { ShopSettings } from '@/lib/catalog-types';
 import { TOTAL_NOTE } from '@/lib/legal';
 import styles from './cart.module.css';
+import { useSite } from '@/components/SiteProvider';
+import { shopWords } from '@/lib/shop-words';
 
 export default function CartClient({ settings }: { settings: ShopSettings }) {
   const { items, hydrated, subtotal, updateQty, removeItem } = useCart();
+  const words = shopWords(useSite());
   const [fulfillment, setFulfillment] = useState<Fulfillment>('ship');
   const shipping = shippingFor(subtotal, settings.pickupEnabled ? fulfillment : 'ship', settings);
   const toFree =
@@ -31,8 +34,8 @@ export default function CartClient({ settings }: { settings: ShopSettings }) {
     return (
       <div className={`site-container ${styles.page} ${styles.empty}`}>
         <h1 className={styles.title}>Your cart is empty</h1>
-        <p className={styles.emptyText}>The current menu is a good place to start.</p>
-        <Link href="/#menu" className="btn">See the menu</Link>
+        <p className={styles.emptyText}>{words.cartEmpty}</p>
+        <Link href={words.backHref} className="btn">{words.backHome.replace(/^Back to/, 'See')}</Link>
       </div>
     );
   }

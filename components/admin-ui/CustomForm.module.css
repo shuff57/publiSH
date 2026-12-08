@@ -1,6 +1,6 @@
 /* The link card on a private listing: what to send, or whether it was paid. */
 .linkCard { border-left: 3px solid var(--accent-hover); }
-.linkCard[data-status='paid'] { border-left-color: #7FB77E; }
+.linkCard[data-status='paid'] { border-left-color: var(--ok-text, #7FB77E); }
 .linkCard[data-status='expired'] { border-left-color: var(--warn-text); }
 .url {
   margin: 0;

@@ -21,6 +21,8 @@ export interface ValidateOptions {
   kind?: string;
   /** Checks a draft's site look (PageDoc.look). Without it a look is dropped. */
   look?: (raw: unknown) => Result<Record<string, unknown>>;
+  /** Accepts a draft's business kind (PageDoc.policy). Without it the kind is dropped. */
+  policy?: (raw: unknown) => boolean;
 }
 
 /** Section types this kind of page may use. */
@@ -159,6 +161,8 @@ export function validateDoc(body: unknown, defs: SectionDefs, opts: ValidateOpti
       if (!l.ok) throw new Invalid(`Site style: ${l.error}`);
       doc.look = l.value;
     }
+    const rawPolicy = (b as { policy?: unknown }).policy;
+    if (rawPolicy != null && opts.policy?.(rawPolicy)) doc.policy = rawPolicy as string;
     if (JSON.stringify(doc).length > MAX_DOC_BYTES) throw new Invalid('This page is too large to save. Remove a few sections.');
     return { ok: true, value: doc };
   } catch (e) {

@@ -18,6 +18,8 @@ export interface PieceCtx {
   /** A signed-in buyer of this piece gets a link to review it. */
   reviewHref: string | null;
   menuHref: string;
+  /** Plain shop words (lib/shop-words.ts): "About it", not 4U3D's "About this piece". */
+  plain?: boolean;
 }
 
 export interface PageCtx {
@@ -28,6 +30,8 @@ export interface PageCtx {
   piece?: PieceCtx;
   pastMenu?: { view: MenuView; ratings: Record<number, Rating> };
   menus?: (Menu & { pieceCount: number })[];
+  /** Plain shop words (lib/shop-words.ts) on the menus list: "products", not "pieces". */
+  plain?: boolean;
   /** Bespoke page: words put in the request form (from ?piece= or ?topic=repair). */
   bespokePrefill?: string;
   /** Answers the request form starts with (lib/sites.ts contactFields), e.g. the template a visitor picked. */

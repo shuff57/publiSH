@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import Link from 'next/link';
 import { Check, Minus, Plus } from '@phosphor-icons/react';
 import { useCart } from '@/lib/cart';
+import { useSite } from '@/components/SiteProvider';
 import { menuPrice } from '@/lib/format';
 import { maxOrderQty } from '@/lib/catalog-format';
 import type { Piece } from '@/lib/catalog-types';
@@ -22,6 +23,7 @@ export default function PieceBuy({
   privateToken?: string;
 }) {
   const { addItem } = useCart();
+  const { orderBy } = useSite();
   const ids = useId();
   const [finish, setFinish] = useState(piece.finishes[0]?.name);
   const [size, setSize] = useState(piece.sizes[0]?.label);
@@ -40,9 +42,15 @@ export default function PieceBuy({
       <div className={styles.buy}>
         <p className={styles.price}>{menuPrice(piece.price)}</p>
         <p className={styles.stock}>{stock}</p>
-        <Link href={`/custom?piece=${piece.slug}`} className={`btn-outline ${styles.addBtn}`}>
-          Ask about a bespoke piece
-        </Link>
+        {orderBy ? (
+          <a href={orderBy.href} className={`btn-outline ${styles.addBtn}`} target={orderBy.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
+            Ask about this one
+          </a>
+        ) : (
+          <Link href={`/custom?piece=${piece.slug}`} className={`btn-outline ${styles.addBtn}`}>
+            Ask about a bespoke piece
+          </Link>
+        )}
       </div>
     );
   }
@@ -76,7 +84,8 @@ export default function PieceBuy({
   return (
     <div className={styles.buy}>
       <p className={styles.price} aria-live="polite">{menuPrice(unitPrice)}</p>
-      <p className={styles.stock}>{stock}</p>
+      {/* Orders by message: shipping and pickup are agreed in the message, so no "Ready to ship". */}
+      {!orderBy && <p className={styles.stock}>{stock}</p>}
 
       {piece.finishes.length > 0 && (
         <fieldset className={styles.field}>
@@ -145,6 +154,14 @@ export default function PieceBuy({
         </div>
       )}
 
+      {orderBy ? (
+        <div className={styles.field}>
+          <a className={`btn ${styles.addBtn}`} href={orderBy.href} target={orderBy.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
+            {orderBy.label}
+          </a>
+          {orderBy.note && <p className={styles.help}>{orderBy.note}</p>}
+        </div>
+      ) : (
       <div className={styles.actions}>
         <div className={styles.qty} role="group" aria-label="Quantity">
           <button type="button" onClick={() => { setQty((q) => Math.max(1, q - 1)); touch(); }} disabled={qty <= 1} aria-label="One fewer">
@@ -159,6 +176,7 @@ export default function PieceBuy({
           Add to cart
         </button>
       </div>
+      )}
 
       {added && (
         <p className={styles.added} role="status">

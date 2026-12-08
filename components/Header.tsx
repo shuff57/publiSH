@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { liftPlus } from '@/components/LiftPlus';
 import type { PointerEvent } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -78,7 +79,7 @@ export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: Me
               style={logo.recolor ? undefined : { filter: 'none' }}
             />
           ) : (
-            <span className={styles.textMark}>{brand.name}</span>
+            <span className={styles.textMark}>{liftPlus(brand.name)}</span>
           )}
         </Link>
 
@@ -100,10 +101,12 @@ export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: Me
           <Link href="/account" className={`${styles.cart} ${styles.account}`} aria-label="Your account">
             <UserCircle size={21} weight="light" aria-hidden="true" />
           </Link>
-          <Link href="/cart" className={styles.cart} aria-label={`Cart, ${hydrated ? count : 0} items`}>
-            <HandbagSimple size={20} weight="light" aria-hidden="true" />
-            {hydrated && count > 0 && <span className={styles.count}>{count}</span>}
-          </Link>
+          {!brand.orderBy && (
+            <Link href="/cart" className={styles.cart} aria-label={`Cart, ${hydrated ? count : 0} items`}>
+              <HandbagSimple size={20} weight="light" aria-hidden="true" />
+              {hydrated && count > 0 && <span className={styles.count}>{count}</span>}
+            </Link>
+          )}
           <button
             type="button"
             className={styles.menuBtn}
@@ -136,9 +139,11 @@ export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: Me
           <Link href="/account" className={styles.sheetLink} onClick={() => setOpen(false)}>
             Your account
           </Link>
-          <Link href="/cart" className={styles.sheetLink} onClick={() => setOpen(false)}>
-            Cart{hydrated && count > 0 ? ` (${count})` : ''}
-          </Link>
+          {!brand.orderBy && (
+            <Link href="/cart" className={styles.sheetLink} onClick={() => setOpen(false)}>
+              Cart{hydrated && count > 0 ? ` (${count})` : ''}
+            </Link>
+          )}
         </nav>
       </div>
     </>

@@ -27,6 +27,8 @@ export const RATE_POLICIES = {
   notifyConfirm: { limit: 20, windowSec: 60 * 60 },
   privacyRequest: { limit: 5, windowSec: 60 * 60 },
   privacyConfirm: { limit: 20, windowSec: 60 * 60 },
+  newsletter: { limit: 5, windowSec: 60 * 60 },
+  newsletterLink: { limit: 20, windowSec: 60 * 60 },
   reviewReport: { limit: 20, windowSec: 60 * 60 },
   checkout: { limit: 20, windowSec: 60 * 60 },
   // Sales tax previews while the buyer fills in their address at checkout.
@@ -42,6 +44,8 @@ export const RATE_POLICIES = {
   // Ask AI in publiSH's public editor sandbox (decided 2026-12-05): 3 a day per visitor, 300 a day in all.
   sandboxAi: { limit: 3, windowSec: 24 * 60 * 60 },
   sandboxAiAll: { limit: 300, windowSec: 24 * 60 * 60 },
+  // publiSH's one login page (app/api/publish/login): every attempt counts, per visitor.
+  publishLogin: { limit: 10, windowSec: 15 * 60 },
 } as const satisfies Record<string, RatePolicy>;
 
 export type RatePolicyName = keyof typeof RATE_POLICIES;

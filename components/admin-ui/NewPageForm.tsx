@@ -8,8 +8,9 @@ import { STARTERS, type StarterKey } from '@/components/site-sections/defaults';
 import ui from '@/app/(admin)/admin/admin-ui.module.css';
 import styles from './NewPageForm.module.css';
 
-/** Admin → Pages → New page: a name, an address and a starting layout; it opens in the editor as a draft. */
-export default function NewPageForm() {
+/** New page: a name, an address and a starting layout; it opens in the editor as a draft.
+ *  `go`: how to open it (the page editor saves its own draft first). */
+export default function NewPageForm({ go }: { go?: (href: string) => void } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -31,7 +32,9 @@ export default function NewPageForm() {
       setError(json.error || 'Could not make the page');
       return;
     }
-    router.push(`/admin/pages/${json.data.key}`);
+    const href = `/admin/pages/${json.data.key}`;
+    if (go) go(href);
+    else router.push(href);
   }
 
   if (!open) {

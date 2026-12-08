@@ -1,7 +1,7 @@
 .rows { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
 .rows legend { margin-bottom: 8px; }
 .row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; background: var(--bg); }
-.row[data-dragging] { position: relative; z-index: 2; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+.row[data-dragging] { position: relative; z-index: 2; box-shadow: 0 8px 24px var(--shadow, rgba(0, 0, 0, 0.35)); }
 .grip { width: 28px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; color: var(--text-subtle); background: none; cursor: grab; touch-action: none; }
 .grip:active { cursor: grabbing; }
 .grip:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
@@ -11,3 +11,10 @@
   .row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
   .tools { grid-column: 1 / -1; justify-content: flex-end; }
 }
+
+/* The page editor's narrow Menus panel: each link's two boxes one above the other. */
+.compact { display: grid; gap: 18px; }
+.compact .row { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.compact .grip { grid-row: span 3; align-self: start; }
+.compact .tools { justify-content: flex-end; }
+.compact .save { position: sticky; bottom: -16px; padding: 12px 0; background: var(--bg); justify-content: space-between; }

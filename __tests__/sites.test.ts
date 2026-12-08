@@ -22,7 +22,8 @@ describe('which site this Worker is', () => {
     expect(LEGAL.supportEmail).toBe('4u3d@lefthanddev.com');
     expect(LEGAL.siteUrl).toBe('https://4u3d.lefthanddev.com');
     expect(LEGAL.damageReportDays).toBe(14);
-    expect(LEGAL.privacyUpdated).toBe('December 4, 2026');
+    expect(site().businessKind).toBe('shops');
+    expect(site().contactCopy).toBe(true);
   });
 
   it('follows the SITE var the Worker entry passes, on every read', () => {

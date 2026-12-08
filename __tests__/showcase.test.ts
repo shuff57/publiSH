@@ -49,8 +49,9 @@ describe('what the demo Worker lets through', () => {
     for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/demo/kiln/edit', '/demo/kiln/canvas', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
   });
 
+  // '/admin' itself is publiSH's own owner page (__tests__/publish-owner.test.tsx); nothing under it is open.
   it('nothing of the shop, the admin or the API', () => {
-    for (const p of ['/admin', '/admin/pages/home', '/api/auth/session', '/login', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/admin', '/builder/home', '/whats-new/x.mp4', '/faq']) {
+    for (const p of ['/admin/', '/admin/pieces', '/admin/pages/home', '/api/auth/session', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/admin', '/builder/home', '/whats-new/x.mp4', '/faq']) {
       expect(showcaseAllows(p), p).toBe(false);
       const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`))!;
       expect(r.status, p).toBe(302);
@@ -145,7 +146,7 @@ describe('helping people find publiSH', () => {
 
   it('real sites keep their policy: the worker adds the counts only on the showcase', () => {
     const worker = readFileSync('custom-worker.js', 'utf8');
-    const showcaseBranch = worker.slice(worker.indexOf('if (site().showcase) {'), worker.indexOf('// What’s new videos') > 0 ? worker.indexOf('// What’s new videos') : worker.indexOf("// What's new videos"));
+    const showcaseBranch = worker.slice(worker.indexOf('if (site().showcase) {\n      const res'), worker.indexOf('// What’s new videos') > 0 ? worker.indexOf('// What’s new videos') : worker.indexOf("// What's new videos"));
     expect(showcaseBranch).toContain('withShowcaseAnalytics(');
     expect(worker.split('withShowcaseAnalytics(').length - 1).toBe(1);
   });

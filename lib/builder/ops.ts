@@ -9,8 +9,10 @@ export function newId(): string {
   return 's' + Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 9);
 }
 
-export function newSection(def: SectionDef): Section {
-  return { id: newId(), type: def.type, content: def.defaults(), layout: { ...def.layout } };
+/** A new section of `def`'s type, started the way one of its starters says when `starter` names one. */
+export function newSection(def: SectionDef, starter?: string): Section {
+  const st = starter ? def.starters?.find((x) => x.id === starter) : undefined;
+  return { id: newId(), type: def.type, content: st?.content?.() ?? def.defaults(), layout: { ...def.layout, ...st?.layout } };
 }
 
 export function insertAfter(doc: PageDoc, afterId: string | null, section: Section): PageDoc {

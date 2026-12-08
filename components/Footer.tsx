@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { DEFAULT_MENUS, type SiteMenus } from '@/lib/site-menus';
 import styles from './Footer.module.css';
 import { site } from '@/lib/site';
+import { shopWords } from '@/lib/shop-words';
+import { liftPlus } from '@/components/LiftPlus';
 
-const SHOP_LINKS = [
-  { href: '/', label: 'The current menu' },
-  { href: '/menus', label: 'Past menus' },
+const shopLinks = (w: ReturnType<typeof shopWords>) => [
+  { href: '/', label: w.current },
+  { href: '/menus', label: w.past },
   { href: '/cart', label: 'Cart' },
   { href: '/account', label: 'Your account' },
 ];
@@ -25,7 +27,7 @@ const LEGAL_LINKS = [
 export default function Footer({ studio = DEFAULT_MENUS.footer }: { studio?: SiteMenus['footer'] }) {
   const brand = site();
   const COLUMNS = [
-    { id: 'shop', heading: 'Shop', links: SHOP_LINKS },
+    { id: 'shop', heading: shopWords(brand).heading, links: shopLinks(shopWords(brand)).filter((l) => !(brand.orderBy && l.href === '/cart')) },
     { id: 'studio', heading: studio.heading, links: studio.items },
     { id: 'policies', heading: 'Policies', links: LEGAL_LINKS },
   ];
@@ -37,7 +39,7 @@ export default function Footer({ studio = DEFAULT_MENUS.footer }: { studio?: Sit
             {brand.wordmark ? (
               <Image className={styles.brand} src={brand.wordmark.src} alt={brand.name} width={brand.wordmark.width} height={brand.wordmark.height} style={brand.wordmark.recolor ? undefined : { filter: 'none' }} />
             ) : (
-              <p className={styles.textMark}>{brand.name}</p>
+              <p className={styles.textMark}>{liftPlus(brand.name)}</p>
             )}
             {studio.tagline && <p className={styles.tagline}>{studio.tagline}</p>}
           </div>

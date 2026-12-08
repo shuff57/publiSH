@@ -11,6 +11,7 @@ interface NavItem {
   label: string;
   /** Count shown next to the label when above zero (e.g. unshipped orders). */
   badge?: number;
+  badgeLabel?: string;
 }
 
 interface AdminMobileMenuProps {
@@ -92,7 +93,7 @@ export default function AdminMobileMenu({ nav }: AdminMobileMenuProps) {
             </div>
 
             <nav className={styles.drawerNav} aria-label="Admin">
-              {nav.map(({ href, label, badge }) => (
+              {nav.map(({ href, label, badge, badgeLabel }) => (
                 <Link
                   key={href}
                   href={href}
@@ -100,7 +101,7 @@ export default function AdminMobileMenu({ nav }: AdminMobileMenuProps) {
                   onClick={() => setOpen(false)}
                 >
                   {label}
-                  {badge ? <span className={styles.navBadge} aria-label={`${badge} unshipped`}>{badge}</span> : null}
+                  {badge ? <span className={styles.navBadge} aria-label={badgeLabel ?? `${badge} unshipped`}>{badge}</span> : null}
                   {href === '/admin/whats-new' && <WhatsNewDot className={styles.newDot} />}
                 </Link>
               ))}

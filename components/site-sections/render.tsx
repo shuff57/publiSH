@@ -21,6 +21,7 @@ import { HEADING_FIELD, OWNS_H1 } from './defs';
 import type { PageCtx } from './context';
 import { BespokeIntro, Core, MenusIndex, PastMenuCard, PieceMain, PieceMore, PieceReviews, type PartProps } from './render-pages';
 import VideoPlayer from './VideoPlayer';
+import NewsletterForm from './NewsletterForm';
 import MapView from './MapViewLazy';
 import s from './sections.module.css';
 
@@ -53,6 +54,7 @@ const PAD_BY_TYPE: Record<string, Record<string, [number, number]>> = {
   features: { L: [100, 108] },
   guestBook: { M: [88, 96] },
   pieceGallery: { M: [24, 120] },
+  products: { L: [100, 120] },
   imageText: { M: [48, 116] },
   pastMenus: { L: [112, 120] },
 };
@@ -117,9 +119,19 @@ function Empty({ sec, editing, children }: { sec: Section; editing: boolean; chi
 
 // ── Content sections ─────────────────────────────────────────────────────────────────────────
 
+/** A hero's moving photo: a same-site .mp4/.webm only (never another site's file), muted and looping. */
+export const HERO_VIDEO = /^\/(?!\/)[\w./%-]+\.(mp4|webm)$/i;
+
+function HeroVideo({ src, poster, className, focus }: { src: string; poster: string; className?: string; focus?: string }) {
+  if (!HERO_VIDEO.test(src)) return null;
+  // Decoration over the photo, which carries the description: hidden from screen readers.
+  return <video className={cx(s.heroVideo, className)} style={focus ? { objectPosition: focus } : undefined} src={src} poster={poster || undefined} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />;
+}
+
 function Hero({ sec, level, editing }: Props) {
   const { imageSide = 'right', height = 'L', photo = 'beside' } = sec.layout;
   const image = str(sec, 'image');
+  const video = str(sec, 'video');
   const eyebrow = str(sec, 'eyebrow');
   const text = str(sec, 'text');
   if (image && photo === 'behind') {
@@ -129,6 +141,7 @@ function Hero({ sec, level, editing }: Props) {
       <Frame sec={sec} contained={false}>
         <div className={cx(s.heroBehind, s[`hb-${height}`])}>
           <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" focus={focusOf(sec.content)} className={s.heroBehindPhoto} />
+          {video && <HeroVideo src={video} poster={image} className={s.heroBehindPhoto} focus={focusOf(sec.content)} />}
           <div className={cx('site-container', s.heroBehindCopy)}>
             {(eyebrow || editing) && <Editable sid={sec.id} path="eyebrow" value={eyebrow} as="p" className={s.eyebrow} placeholder="Small line above" />}
             <Heading level={level} sec={sec} className={s.heroTitle} />
@@ -151,6 +164,7 @@ function Hero({ sec, level, editing }: Props) {
         {image && (
           <div className={s.heroImage}>
             <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="(max-width: 860px) 100vw, 58vw" focus={focusOf(sec.content)} />
+            {video && <HeroVideo src={video} poster={image} focus={focusOf(sec.content)} />}
           </div>
         )}
       </div>
@@ -196,8 +210,13 @@ function ImageText({ sec, level, editing }: Props) {
   );
 }
 
-function Features({ sec, level, editing }: Props) {
-  const { columns = '3', ratio = 'landscape', rhythm = 'even' } = sec.layout;
+function Features(props: Props) {
+  if (props.sec.layout.style === 'logos') return <Logos {...props} />;
+  const { sec, level, editing } = props;
+  const { columns = '3', rhythm = 'even' } = sec.layout;
+  const people = sec.layout.style === 'people';
+  // People get round photos, so their shape is always square.
+  const ratio = people ? 'square' : (sec.layout.ratio ?? 'landscape');
   const items = list(sec, 'items');
   const title = str(sec, 'title');
   const n = Number(columns);
@@ -206,14 +225,18 @@ function Features({ sec, level, editing }: Props) {
   return (
     <Frame sec={sec}>
       {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
-      <List className={cx(s.features, rhythm === 'stepped' && s.stepped)} data-cols={columns} aria-labelledby={title ? titleId : undefined}>
+      <List className={cx(s.features, rhythm === 'stepped' && s.stepped, people && s.people)} data-cols={columns} aria-labelledby={title ? titleId : undefined}>
         {items.map((it, i) => {
           const image = typeof it.image === 'string' ? it.image : '';
           const text = typeof it.text === 'string' ? it.text : '';
           return (
             <li key={i} data-item={`items.${i}`} style={{ ['--k' as string]: i % n }}>
               <ScrollReveal delay={(i % n) * 80}>
-                {image && <Photo src={image} alt="" ratio={RATIO_CSS[ratio]} sizes={`(max-width: 860px) 100vw, ${Math.round(100 / n)}vw`} focus={focusOf(it)} />}
+                {image ? (
+                  <Photo src={image} alt="" ratio={RATIO_CSS[ratio]} sizes={people ? '240px' : `(max-width: 860px) 100vw, ${Math.round(100 / n)}vw`} focus={focusOf(it)} className={people ? s.personPhoto : undefined} />
+                ) : (
+                  people && editing && <span className={cx(s.personPhoto, s.personBlank)} aria-hidden="true" />
+                )}
                 <Editable sid={sec.id} path={`items.${i}.title`} value={String(it.title ?? '')} as="h3" className={cx(s.featureTitle, image && s.featureTitleImg)} placeholder="Title" />
                 {(text || editing) && <Editable sid={sec.id} path={`items.${i}.text`} value={text} as="p" mode="multi" className={s.featureText} placeholder="Text" />}
                 <TextLink sec={sec} path={`items.${i}.link`} value={(it.link as LinkValue) ?? { label: '', href: '' }} />
@@ -222,6 +245,203 @@ function Features({ sec, level, editing }: Props) {
           );
         })}
       </List>
+    </Frame>
+  );
+}
+
+/** Columns in the Logos style: each column's photo is a logo, its title the logo's name. */
+function Logos({ sec, level, editing }: Props) {
+  const items = list(sec, 'items');
+  const title = str(sec, 'title');
+  const titleId = `${sec.id}-title`;
+  return (
+    <Frame sec={sec}>
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.logosTitle)} id={titleId} />}
+      <ul className={s.logos} data-cols={sec.layout.columns ?? '4'} aria-labelledby={title ? titleId : undefined}>
+        {items.map((it, i) => {
+          const image = typeof it.image === 'string' ? it.image : '';
+          const name = String(it.title ?? '');
+          const href = (it.link as LinkValue | undefined)?.href ?? '';
+          // The name is the logo's text alternative; without a logo, the name itself shows.
+          const mark = image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a logo keeps its own shape, never cropped
+            <img src={image} alt={name} className={s.logo} loading="lazy" />
+          ) : (
+            <Editable sid={sec.id} path={`items.${i}.title`} value={name} className={s.logoName} placeholder="Name" />
+          );
+          return (
+            <li key={i} data-item={`items.${i}`}>
+              {href && !editing ? (
+                <Link href={href} className={s.logoLink}>
+                  {mark}
+                </Link>
+              ) : (
+                mark
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Frame>
+  );
+}
+
+function Reviews({ sec, level, editing }: Props) {
+  const items = list(sec, 'items');
+  const title = str(sec, 'title');
+  const titleId = `${sec.id}-title`;
+  return (
+    <Frame sec={sec}>
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
+      <ul className={s.quotes} data-cols={sec.layout.columns ?? '3'} aria-labelledby={title ? titleId : undefined}>
+        {items.map((it, i) => {
+          const text = String(it.text ?? '');
+          const name = String(it.name ?? '');
+          const detail = String(it.detail ?? '');
+          const stars = Number(it.stars) || 0;
+          if (!text && !editing) return null;
+          return (
+            <li key={i} data-item={`items.${i}`}>
+              <ScrollReveal delay={(i % 3) * 80}>
+                <figure className={s.guestQuote}>
+                  {stars > 0 && <Stars value={stars} />}
+                  <blockquote>
+                    <p>
+                      &ldquo;<Editable sid={sec.id} path={`items.${i}.text`} value={text} mode="multi" placeholder="What they said" />&rdquo;
+                    </p>
+                  </blockquote>
+                  {(name || detail || editing) && (
+                    <figcaption>
+                      <Editable sid={sec.id} path={`items.${i}.name`} value={name} placeholder="Name" />
+                      {(detail || editing) && (
+                        <span className={s.reviewDetail}>
+                          <Editable sid={sec.id} path={`items.${i}.detail`} value={detail} placeholder="Where it is from" />
+                        </span>
+                      )}
+                    </figcaption>
+                  )}
+                </figure>
+              </ScrollReveal>
+            </li>
+          );
+        })}
+      </ul>
+      <TextLink sec={sec} path="link" value={lnk(sec, 'link')} />
+    </Frame>
+  );
+}
+
+function PriceList({ sec, level, editing }: Props) {
+  const title = str(sec, 'title');
+  const intro = str(sec, 'intro');
+  const note = str(sec, 'note');
+  // An item with a group heading starts a new group; items before the first heading form one without.
+  const groups: { heading: string; at: number; items: { it: ListItem; i: number }[] }[] = [];
+  list(sec, 'items').forEach((it, i) => {
+    const heading = String(it.heading ?? '');
+    if (heading || !groups.length) groups.push({ heading, at: i, items: [] });
+    groups[groups.length - 1].items.push({ it, i });
+  });
+  return (
+    <Frame sec={sec}>
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.priceTitle)} />}
+      {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.priceIntro} placeholder="Text under the heading (optional)" />}
+      <div className={s.priceGroups} data-cols={sec.layout.columns ?? '1'}>
+        {groups.map((g) => (
+          <div key={g.at} className={s.priceGroup}>
+            {g.heading && <Editable sid={sec.id} path={`items.${g.at}.heading`} value={g.heading} as="h3" className={s.priceHeading} />}
+            <ul className={s.prices}>
+              {g.items.map(({ it, i }) => {
+                const text = String(it.text ?? '');
+                const price = String(it.price ?? '');
+                return (
+                  <li key={i} data-item={`items.${i}`} className={s.priceItem}>
+                    <p className={s.priceLine}>
+                      <Editable sid={sec.id} path={`items.${i}.name`} value={String(it.name ?? '')} className={s.priceName} placeholder="Name" />
+                      <span className={s.priceDots} aria-hidden="true" />
+                      {(price || editing) && <Editable sid={sec.id} path={`items.${i}.price`} value={price} className={s.price} placeholder="Price" />}
+                    </p>
+                    {(text || editing) && <Editable sid={sec.id} path={`items.${i}.text`} value={text} as="p" mode="multi" className={s.priceText} placeholder="Short line (optional)" />}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.priceNote} placeholder="Note under the list (optional)" />}
+    </Frame>
+  );
+}
+
+function Newsletter({ sec, level, editing }: Props) {
+  const title = str(sec, 'title');
+  const text = str(sec, 'text');
+  return (
+    <Frame sec={sec}>
+      <div className={s.signupBox}>
+        {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.signupTitle)} />}
+        {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.signupText} placeholder="What you will send, and how often" />}
+        <NewsletterForm button={str(sec, 'button')} done={str(sec, 'done')} editing={editing} />
+        <p className={s.signupSmall}>
+          You get one email to confirm first. <Link href="/privacy">Privacy</Link>
+        </p>
+      </div>
+    </Frame>
+  );
+}
+
+/** A phone number as a tel: link, when it has enough digits to call. */
+function telHref(phone: string): string | null {
+  const digits = phone.replace(/[^\d+]/g, '');
+  return digits.replace(/\D/g, '').length >= 7 ? `tel:${digits}` : null;
+}
+
+function Hours({ sec, level, editing }: Props) {
+  const title = str(sec, 'title');
+  const note = str(sec, 'note');
+  const address = str(sec, 'address');
+  const phone = str(sec, 'phone');
+  const hours = list(sec, 'hours');
+  const pin = parsePin(sec.content.pin);
+  const tel = telHref(phone);
+  if (!hours.length && !address && !phone && !pin && !editing) return null;
+  const flip = sec.layout.imageSide === 'left';
+  return (
+    <Frame sec={sec}>
+      <div className={cx(s.hoursGrid, !!pin && s.hoursWithMap, flip && s.hoursFlip)}>
+        <div className={s.hoursText}>
+          {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.hoursTitle)} />}
+          {hours.length > 0 && (
+            <dl className={s.hoursList}>
+              {hours.map((h, i) => (
+                <div key={i} data-item={`hours.${i}`} className={s.hoursRow}>
+                  <dt>
+                    <Editable sid={sec.id} path={`hours.${i}.days`} value={String(h.days ?? '')} placeholder="Days" />
+                  </dt>
+                  <dd>
+                    <Editable sid={sec.id} path={`hours.${i}.time`} value={String(h.time ?? '')} placeholder="Hours" />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.hoursNote} placeholder="Note under the hours (optional)" />}
+          {(address || editing) && <Editable sid={sec.id} path="address" value={address} as="p" mode="multi" className={s.hoursAddress} placeholder="Address" />}
+          {phone && tel && !editing ? (
+            <p className={s.hoursPhone}>
+              <a href={tel}>{phone}</a>
+            </p>
+          ) : (
+            (phone || editing) && <Editable sid={sec.id} path="phone" value={phone} as="p" className={s.hoursPhone} placeholder="Phone" />
+          )}
+        </div>
+        {pin ? (
+          <div className={s.hoursMap}>
+            <MapView sid={sec.id} pin={pin} title={title || 'Map'} ratio={RATIO_CSS[sec.layout.ratio ?? 'square']} editing={editing} />
+          </div>
+        ) : null}
+      </div>
     </Frame>
   );
 }
@@ -489,7 +709,7 @@ function MenuCardSection(props: Props) {
   return (
     <Frame sec={sec} id="menu">
       <ScrollReveal>
-        <MenuCard view={shop.view} ratings={shop.ratings} brand={shop.brand} sample={shop.sample} />
+        <MenuCard view={shop.view} ratings={shop.ratings} brand={shop.brand} sample={shop.sample} sign={shop.sign} />
       </ScrollReveal>
     </Frame>
   );
@@ -547,6 +767,63 @@ function PieceGallery({ sec, shop, level, editing }: Props) {
           );
         })}
       </ul>
+    </Frame>
+  );
+}
+
+/**
+ * An ordinary shop grid (any goods business): the current collection's products as cards, one row
+ * per category with a jump list above. `id="products"` is what "/#products" links point at.
+ */
+function Products({ sec, shop, level, editing }: Props) {
+  if (!shop.view) return <Empty sec={sec} editing={editing}>Products show here once a collection is current.</Empty>;
+  const { columns = '3', ratio = 'square' } = sec.layout;
+  const n = Number(columns);
+  const title = str(sec, 'title');
+  const intro = str(sec, 'intro');
+  const titleId = `${sec.id}-title`;
+  const groups = shop.view.courses.filter((c) => c.pieces.length);
+  const many = groups.length > 1;
+  return (
+    <Frame sec={sec} id="products">
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
+      {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.productsIntro} placeholder="Text under the heading (optional)" />}
+      {many && (
+        <nav aria-label="Categories" className={s.productChips}>
+          {groups.map((c, i) => (
+            <a key={c.name} href={`#${sec.id}-c${i}`} className={s.productChip}>
+              {c.name}
+            </a>
+          ))}
+        </nav>
+      )}
+      {groups.map((c, i) => (
+        <div key={c.name} id={many ? `${sec.id}-c${i}` : undefined} className={s.productGroup}>
+          {many && <h3 className={s.productGroupTitle}>{c.name}</h3>}
+          <ul className={s.gallery} data-cols={columns} aria-label={many ? c.name : undefined} aria-labelledby={!many && title ? titleId : undefined}>
+            {c.pieces.map((p, k) => {
+              const stock = stockShort(p);
+              const body = (
+                <>
+                  <Photo src={p.images[0]} alt="" ratio={RATIO_CSS[ratio]} sizes={`(max-width: 860px) 50vw, ${Math.round(100 / n)}vw`} zoom />
+                  <span className={s.productName}>{p.name}</span>
+                  {p.short && <span className={s.productShort}>{p.short}</span>}
+                  <span className={s.productPrice}>{menuPrice(p.price)}</span>
+                  {stock && <span className={s.tileStock}>{stock}</span>}
+                </>
+              );
+              return (
+                <li key={p.slug}>
+                  <ScrollReveal delay={(k % n) * 70}>
+                    {/* A template's sample products have no pages of their own. */}
+                    {shop.sample ? <div className={s.productCard}>{body}</div> : <Link href={`/piece/${p.slug}`} className={s.productCard}>{body}</Link>}
+                  </ScrollReveal>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </Frame>
   );
 }
@@ -631,12 +908,17 @@ export const RENDERERS: Record<string, (p: Props) => React.ReactNode> = {
   video: Video,
   quote: Quote,
   faq: Faq,
+  reviews: Reviews,
+  priceList: PriceList,
+  hours: Hours,
+  newsletter: Newsletter,
   cta: Cta,
   contact: Contact,
   spacer: Spacer,
   menuHero: MenuHero,
   menuCard: MenuCardSection,
   pieceGallery: PieceGallery,
+  products: Products,
   guestBook: GuestBook,
   pastMenus: PastMenus,
   core: (p: PartProps) => Core(p),

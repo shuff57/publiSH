@@ -1001,3 +1001,7 @@ body[data-mobile-chrome='cta'] .view-cart-bar { display: none; }
 
 /* The add-to-cart toast already offers "View cart"; hide the minibar meanwhile. */
 body[data-cart-toast] .view-cart-bar { display: none; }
+
+/* A "+" between capitals in a site name or heading (components/LiftPlus.tsx): the display fonts draw it at
+   lowercase height, so it is lifted to the middle of the capitals and drawn a little larger. */
+.lift-plus { display: inline-block; font-size: 1.12em; line-height: 0; transform: translateY(-0.12em); }

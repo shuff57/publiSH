@@ -34,6 +34,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
     return new Response('Not found', { status: 404 });
   }
 
+  // Videos (a hero's moving photo): served in byte ranges, which iPhone Safari needs to play them.
+  if (/\.(mp4|webm)$/i.test(key)) return videoResponse(req, key);
+
   // Edge cache first: a hit skips the R2 read and the body copy. Cache API is
   // absent under `next dev`/vitest, so every use is guarded.
   const edgeCache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -85,4 +88,26 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
     }
   }
   return res;
+}
+
+/** One video from R2, whole or the byte range asked for (206 Partial Content). */
+async function videoResponse(req: Request, key: string): Promise<Response> {
+  const range = req.headers.get('range');
+  const object = await getR2Bucket().get(key, range ? { range: req.headers } : undefined);
+  if (!object || !('body' in object)) return new Response('Not found', { status: 404 });
+  const headers = new Headers();
+  headers.set('Content-Type', object.httpMetadata?.contentType ?? (key.endsWith('.webm') ? 'video/webm' : 'video/mp4'));
+  headers.set('Cache-Control', CACHE_CONTROL);
+  headers.set('ETag', object.httpEtag);
+  headers.set('Accept-Ranges', 'bytes');
+  const r = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
+  if (range && r) {
+    const length = r.suffix ?? r.length ?? object.size;
+    const offset = r.suffix !== undefined ? object.size - r.suffix : (r.offset ?? 0);
+    headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+    headers.set('Content-Length', String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers.set('Content-Length', String(object.size));
+  return new Response(object.body, { headers });
 }

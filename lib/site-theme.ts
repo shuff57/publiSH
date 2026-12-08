@@ -166,12 +166,15 @@ export function checkLook(raw: unknown): { ok: true; value: Record<string, unkno
   return v.ok ? { ok: true, value: { ...v.value } } : v;
 }
 
-/** The :root rules for a theme. Built only from the lists above and checked hex colours. */
-export function themeCss(t: SiteTheme): string {
+/**
+ * The :root rules for a theme (or another selector's, e.g. the admin shell's). Built only from the lists
+ * above and checked hex colours.
+ */
+export function themeCss(t: SiteTheme, selector = ':root'): string {
   const p = paletteOf(t.palette);
   const f = PAIRINGS.find((x) => x.id === t.fonts) ?? PAIRINGS[0];
   const s = SHAPES.find((x) => x.id === t.buttons) ?? SHAPES[0];
-  const rule = (pal: Palette, night = false) => `:root{${Object.entries(paletteVars(pal, t.accent, f, s, night)).map(([k, v]) => `${k}:${v}`).join(';')}}`;
+  const rule = (pal: Palette, night = false) => `${selector}{${Object.entries(paletteVars(pal, t.accent, f, s, night)).map(([k, v]) => `${k}:${v}`).join(';')}}`;
   // A palette that follows the device: its night colours (and everything that depends on light or
   // dark) apply when the device asks for dark.
   return p.dark ? `${rule(p)}@media (prefers-color-scheme: dark){${rule(paletteOf(p.dark), true)}}` : rule(p);
@@ -257,3 +260,9 @@ export async function saveSiteTheme(db: D1Database, t: SiteTheme | null): Promis
       .run();
   resetThemeCache();
 }
+
+/**
+ * Every site's admin and editor (app/(admin)/admin/layout.tsx, decided 2026-12-06): publiSH's own look,
+ * Left Hand Dev's colours light or dark with the device, with soft corners for a dense tool.
+ */
+export const ADMIN_THEME: SiteTheme = { palette: 'lhd', accent: null, fonts: 'lhd', buttons: 'soft' };

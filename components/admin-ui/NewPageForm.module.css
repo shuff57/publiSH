@@ -1,5 +1,5 @@
 /* Admin → Pages → New page: the starting layouts, each with a small sketch of its sections. */
-.starters { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.starters { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; container-type: inline-size; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .starter {
   position: relative;
@@ -32,6 +32,7 @@
 .sketch[data-starter='event'] i:nth-child(2) { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
 .sketch[data-starter='event'] i:nth-child(3) { grid-column: 1 / -1; }
 
-@media (max-width: 720px) {
+/* Two across where there is less room: a phone, or the page editor's Pages panel. */
+@container (max-width: 560px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

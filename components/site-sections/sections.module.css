@@ -293,6 +293,27 @@
   .stepped > li:nth-child(even) { margin-top: 0; }
 }
 
+/* Columns, style People: a round photo, the name and a line, centred. */
+.people > li { text-align: center; }
+.personPhoto { width: min(180px, 70%); margin: 0 auto; border-radius: 50%; overflow: hidden; }
+.personBlank { display: block; aspect-ratio: 1 / 1; border: 1px dashed var(--border-strong); }
+.people .featureTitleImg { font-size: 24px; }
+.people .featureText { font-size: 17px; }
+
+/* Columns, style Logos: each logo keeps its own shape, in a row of equal cells. */
+.logosTitle { margin-bottom: 32px; font-size: clamp(22px, 2.4vw, 28px); }
+.logos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 32px 40px; align-items: center; }
+.logos[data-cols='1'] { --cols: 1; max-width: 320px; }
+.logos[data-cols='2'] { --cols: 2; max-width: 640px; }
+.logos[data-cols='3'] { --cols: 3; }
+.center .logos[data-cols='1'], .center .logos[data-cols='2'] { margin: 0 auto; }
+.logos > li { display: grid; place-items: center; min-height: 64px; }
+.logo { display: block; max-width: 100%; max-height: 64px; width: auto; height: auto; object-fit: contain; }
+.logoName { font-family: var(--font-display); font-size: 20px; color: var(--text-muted); }
+.logoLink { display: grid; place-items: center; opacity: 0.85; transition: opacity 0.2s var(--ease-out); }
+.logoLink:hover, .logoLink:focus-visible { opacity: 1; }
+@media (max-width: 860px) { .logos[data-cols='3'], .logos[data-cols='4'] { --cols: 2; } }
+
 /* ── Photo gallery ────────────────────────────────────────────────────── */
 .gallery {
   list-style: none;
@@ -482,6 +503,67 @@
 .guestQuote blockquote p { margin: 0; font-family: var(--font-display); font-style: italic; font-size: 22px; line-height: 1.45; color: var(--text-strong); }
 .guestQuote figcaption { font: 12px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
 
+/* ── Reviews (the guest book's quotes, written by the owner) ─────────── */
+.reviewDetail::before { content: '·'; margin: 0 8px; }
+.center .guestQuote { justify-items: center; }
+.center .quotes[data-cols='1'] { margin: 0 auto; }
+.quotes + .textLink { margin-top: 36px; }
+
+/* ── Price list ───────────────────────────────────────────────────────── */
+.priceTitle { margin-bottom: 16px; }
+.priceIntro { max-width: 56ch; margin: 0 0 28px; font-family: var(--font-display); font-size: 19px; line-height: 1.5; color: var(--text-muted); white-space: pre-line; }
+.center .priceIntro { margin-left: auto; margin-right: auto; }
+.priceGroups { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 40px 56px; align-items: start; margin-top: 12px; text-align: left; }
+.priceGroups[data-cols='2'] { --cols: 2; }
+.priceGroups[data-cols='3'] { --cols: 3; }
+.priceGroups[data-cols='4'] { --cols: 4; }
+.priceHeading { margin: 0 0 8px; font: 600 12px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-hover); }
+.prices { list-style: none; margin: 0; padding: 0; }
+.priceItem { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.priceItem:last-child { border-bottom: 0; }
+.priceLine { display: flex; align-items: baseline; gap: 10px; margin: 0; font-family: var(--font-display); font-size: 21px; color: var(--text-strong); }
+.priceName { min-width: 0; }
+.priceDots { flex: 1; min-width: 16px; border-bottom: 1px dotted var(--border-strong); transform: translateY(-5px); }
+.price { flex: none; font-variant-numeric: tabular-nums; }
+.priceText { margin: 4px 0 0; max-width: 52ch; font-family: var(--font-display); font-style: italic; font-size: 16px; line-height: 1.45; color: var(--text-muted); white-space: pre-line; }
+.priceNote { margin: 28px 0 0; font: 13px var(--font-ui); color: var(--text-muted); white-space: pre-line; }
+@media (max-width: 860px) { .priceGroups, .priceGroups[data-cols] { --cols: 1; } }
+
+/* ── Hours and location ───────────────────────────────────────────────── */
+.hoursGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px 64px; align-items: center; }
+.hoursWithMap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hoursFlip .hoursMap { order: -1; }
+.hoursTitle { margin-bottom: 24px; }
+.hoursList { margin: 0; max-width: 460px; }
+.center .hoursList { margin: 0 auto; }
+.hoursRow { display: flex; justify-content: space-between; gap: 24px; padding: 10px 0; border-bottom: 1px solid var(--border); font-family: var(--font-display); font-size: 19px; }
+.hoursRow dt { color: var(--text-strong); }
+.hoursRow dd { margin: 0; color: var(--text-muted); text-align: right; }
+.hoursNote { margin: 14px 0 0; max-width: 46ch; font-family: var(--font-display); font-style: italic; font-size: 16px; color: var(--text-muted); white-space: pre-line; }
+.hoursAddress { margin: 28px 0 0; font-size: 17px; line-height: 1.55; color: var(--text); white-space: pre-line; }
+.hoursPhone { margin: 8px 0 0; font-size: 17px; }
+.hoursPhone a { color: var(--text-strong); text-decoration: underline; text-underline-offset: 3px; }
+.center .hoursNote { margin-left: auto; margin-right: auto; }
+@media (max-width: 860px) {
+  .hoursWithMap { grid-template-columns: minmax(0, 1fr); }
+  .hoursFlip .hoursMap { order: 0; }
+}
+
+/* ── Email sign-up ────────────────────────────────────────────────────── */
+.signupBox { max-width: 560px; }
+.center .signupBox { margin: 0 auto; }
+.signupTitle { margin-bottom: 14px; }
+.signupText { margin: 0 0 24px; font-family: var(--font-display); font-size: 19px; line-height: 1.5; color: var(--text-muted); white-space: pre-line; }
+.signup { display: flex; flex-wrap: wrap; gap: 10px; }
+.center .signup { justify-content: center; }
+.signupInput { flex: 1 1 220px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); background: var(--bg); color: var(--text-strong); font: 16px var(--font-ui); }
+.signupInput:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.signupTrap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
+.signupError { flex-basis: 100%; margin: 4px 0 0; font: 14px var(--font-ui); color: var(--error, #c0392b); }
+.signupDone { margin: 0; font-family: var(--font-display); font-size: 20px; color: var(--text-strong); }
+.signupSmall { margin: 14px 0 0; font: 12px var(--font-ui); color: var(--text-muted); }
+.signupSmall a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
 /* ── Past menus ───────────────────────────────────────────────────────── */
 .pastHead { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
 .pastRow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
@@ -597,3 +679,37 @@ div.bespokeFlip > :first-child { order: 2; }
 .videoCaption { margin: 14px 0 0; max-width: 62ch; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
 .center .videoCaption { margin-left: auto; margin-right: auto; }
 @media (prefers-reduced-motion: reduce) { .videoPlay { transition: none; } }
+
+/* ── Products: an ordinary shop grid (cards reuse .gallery's columns) ──────────────────── */
+.productsIntro { max-width: 56ch; margin: -12px 0 28px; font-family: var(--font-display); font-size: 19px; line-height: 1.5; color: var(--text-muted); }
+.productChips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 36px; }
+.productChip {
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-btn);
+  font: 500 13px var(--font-ui);
+  letter-spacing: 0.04em;
+  color: var(--text);
+  transition: border-color 0.2s var(--ease-out), color 0.2s var(--ease-out);
+}
+.productChip:hover { border-color: var(--accent); color: var(--accent-hover); }
+.productGroup { scroll-margin-top: 96px; }
+.productGroup + .productGroup { margin-top: 56px; }
+.productGroupTitle { margin: 0 0 20px; font: 400 26px/1.2 var(--font-display); color: var(--text-strong); }
+.productCard { display: flex; flex-direction: column; gap: 4px; color: var(--text); }
+.productCard:hover { color: var(--text); }
+.productCard > :first-child { margin-bottom: 12px; border-radius: var(--radius-box); overflow: hidden; }
+.productName { font-family: var(--font-display); font-size: 21px; line-height: 1.25; color: var(--text-strong); transition: color 0.25s var(--ease-out); }
+a.productCard:hover .productName { color: var(--accent-hover); }
+.productShort { font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.productPrice { margin-top: 2px; font-family: var(--font-display); font-size: 19px; color: var(--text); }
+@media (max-width: 860px) {
+  .productName { font-size: 18px; }
+  .productPrice { font-size: 17px; }
+}
+
+/* ── Hero: a moving photo over the still one (content.video) ─────────────────────────────── */
+.heroVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.heroImage > .heroVideo { border-radius: var(--radius-box); }
+@media (prefers-reduced-motion: reduce) { .heroVideo { display: none; } }
+

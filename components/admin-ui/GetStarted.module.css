@@ -1,0 +1,31 @@
+/* Get started: the checklist, then the questionnaire in four parts. */
+.page { display: grid; gap: 32px; max-width: 920px; }
+.h2 { margin: 0 0 14px; font: 600 12px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--text-strong); }
+.checklist { padding: 20px; border: 1px solid var(--border); background: var(--bg-secondary); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.step { padding: 14px 16px; border: 1px solid var(--border); background: var(--bg); }
+.step[data-done] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.stepTitle { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.step[data-done] .stepTitle svg { color: var(--accent); }
+.items { list-style: none; margin: 0; padding: 0 0 0 28px; display: grid; gap: 6px; font-size: 14px; color: var(--text-muted); }
+.items li[data-done] { color: var(--text); }
+.itemLink { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.tick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; }
+.tick input { width: 16px; height: 16px; accent-color: var(--accent); }
+.form { display: grid; gap: 24px; }
+.fieldset { margin: 0; padding: 20px; border: 1px solid var(--border); display: grid; gap: 4px; scroll-margin-top: 80px; }
+.legend { padding: 0 6px; font-size: 18px; font-weight: 600; color: var(--text-strong); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.rows { display: grid; gap: 10px; margin-bottom: 8px; }
+.row { position: relative; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px 12px; padding: 12px 44px 12px 12px; border: 1px solid var(--border); background: var(--bg); }
+.row[data-cols='3'] { --n: 3; }
+.row[data-cols='2'] { --n: 2; }
+.cell[data-long] { grid-column: 1 / -1; }
+.remove { position: absolute; top: 8px; right: 8px; }
+.doneBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); background: var(--bg); }
+.status { margin: 0; font-size: 14px; color: var(--text-muted); }
+.status[data-tone='error'] { color: var(--error-text, #b42318); }
+@media (max-width: 760px) {
+  .steps, .two, .row, .row[data-cols] { grid-template-columns: minmax(0, 1fr); }
+}

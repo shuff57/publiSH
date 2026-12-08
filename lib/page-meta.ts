@@ -11,23 +11,9 @@ export function siteDescription(): string {
   return site().description;
 }
 
-/** The first photo a visitor sees on the page (visible sections, in order), or ''. */
-export function firstPhoto(doc: PageDoc): string {
-  for (const sec of doc.sections) {
-    if (sec.hidden) continue;
-    for (const v of Object.values(sec.content)) {
-      if (Array.isArray(v)) {
-        const item = v.find((it) => typeof it.image === 'string' && it.image);
-        if (item) return item.image as string;
-      }
-    }
-    for (const key of ['image', 'cover']) {
-      const v = sec.content[key];
-      if (typeof v === 'string' && v) return v;
-    }
-  }
-  return '';
-}
+import { firstPhoto } from './page-meta-photo';
+
+export { firstPhoto };
 
 /** This deployment's own address (staging shares links to staging), falling back to the shop's. */
 export function siteOrigin(): string {

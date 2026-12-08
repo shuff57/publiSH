@@ -139,6 +139,13 @@ describe('privacy page matches the code', () => {
   it('warns in the form about the kept address', () => {
     expect(form).toMatch(/shipping address you typed at checkout stays on recent orders until 30 days/);
   });
+
+  it('asks for the email to be retyped, never a password, and says the LeftHandDev account stays', () => {
+    expect(form).toMatch(/Type <strong>\{email\}<\/strong> to confirm/);
+    expect(form).toContain('type="email"');
+    expect(form).not.toMatch(/type="password"/);
+    expect(form).toMatch(/LeftHandDev account is not deleted/);
+  });
 });
 
 describe('POST /api/account/delete', () => {
@@ -175,6 +182,21 @@ describe('POST /api/account/delete', () => {
     const res = await POST(req({ confirmEmail: ' ANN@x.com ' }));
     expect(res.status).toBe(200);
     expect(rows('SELECT email FROM customers WHERE id = 1')[0].email).toBe('deleted-1@deleted.invalid');
+    expect(rows('SELECT email FROM customers WHERE id = 2')[0].email).toBe('bob@x.com');
+  });
+
+  it('deletes a LeftHandDev customer (no password, no Google) on the retyped email alone', async () => {
+    sqlite.exec("INSERT INTO customers (id, name, email, email_verified_at) VALUES (5, 'Lee', 'lee@x.com', '2026-12-01 10:00:00')");
+    session = { user: { role: 'customer', customerId: 5, email: 'lee@x.com' } };
+    const res = await POST(req({ confirmEmail: 'Lee@X.com', password: 'ignored' }));
+    expect(res.status).toBe(200);
+    expect(rows('SELECT email FROM customers WHERE id = 5')[0].email).toBe('deleted-5@deleted.invalid');
+  });
+
+  it('checks the retyped email against the signed-in account, not against anything in the request', async () => {
+    session = customer;
+    expect((await POST(req({ confirmEmail: 'bob@x.com' }))).status).toBe(400); // another customer's address
+    expect((await POST(req({ confirmEmail: 'ann@x.com ', customerId: 2 }))).status).toBe(200);
     expect(rows('SELECT email FROM customers WHERE id = 2')[0].email).toBe('bob@x.com');
   });
 

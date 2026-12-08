@@ -6,14 +6,16 @@ npx playwright test e2e/checkout.spec.ts      # one file
 npx playwright show-report e2e/.report        # last run, with traces of failures
 ```
 
-They run against `https://3d4u-staging.your-account.workers.dev` (override with `E2E_BASE_URL`; the config
+They run against `https://4u3d-staging.your-account.workers.dev` (override with `E2E_BASE_URL`; the config
 refuses production). Deploy staging first (`npm run deploy:staging`) so the tests see the code you
 changed.
 
 What a run does to staging:
 
-- **Global setup** creates a throwaway admin `e2e-admin@3d4u.test`. Its password is random and only
-  exists in memory; the hash goes to D1. It also adds a fixture piece ("E2E test piece …", $1, limited
+- **Global setup** creates a throwaway admin `e2e-admin@3d4u.test`. Sign-in is LeftHandDev now, so there is
+  no password to type: setup MINTS the admin's session cookie with the staging Worker's `AUTH_SECRET`
+  (export it as `E2E_AUTH_SECRET` for the run; never write it to a file or commit it) and checks staging
+  accepts it. The admin's row gets a random password nobody knows. It also adds a fixture piece ("E2E test piece …", $1, limited
   run of 50) to the current menu, so the checkouts never use real pieces.
 - **checkout.spec** places 2 real Stripe **sandbox** orders (shipped and pickup) with card 4242…,
   waits for the webhook to mark them paid, then marks them shipped / ready for pickup in the admin.
@@ -25,5 +27,5 @@ Also checked on every public page: HTTP 200, no console errors, no sideways scro
 description, and axe-core WCAG 2.2 A/AA (this replaced the old example `scripts/a11y-audit.mjs`).
 The admin pages are checked signed in, read-only.
 
-Needs: `npx playwright install chromium` once, and a wrangler login on the Left Hand Dev account
+Needs: `E2E_AUTH_SECRET` (above), `npx playwright install chromium` once, and a wrangler login on the Left Hand Dev account
 (setup and teardown use `wrangler d1 execute` on `3d4u-staging`).

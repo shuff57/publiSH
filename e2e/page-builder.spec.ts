@@ -54,7 +54,7 @@ test('type on the page, add a section, publish; visitors see it only after Publi
   await v.goto('/maker');
   await expect(v.getByText(stamp)).toHaveCount(0);
 
-  // Add a Questions section after it and give it a heading in the side panel.
+  // Add a Questions section after it (Add in the editor's rail) and give it a heading in the side panel.
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: /^Questions/ }).click();
   await page.getByRole('region', { name: 'Content' }).getByLabel('Heading').fill(`Questions ${stamp}`);
@@ -69,7 +69,8 @@ test('type on the page, add a section, publish; visitors see it only after Publi
   await expect(v.getByRole('heading', { level: 2, name: `Questions ${stamp}` })).toBeVisible();
   await expect(v.getByRole('heading', { level: 1, name: 'The maker' })).toBeVisible();
 
-  // History has the version just published.
+  // History (in the More menu) has the version just published.
+  await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByText('(live now)')).toBeVisible();
   expect(errors).toEqual([]);

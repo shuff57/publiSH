@@ -71,6 +71,12 @@ function Block({ s }: { s: Section }) {
         </span>
       );
     }
+    case 'products':
+      return (
+        <span className={styles.grid}>
+          {[0, 1, 2].map((i) => <Pic key={i} src="" />)}
+        </span>
+      );
     case 'menuCard':
       return (
         <span className={styles.card} data-tone={tone}>

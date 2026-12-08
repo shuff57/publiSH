@@ -7,7 +7,10 @@ import type { PageDoc } from '@/lib/builder/types';
 import { IMAGE_URL } from '@/lib/catalog-validate';
 import { getPageInfo, originalDoc } from '@/lib/site-pages';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
+import { listPolicy } from '@/lib/newsletter-policy';
 import { checkLook, saveSiteTheme, type SiteTheme } from '@/lib/site-theme';
+import { isBusinessKind } from '@/lib/privacy-kinds';
+import { setSitePolicyKind } from '@/lib/privacy-policy';
 
 // The page builder's API for one page (Admin → Pages → <page>).
 //   GET     the draft, the published page, the original layout and the version list
@@ -36,7 +39,7 @@ async function body(req: Request, ctx: Ctx, strict: boolean): Promise<{ ok: fals
   if (!info) return { ok: false, res: fail('No such page', 404) };
   const json = await readJson(req);
   if (!json.ok) return { ok: false, res: json.res };
-  const v = validateDoc((json.body as { doc?: unknown } | null)?.doc, SECTION_DEFS, { strict, isImageUrl, kind: info.kind, look: checkLook });
+  const v = validateDoc((json.body as { doc?: unknown } | null)?.doc, SECTION_DEFS, { strict, isImageUrl, kind: info.kind, look: checkLook, policy: isBusinessKind });
   if (!v.ok) return { ok: false, res: fail(v.error) };
   return { ok: true, key: info.key, doc: v.value };
 }
@@ -52,10 +55,17 @@ export async function POST(req: Request, ctx: Ctx) {
   const b = await body(req, ctx, true);
   if (!b.ok) return b.res;
   // A template's look goes live with the page: it becomes the site style, and the published page
-  // itself keeps no look (later edits to other pages never change the style back).
-  const { look, ...doc } = b.doc;
+  // itself keeps no look (later edits to other pages never change the style back). Its kind of
+  // business goes the same way, but only from Home: the site's privacy policy switches to that kind's
+  // wording (lib/privacy-kinds.ts). A template loaded on any other page changes nothing.
+  const { look, policy, ...doc } = b.doc;
   if (look) await saveSiteTheme(getD1(), look as unknown as SiteTheme);
   await publishDoc(getD1(), b.key, doc);
+  if (b.key === 'home' && isBusinessKind(policy)) {
+    await setSitePolicyKind(getD1(), policy).catch((err) => console.error('[privacy] policy kind not switched', err));
+  }
+  // An email sign-up going live (or the last one going) changes the privacy policy from today.
+  await listPolicy(getD1());
   const state = await getPageState(getD1(), b.key);
   return ok({ publishedAt: state.publishedAt, versions: state.versions });
 }

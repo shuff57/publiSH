@@ -60,8 +60,15 @@ const link = (label = '', href = '') => ({ label, href });
 const sec = (id: string, type: string, content: Record<string, unknown>, layout: Record<string, string>) => ({ id, type, content, layout }) as Section;
 const img = (name: string) => `/templates/${name}.svg`;
 
+/**
+ * The kind of business each simple template is for (lib/privacy-kinds.ts). Local business and Coming
+ * soon fit any kind, so they leave the site's privacy policy as it is.
+ */
+const SIMPLE_POLICY: Partial<Record<SimpleKey, string>> = { shop: 'shops', studio: 'services', portfolio: 'services' };
+
 function simpleDoc(key: SimpleKey, name: string): PageDoc {
-  const doc = (...sections: Section[]): PageDoc => ({ version: DOC_VERSION, sections });
+  const policy = SIMPLE_POLICY[key];
+  const doc = (...sections: Section[]): PageDoc => ({ version: DOC_VERSION, sections, ...(policy ? { policy } : {}) });
   switch (key) {
     case 'shop':
       return doc(

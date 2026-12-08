@@ -12,7 +12,7 @@
 }
 .filters::-webkit-scrollbar { display: none; }
 .filters a { flex: none; text-transform: capitalize; padding: 0 14px; }
-.filters a[aria-current='page'] { border-color: var(--accent-hover); background: rgba(169, 116, 74, 0.12); color: var(--text-strong); }
+.filters a[aria-current='page'] { border-color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text-strong); }
 .filters a:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
 .order { align-items: flex-start; padding: 4px 0; }

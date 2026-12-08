@@ -17,6 +17,7 @@ export default function MenuCard({
   ratings,
   brand,
   sample,
+  sign,
 }: {
   view: MenuView;
   headingLevel?: 1 | 2;
@@ -26,6 +27,8 @@ export default function MenuCard({
   brand?: string;
   /** Made-up products: the lines are not links. */
   sample?: boolean;
+  /** The line at the foot of a current menu (ShopWords.sign, worked out on the server); none if empty. */
+  sign?: string;
 }) {
   const { menu, courses } = view;
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
@@ -73,9 +76,7 @@ export default function MenuCard({
         </section>
       ))}
 
-      <footer className={styles.sign}>
-        {past ? 'This menu is no longer served.' : 'Chosen and finished by hand.'}
-      </footer>
+      {(past || sign) && <footer className={styles.sign}>{past ? 'This menu is no longer served.' : sign}</footer>}
     </article>
   );
 }

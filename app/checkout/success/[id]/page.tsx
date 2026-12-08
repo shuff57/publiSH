@@ -8,6 +8,8 @@ import CartClearOnMount from '@/components/CartClearOnMount';
 import { auth } from '@/lib/auth/config';
 import { constantTimeEqual } from '@/lib/auth/hex';
 import styles from './success.module.css';
+import { site } from '@/lib/site';
+import { shopWords } from '@/lib/shop-words';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Order confirmed' };
@@ -90,8 +92,8 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
       </div>
 
       <div className={styles.actions}>
-        <Link href="/#menu" className="btn">Back to the menu</Link>
-        <Link href="/custom" className="btn-outline">Ask about a bespoke piece</Link>
+        <Link href={shopWords(site()).backHref} className="btn">{shopWords(site()).backHome}</Link>
+        <Link href="/custom" className="btn-outline">{shopWords(site()).ask}</Link>
       </div>
     </div>
   );

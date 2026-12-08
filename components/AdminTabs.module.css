@@ -10,7 +10,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
-    background: rgba(21, 19, 17, 0.96);
+    background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
   }

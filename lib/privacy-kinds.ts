@@ -1,0 +1,106 @@
+// The privacy policy's wording for each kind of business (decided 2026-12-07: the platform owner
+// writes the policies; every hosted site is handed the one for its kind, filled in with its own
+// details). The kind follows the Home page's template (components/site-sections/templates.ts): a
+// template from "Food and drink" switches the site's policy to the food wording when Home is
+// published (app/api/admin/pages/[key], lib/privacy-policy.ts). Before any template is published a
+// site uses its lib/sites.ts `businessKind`.
+//
+// The kind only changes WORDS. Which parts show (the contact form, its copy in the admin, Google
+// sign-in) follows what the site really has, because every site runs the same build with the same
+// checkout, accounts and reviews (app/privacy/page.tsx). Never describe something here the platform
+// doesn't collect (no bookings, tickets or health details).
+//
+// Plain data with no imports, so lib/sites.ts and client components can read it.
+
+export type BusinessKind = 'shops' | 'food' | 'services' | 'events';
+/** publiSH's own site (lib/sites.ts showcase) has its own policy. */
+export type PolicyKind = BusinessKind | 'platform';
+
+export const BUSINESS_KINDS: readonly BusinessKind[] = ['shops', 'food', 'services', 'events'];
+
+export const isBusinessKind = (k: unknown): k is BusinessKind => typeof k === 'string' && (BUSINESS_KINDS as readonly string[]).includes(k);
+
+export interface PolicyWording {
+  /** As the owner reads it (the editor's note when a template switches it). */
+  label: string;
+  /**
+   * When this policy's words last changed (YYYY-MM-DD). Change it with the words, and for a change to
+   * a part every kind shares, change it on every kind. A site that switched kind later shows that date.
+   */
+  updated: string;
+  /** "Orders:" after the address: what was ordered and the note. */
+  orderWhat: string;
+  /** The contact form's heading in "What we collect". */
+  formHeading: string;
+  /** The link text to the form (/custom). */
+  formLink: string;
+  /** "The site's copy of a message sent through ___ is deleted after...". */
+  formName: string;
+  /** "How we use it", in full. */
+  howWeUse: string;
+}
+
+export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
+  shops: {
+    label: 'shops and makers',
+    updated: '2026-12-07',
+    orderWhat: 'the pieces you chose (finish, size and any personalized text you typed), your note to the maker',
+    formHeading: 'Bespoke and repair requests',
+    formLink: 'Bespoke',
+    formName: 'the bespoke request form',
+    howWeUse:
+      'To make, ship or hand over your order, email you about it, answer bespoke and repair requests and questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+  },
+  food: {
+    label: 'food and drink',
+    updated: '2026-12-07',
+    orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
+    formHeading: 'Questions and special orders',
+    formLink: 'our contact page',
+    formName: 'the contact form',
+    howWeUse:
+      'To prepare your order and hand it over or send it, email you about it, answer questions and special orders, run accounts, prevent fraud, and meet tax and legal obligations.',
+  },
+  services: {
+    label: 'services and studios',
+    updated: '2026-12-07',
+    orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
+    formHeading: 'Enquiries and quotes',
+    formLink: 'our contact page',
+    formName: 'the contact form',
+    howWeUse:
+      'To carry out the work you ordered and send or hand over anything that comes with it, email you about it, answer enquiries and questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+  },
+  events: {
+    label: 'events',
+    updated: '2026-12-07',
+    orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
+    formHeading: 'Questions about an event',
+    formLink: 'our contact page',
+    formName: 'the contact form',
+    howWeUse:
+      'To run the event, send or hold what you ordered, email you about it, answer your questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+  },
+};
+
+/** publiSH's own policy (app/privacy/page.tsx PlatformPrivacy). */
+export const PLATFORM_POLICY_UPDATED = '2026-12-07';
+
+/** "2026-12-07" -> "December 7, 2026", the way the legal pages write dates. */
+export function policyDate(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The date a site's policy shows: its words' date, or a later day the policy changed for this site:
+ * the day it switched to these words, or the day a part such as the email list appeared or went.
+ */
+export function policyUpdated(kind: BusinessKind, switchedAt: string | null, ...alsoChanged: (string | null)[]): string {
+  let latest = POLICY_WORDING[kind].updated;
+  for (const at of [switchedAt, ...alsoChanged]) {
+    const day = at?.slice(0, 10) ?? '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day > latest) latest = day;
+  }
+  return policyDate(latest);
+}

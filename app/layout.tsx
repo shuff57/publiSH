@@ -13,6 +13,8 @@ import { siteDescription } from '@/lib/page-meta';
 import { SHOWCASE_THEME } from '@/lib/showcase';
 import { publicSite, site } from '@/lib/site';
 import SiteProvider from '@/components/SiteProvider';
+import PreviewGuard from '@/components/PreviewGuard';
+import { isOpenPreview, previewEmail, previewOff } from '@/lib/preview';
 import { CHUNK_RECOVERY_JS } from '@/lib/chunk-recovery';
 
 // Every page shows the menus and the site style from Admin → Pages (D1, cached per isolate for
@@ -30,6 +32,10 @@ export function generateMetadata(): Metadata {
       description: siteDescription(),
       type: 'website',
     },
+    // publiSH's icons (its brand kit) on publiSH's own site and on an open preview (lib/preview.ts),
+    // which has no icon of its own yet; the install manifest only on publiSH's site. Elsewhere the platform's.
+    ...(site().showcase || isOpenPreview() ? { icons: { icon: [{ url: '/templates/publish/icon.svg', type: 'image/svg+xml' }], apple: '/templates/publish/apple-touch-icon.png' } } : {}),
+    ...(site().showcase ? { manifest: '/templates/publish/site.webmanifest' } : {}),
   };
 }
 
@@ -75,6 +81,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       .then(() => getSiteTheme(getD1()))
       .catch(() => null),
   ]);
+  const off = previewOff(site());
   return (
     <html lang="en" className={FONT_VARIABLE_CLASSES}>
       {/* Built only from fixed lists and checked colours (lib/site-theme.ts), never from free text. */}
@@ -94,6 +101,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <main id="main-content" tabIndex={-1}>{children}</main>
             <HideOnAdmin>
               <Footer studio={menus.footer} />
+              {off && <PreviewGuard off={off} name={site().name} login={previewEmail(site().key)} />}
             </HideOnAdmin>
           </CartProvider>
         </AuthProvider>

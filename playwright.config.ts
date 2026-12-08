@@ -1,11 +1,11 @@
 // End-to-end tests against the STAGING site (real Stripe sandbox, real webhook, real email).
 //   npm run e2e                     # all specs
 //   E2E_BASE_URL=... npm run e2e    # another deployment of the same code (never production)
-// Global setup makes a throwaway admin (random password, memory only) and a fixture piece on the
+// Global setup makes a throwaway admin (a session minted with E2E_AUTH_SECRET, no password) and a fixture piece on the
 // current menu; teardown archives the piece and deletes the admin. See e2e/README.md.
 import { defineConfig, devices } from '@playwright/test';
 
-export const BASE_URL = process.env.E2E_BASE_URL ?? 'https://3d4u-staging.your-account.workers.dev';
+export const BASE_URL = process.env.E2E_BASE_URL ?? 'https://4u3d-staging.your-account.workers.dev';
 if (/(3d4u|4u3d)\.lefthanddev\.com/.test(BASE_URL)) throw new Error('e2e must never run against production');
 
 export default defineConfig({

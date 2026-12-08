@@ -1,7 +1,8 @@
 // The sites publiSH (this platform) runs. Each site is its own Worker running the same build, with its own
 // database, photo bucket, secrets and login cookie (wrangler.toml envs). The Worker's `SITE` var says
-// which entry below it is (lib/site.ts). Plain data with no imports, so client components, the
-// Worker entry (custom-worker.js) and tests can all read it.
+// which entry below it is (lib/site.ts). Plain data with no imports (types only), so client components,
+// the Worker entry (custom-worker.js) and tests can all read it.
+import type { PolicyKind } from './privacy-kinds';
 
 export interface SiteImage {
   src: string;
@@ -26,8 +27,12 @@ export interface SiteLegal {
   /** Absolute origin for links in emails and on the legal pages. */
   siteUrl: string;
   updated: string;
-  /** The privacy policy can change on its own date. */
-  privacyUpdated: string;
+  /**
+   * The contact form's extra questions in plain words for the privacy page ("answers (topic, budget,
+   * date)"). Missing: "answers to its questions". The privacy policy's own date comes from its wording
+   * (lib/privacy-kinds.ts).
+   */
+  formAnswers?: string;
 }
 
 /** An extra question on the contact form (lhd-contact checks every answer against its own copy). */
@@ -37,6 +42,16 @@ export interface ContactField {
   type: 'choice' | 'date';
   required?: boolean;
   options?: string[];
+}
+
+/** Orders taken by message instead of a cart and checkout (a shop with no Stripe yet). */
+export interface OrderBy {
+  /** The button on every piece page, e.g. "Message us to order". */
+  label: string;
+  /** Where it goes: a DM link, a mailto: or a page on the site. */
+  href: string;
+  /** One line under the button, e.g. how payment and pickup work. */
+  note: string;
 }
 
 export interface SiteConfig {
@@ -64,12 +79,27 @@ export interface SiteConfig {
   /** The form's send button. Missing: "Send message". */
   contactButton?: string;
   /**
+   * lhd-contact also copies each message into this site's Admin → Contacts (its src/sites.js `copy`,
+   * plus CONTACT_COPY_SECRET here). The privacy page says so only when this is true.
+   */
+  contactCopy?: boolean;
+  /**
+   * Which privacy policy wording the site starts with (lib/privacy-kinds.ts), until a Home template
+   * from another kind is published. 'platform' is publiSH's own site only, and never changes.
+   */
+  businessKind: PolicyKind;
+  /**
    * Ask AI credits a month (lib/ai/credits.ts): Site plan 500, Shop plan 1,500. 0 or missing: Ask AI is
    * off for this site.
    */
   aiCredits?: number;
   /** Addresses the site used to have: they redirect to siteUrl's host (custom-worker.js). */
   previousHosts?: string[];
+  /**
+   * Its admins can sign in from publiSH's one login page (publish.lefthanddev.com/login,
+   * lib/auth/handoff.ts). Also needs PUBLISH_HANDOFF_SECRET on both Workers.
+   */
+  publishLogin?: boolean;
   /**
    * Where a fresh Home page starts (components/site-sections/templates.ts, a TEMPLATES key). Null:
    * 4U3D's own built-in Home. The owner can switch any page to another template in the editor.
@@ -82,6 +112,16 @@ export interface SiteConfig {
    * admin, no database, only /demo pages (lib/showcase.ts). Never set on a real site.
    */
   showcase?: boolean;
+  /**
+   * 'menu': 4U3D's seasonal menu wording (menus, pieces, bespoke). 'food': a restaurant's (the menu,
+   * dishes, no shop). Missing: plain shop words (lib/shop-words.ts).
+   */
+  shopWords?: 'menu' | 'food';
+  /**
+   * Orders by message: piece pages show this button instead of Add to cart, and the header and footer
+   * drop the cart. Missing: the normal cart and checkout.
+   */
+  orderBy?: OrderBy;
   legal: SiteLegal;
 }
 
@@ -101,10 +141,14 @@ export const SITES = {
       { name: 'needed', label: 'Needed by', type: 'date' },
     ],
     contactButton: 'Send to the maker',
+    contactCopy: true,
+    businessKind: 'shops',
     // TODO(owner): Shop plan, 1500, once Ask AI is switched on for 4U3D (decided 2026-12-05: not yet).
     aiCredits: 0,
     // Renamed 2026-12-06: the business's filed name is 4U3D.
     previousHosts: ['3d4u.lefthanddev.com'],
+    publishLogin: true,
+    shopWords: 'menu',
     homeTemplate: null,
     footerTagline: 'A small seasonal menu, bespoke pieces and repairs. Each one finished by hand.',
     legal: {
@@ -118,8 +162,7 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://4u3d.lefthanddev.com',
       updated: 'November 27, 2026',
-      // The privacy policy changed on its own (videos from YouTube and Vimeo, maps from OpenFreeMap).
-      privacyUpdated: 'December 4, 2026',
+      formAnswers: 'topic, budget, date',
     },
   },
   // A second, made-up site, to show how one build runs several (add your own with npm run new-site).
@@ -134,6 +177,7 @@ export const SITES = {
     contactForm: null,
     contactFields: [],
     homeTemplate: 'shop',
+    businessKind: 'shops',
     footerTagline: 'Things made by hand, in small numbers.',
     legal: {
       businessName: 'Example Studio',
@@ -144,7 +188,6 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://example-staging.your-account.workers.dev',
       updated: 'December 5, 2026',
-      privacyUpdated: 'December 5, 2026',
     },
   },
   // Not a real site: the Worker "publish-demo" that shows every template with its sample business for
@@ -162,11 +205,12 @@ export const SITES = {
     contactForm: 'publish',
     contactFields: [
       { name: 'kind', label: 'What kind of site?', type: 'choice', required: true, options: ['A shop that sells online', 'Food and drink', 'A service or studio', 'An event', 'Something else'] },
-      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
+      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Candle maker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Beer hall', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
       { name: 'budget', label: 'Budget for building it', type: 'choice', options: ['Not sure yet', 'Under $500', '$500 to $1,500', '$1,500 to $3,000', '$3,000 or more'] },
       { name: 'timeline', label: 'When do you need it?', type: 'choice', options: ['As soon as possible', 'Within a month', '1 to 3 months', 'Just exploring'] },
     ],
     contactButton: 'Send',
+    businessKind: 'platform',
     homeTemplate: null,
     footerTagline: 'Websites built for you and hosted, by Left Hand Dev.',
     showcase: true,
@@ -179,7 +223,6 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://publish.lefthanddev.com',
       updated: 'December 5, 2026',
-      privacyUpdated: 'December 5, 2026',
     },
   },
 } as const satisfies Record<string, SiteConfig>;

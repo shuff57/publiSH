@@ -1,0 +1,11 @@
+/* publiSH's login page: its own card in the page's theme colours, with the platform's form fields. */
+.shell { width: min(440px, 100% - 32px); margin: clamp(32px, 8vh, 80px) auto clamp(48px, 10vh, 96px); }
+.card { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-box); padding: clamp(24px, 5vw, 36px); }
+.title { font: 600 clamp(1.6rem, 4vw, 2rem)/1.15 var(--font-display); letter-spacing: -0.01em; color: var(--text-strong); margin: 0 0 0.5rem; }
+.lead { font: 400 1rem/1.5 var(--font-ui); color: var(--text-muted); margin: 0 0 1.5rem; }
+.row { display: grid; gap: 6px; margin-bottom: 1rem; }
+.error { margin: 0 0 1rem; }
+.submit { width: 100%; margin-top: 0.5rem; }
+.choice { width: 100%; margin-top: 0.75rem; }
+.note { font: 400 0.9rem/1.5 var(--font-ui); color: var(--text-subtle); margin: 1.5rem 0 0; }
+.note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

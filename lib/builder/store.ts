@@ -228,6 +228,14 @@ const toMeta = (r: MetaRow): PageMeta => ({
   starter: r.starter ?? 'blank',
 });
 
+/** Whether each page in the table has a draft and a published copy, for the editor's list of pages. */
+export async function listPageStatus(db: D1Database): Promise<Map<string, { hasDraft: boolean; isPublished: boolean }>> {
+  const { results } = await db
+    .prepare('SELECT key, draft IS NOT NULL AS has_draft, published IS NOT NULL AS is_published FROM site_pages')
+    .all<{ key: string; has_draft: number; is_published: number }>();
+  return new Map((results ?? []).map((r) => [r.key, { hasDraft: Boolean(r.has_draft), isPublished: Boolean(r.is_published) }]));
+}
+
 export async function listCustomPages(db: D1Database, now = Date.now()): Promise<PageMeta[]> {
   await publishDueSchedules(db, now);
   const { results } = await db.prepare(`${META_SQL} WHERE slug IS NOT NULL ORDER BY created_at, key`).all<MetaRow>();

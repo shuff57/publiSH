@@ -201,7 +201,9 @@ export type EmailKind =
   | 'back_in_stock_confirm'
   | 'privacy_confirm'
   | 'review_request'
-  | 'review_alert';
+  | 'review_alert'
+  | 'newsletter_confirm'
+  | 'intake_done';
 
 export interface EmailLog {
   id: number;

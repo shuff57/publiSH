@@ -47,7 +47,8 @@ export default function DeleteAccountForm({ email }: { email: string }) {
         This permanently deletes your login, restock
         sign-ups made with your account email and reviews. Order records are kept for about 7 years for tax purposes: your name
         and email are removed, but the shipping address you typed at checkout stays on recent orders until 30 days after their last update.
-        This can&rsquo;t be undone.
+        This can&rsquo;t be undone. Your LeftHandDev account is not deleted: it is your login for every Left Hand Dev
+        app, and you manage it at lefthanddev.com.
       </p>
       <label className={styles.label}>
         Type <strong>{email}</strong> to confirm

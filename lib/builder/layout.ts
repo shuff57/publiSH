@@ -101,6 +101,14 @@ export const LAYOUT_OPTIONS: Record<LayoutKey, { label: string; help?: string; o
       { value: 'XL', label: 'XL' },
     ],
   },
+  style: {
+    label: 'Style',
+    options: [
+      { value: 'cards', label: 'Plain' },
+      { value: 'people', label: 'People' },
+      { value: 'logos', label: 'Logos' },
+    ],
+  },
   rhythm: {
     label: 'Arrangement',
     options: [
@@ -111,7 +119,7 @@ export const LAYOUT_OPTIONS: Record<LayoutKey, { label: string; help?: string; o
 };
 
 /** Order the layout controls appear in the side panel. */
-export const LAYOUT_ORDER: LayoutKey[] = ['width', 'columns', 'photo', 'imageSide', 'ratio', 'height', 'valign', 'align', 'textSize', 'rhythm', 'tone', 'spacing'];
+export const LAYOUT_ORDER: LayoutKey[] = ['style', 'width', 'columns', 'photo', 'imageSide', 'ratio', 'height', 'valign', 'align', 'textSize', 'rhythm', 'tone', 'spacing'];
 
 /**
  * The layout choices one kind of section offers, in panel order, with its own labels: the page editor's

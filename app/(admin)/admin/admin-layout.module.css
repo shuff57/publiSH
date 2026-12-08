@@ -1,41 +1,37 @@
-/* The admin keeps the original look whatever the site style (Admin → Pages → Site style) is, so a
-   light palette or a pill shape can never make it hard to use. Same values as :root in globals.css. */
+/* One admin look for every site (app/(admin)/admin/layout.tsx): publiSH's own colours, fonts and
+   shapes come from themeCss(SHOWCASE_THEME) scoped to .shell, light or dark with the device, so a
+   site's own style can never make its admin hard to use. */
 .shell {
-  color-scheme: dark;
-  --bg: #0D0C0B;
-  --bg-secondary: #151311;
-  --bg-raised: #1B1916;
-  --text: #ECE6DA;
-  --text-strong: #F5F0E6;
-  --text-muted: #A39C90;
-  --text-subtle: #8F887C;
-  --form-error-text: #F08A7E;
-  --warn-text: #E2B866;
-  --border: #2A2622;
-  --border-strong: #3A342E;
-  --accent: #A9744A;
-  --accent-hover: #BD8A5F;
-  --btn-text: #0D0C0B;
+  --season-lmin: 0.66;
+  --season-lmax: 1;
+  --photo-filter: none;
+  --photo-filter-hover: none;
+  /* Worked out again here: on :root they point at the site's own accent. */
   --btn-bg: var(--accent);
   --btn-hover: var(--accent-hover);
   --link-hover: var(--accent-hover);
-  --font-display: var(--font-cormorant-garamond), 'Cormorant Garamond', Georgia, serif;
-  --font-ui: var(--font-montserrat), 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
-  --radius-btn: 0px;
-  --radius-box: 0px;
-  --logo-filter: none;
-  --photo-filter: grayscale(0.35) sepia(0.12) contrast(1.06) brightness(0.74) saturate(0.9);
-  --photo-filter-hover: grayscale(0.2) sepia(0.1) contrast(1.06) brightness(0.84) saturate(0.95);
-  --season-lmin: 0.66;
-  --season-lmax: 1;
+  /* "Live" and paid states. */
+  --ok-text: #2F6B3A;
+  --shadow: rgba(17, 19, 24, 0.16);
   min-height: 100vh;
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
 }
+@media (prefers-color-scheme: dark) {
+  .shell { --ok-text: #9FD09E; --shadow: rgba(0, 0, 0, 0.5); }
+}
 /* The page behind it too (seen when a phone scrolls past the edge). */
+/* Buttons and fields take the admin's shape (6px corners); rules that set their own corners win. */
+.shell :where(button, input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']), select, textarea, a[class*='primary'], a[class*='secondary'], a[class*='danger']) {
+  border-radius: var(--radius-btn);
+}
 :global(html):has(.shell),
-:global(body):has(.shell) { background-color: #0D0C0B; color-scheme: dark; }
+:global(body):has(.shell) { background-color: #F4F4F1; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :global(html):has(.shell),
+  :global(body):has(.shell) { background-color: #1B1E23; }
+}
 
 .header {
   border-bottom: 1px solid var(--border);
@@ -44,7 +40,7 @@
   align-items: center;
   justify-content: space-between;
   height: 60px;
-  background-color: rgba(13, 12, 11, 0.92);
+  background-color: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
@@ -58,12 +54,18 @@
 }
 
 .brand {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--text-strong);
+  text-decoration: none;
 }
+.wordmark { display: block; height: 24px; width: auto; flex: none; }
+.brandSep { width: 1px; height: 22px; background: var(--border-strong); flex: none; }
+.siteLogo { display: block; height: 24px; width: auto; max-width: 140px; object-fit: contain; }
+.siteLogo[data-recolor] { filter: var(--logo-filter); }
+.siteName { font: 600 15px var(--font-ui); color: var(--text-strong); white-space: nowrap; }
 
 .nav {
   display: flex;
@@ -71,12 +73,10 @@
 }
 
 .navLink {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 14px var(--font-ui);
   color: var(--text-muted);
 }
+.navLink:hover { color: var(--text-strong); }
 
 .navBadge {
   display: inline-block;
@@ -95,9 +95,7 @@
 .newDot span { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-hover); }
 
 .signOut {
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 14px var(--font-ui);
   color: var(--text-muted);
   background: none;
   border: none;
@@ -142,7 +140,7 @@
 .backdrop {
   position: absolute;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: rgba(17, 19, 24, 0.45);
 }
 
 .drawerPanel {
@@ -165,13 +163,7 @@
   flex-shrink: 0;
 }
 
-.drawerBrand {
-  font-family: var(--font-cormorant-garamond), 'Cormorant Garamond', Georgia, serif;
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
+.drawerBrand { font: 600 16px var(--font-ui); color: var(--text-strong); }
 
 .drawerCloseBtn {
   background: none;
@@ -191,11 +183,8 @@
 
 .drawerLink {
   display: block;
-  padding: 16px 24px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  padding: 14px 24px;
+  font: 500 15px var(--font-ui);
   color: var(--text);
   border-bottom: 1px solid var(--border);
   min-height: 44px;
@@ -211,10 +200,7 @@
   width: 100%;
   text-align: left;
   padding: 12px 0;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 15px var(--font-ui);
   color: var(--text-muted);
   background: none;
   border: none;
@@ -229,7 +215,6 @@
   .header { padding: 0 20px; }
   .brandRow { gap: 18px; }
   .nav { gap: 16px; }
-  .navLink, .signOut { letter-spacing: 0.08em; }
 }
 @media (max-width: 1240px) {
   .nav { display: none; }
@@ -242,7 +227,8 @@
     height: 56px;
   }
   .brandRow { gap: 12px; }
-  .brand { font-size: 16px; }
+  .wordmark, .siteLogo { height: 20px; }
+  .brand { gap: 10px; }
   .nav { display: none; }
   .signOut { display: none; }
   .main { padding: 24px 16px 150px; }
@@ -257,12 +243,11 @@
   flex: none;
   min-height: 28px;
   padding: 0 10px;
-  border: 1px solid rgba(226, 184, 102, 0.5);
-  font: 600 10px var(--font-ui);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--warn-text) 50%, transparent);
+  border-radius: 999px;
+  font: 600 12px var(--font-ui);
   color: var(--warn-text);
 }
 .livePill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.livePill[data-live='true'] { border-color: rgba(127, 183, 126, 0.5); color: #9FD09E; }
+.livePill[data-live='true'] { border-color: color-mix(in srgb, var(--ok-text) 50%, transparent); color: var(--ok-text); }
 .livePill:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }

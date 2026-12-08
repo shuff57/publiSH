@@ -17,7 +17,7 @@
   top: 8px;
   left: 8px;
   padding: 3px 7px;
-  background: rgba(13, 12, 11, 0.8);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
   font: 600 9px var(--font-ui);
   letter-spacing: 0.14em;
   text-transform: uppercase;

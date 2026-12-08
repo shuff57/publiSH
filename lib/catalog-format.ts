@@ -1,5 +1,6 @@
 // Plain-language helpers for pieces. Pure functions, safe on client and server.
 import type { Menu, Piece } from './catalog-types';
+import type { ShopWords } from './shop-words';
 
 /** Can this piece be added to a cart right now? */
 export function isAvailable(piece: Piece, menu: Menu | null | undefined): boolean {
@@ -11,8 +12,8 @@ export function isAvailable(piece: Piece, menu: Menu | null | undefined): boolea
 }
 
 /** The stock line shown on the piece page. */
-export function stockLine(piece: Piece, menu: Menu | null | undefined): string {
-  if (menu?.status !== 'current') return `From ${menu?.title ?? 'a past menu'}. No longer available.`;
+export function stockLine(piece: Piece, menu: Menu | null | undefined, words?: Pick<ShopWords, 'noLonger'>): string {
+  if (menu?.status !== 'current') return words ? words.noLonger(menu?.title ?? '') : `From ${menu?.title ?? 'a past menu'}. No longer available.`;
   const s = piece.stock;
   switch (s.kind) {
     case 'limited':

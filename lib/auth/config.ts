@@ -5,7 +5,9 @@ import { getD1 } from '@/lib/db';
 import { verifyPassword } from '@/lib/auth/password';
 import { releaseLoginAttempt, reserveLoginAttempt } from '@/lib/auth/login-limit';
 import { googleLinkConflict, linkGoogleToCustomer } from '@/lib/auth/link-google';
-import { LHD_PROVIDER_ID, LHD_REFUSED_URL, isLhdAuthEnabled, lhdAdminFor, lhdProvider } from '@/lib/auth/lefthanddev';
+import { adminByPassword, redeemHandoff } from '@/lib/auth/handoff';
+import { LHD_PROVIDER_ID, LHD_REFUSED_URL, isLhdAuthEnabled, lhdIdentityFor, lhdProvider, lhdVerifiedEmail } from '@/lib/auth/lefthanddev';
+import { passwordLoginAllowed } from '@/lib/auth/grace';
 
 /** Thrown from authorize() when the login throttle trips; the login page shows a wait message. */
 export class TooManyAttemptsError extends CredentialsSignin {
@@ -28,18 +30,11 @@ declare module 'next-auth' {
   interface User {
     role?: Role;
     customerId?: number;
-    // Snapshot of customers.password_changed_at at sign-in; used to invalidate
-    // JWTs after a password reset.
+    // Snapshot of customers.password_changed_at at a PASSWORD sign-in, so a password reset ends
+    // that session. LeftHandDev sessions carry none (grace period only, lib/auth/grace.ts).
     passwordChangedAt?: string | null;
   }
 }
-
-type AdminUserRow = {
-  id: number;
-  email: string;
-  password_hash: string;
-  salt: string;
-};
 
 type CustomerAuthRow = {
   id: number;
@@ -58,8 +53,8 @@ const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOO
 
 export const isGoogleAuthEnabled = (): boolean => googleEnabled;
 
-// "Sign in with LeftHandDev" (lib/auth/lefthanddev.ts): admins only, registered only when its
-// secrets are set, for the same reason as Google.
+// "Sign in with LeftHandDev" (lib/auth/lefthanddev.ts): the one sign-in for admins and shoppers,
+// registered only when its secrets are set, for the same reason as Google.
 const lhdEnabled = isLhdAuthEnabled();
 
 // Cross-subdomain SSO: when set (production deploy only, via wrangler [vars]),
@@ -83,6 +78,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Checks admin_users first, then customers. Same password is rare
       // but explicit — admin wins if (somehow) both tables match.
       async authorize(credentials, request) {
+        // Ended by PASSWORD_LOGIN=off (lib/auth/grace.ts), read now, not at start-up.
+        if (!passwordLoginAllowed()) return null;
         if (!credentials?.email || !credentials?.password) return null;
         const email = String(credentials.email).trim().toLowerCase();
         const password = credentials.password as string;
@@ -94,17 +91,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // outside the try so the distinct error reaches the client.
         if (!(await reserveLoginAttempt(db, request, email))) throw new TooManyAttemptsError();
         try {
-
-          const admin = await db
-            .prepare('SELECT id, email, password_hash, salt FROM admin_users WHERE email = ?')
-            .bind(email)
-            .first<AdminUserRow>();
+          const admin = await adminByPassword(db, email, password);
           if (admin) {
-            const valid = await verifyPassword(password, admin.password_hash, admin.salt);
-            if (valid) {
-              await releaseLoginAttempt(db, request, email);
-              return { id: String(admin.id), email: admin.email, role: 'admin' };
-            }
+            await releaseLoginAttempt(db, request, email);
+            return { id: String(admin.id), email: admin.email, role: 'admin' };
           }
 
           const customer = await db
@@ -134,6 +124,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       },
     }),
+    // publiSH's one login page (lib/auth/handoff.ts): a one-time pass from publiSH, made after it
+    // checked this admin's email and password with this site. Admins only; the pass works once.
+    Credentials({
+      id: 'handoff',
+      credentials: { token: { label: 'Pass', type: 'text' } },
+      async authorize(credentials) {
+        const admin = await redeemHandoff(getD1(), String(credentials?.token ?? '')).catch(() => null);
+        return admin ? { id: String(admin.id), email: admin.email, role: 'admin' } : null;
+      },
+    }),
   ],
   session: { strategy: 'jwt' },
   // Only override when a parent domain is configured; otherwise fall back to
@@ -158,11 +158,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     : {}),
   callbacks: {
     async signIn({ account, profile }) {
-      // LeftHandDev signs in shop admins only; everyone else goes back to /login with a message.
+      // LeftHandDev signs in anyone whose email it has verified (admin or customer, decided in jwt()
+      // below); an unverified email goes back to /login with a message.
       if (account?.provider === LHD_PROVIDER_ID) {
-        return (await lhdAdminFor(getD1(), profile)) ? true : LHD_REFUSED_URL;
+        return lhdVerifiedEmail(profile) ? true : LHD_REFUSED_URL;
       }
       if (account?.provider === 'google') {
+        if (!passwordLoginAllowed()) return false; // grace period over (lib/auth/grace.ts)
         if (!profile?.email_verified || !profile?.email) return false;
         if (await googleLinkConflict(getD1(), String(profile.email), String(profile.sub))) {
           return false;
@@ -182,16 +184,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       }
 
-      // LeftHandDev — signIn() already required a verified email on an admin_users row. Looked up
-      // again here so the session carries the admin's own id; a row that vanished in between
-      // gets no session (only null clears the cookie in Auth.js).
+      // LeftHandDev — an admin (verified email + admin group + an admin_users row) or else a customer
+      // (the customers row for the verified email, made if need be). An unverified email gets no
+      // session (only null clears the cookie in Auth.js).
       if (account?.provider === LHD_PROVIDER_ID) {
-        const admin = await lhdAdminFor(getD1(), profile);
-        if (!admin) return null;
-        token.id = String(admin.id);
-        token.email = admin.email;
-        token.role = 'admin';
-        delete token.customerId;
+        const who = await lhdIdentityFor(getD1(), profile);
+        if (!who) return null;
+        token.id = String(who.id);
+        token.email = who.email;
+        token.role = who.role;
+        if (who.role === 'customer') token.customerId = who.id;
+        else delete token.customerId;
         delete token.pwdAt;
         return token;
       }
@@ -262,26 +265,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.pwdAt = customer.password_changed_at;
       }
 
-      // On every subsequent request for a customer token, re-check the
-      // server-side password_changed_at. If it has moved past the token's
-      // snapshot, the password was reset after this JWT was issued — drop
-      // the user fields so the session callback returns an empty session
-      // and the client is forced to sign in again.
-      //
-      // Fail-open on DB errors (return token unchanged) to avoid locking
-      // every customer out during a transient D1 outage.
-      if (!user && !account && token.role === 'customer' && token.customerId) {
+      // On every later request a customer token is checked against its customers row: gone (removed),
+      // or its email no longer the row's (the account was deleted and the row kept as an anonymised
+      // stub, lib/account-deletion.ts), means no session. Null, not {}: only null clears the cookie.
+      // A password-era token (pwdAt, grace period only) also ends when the password was changed after
+      // it was issued. Fails OPEN on a D1 error, so an outage does not sign every customer out.
+      if (!user && !account && token.role === 'customer') {
+        if (!token.customerId) return null;
         try {
           const row = await getD1()
-            .prepare('SELECT password_changed_at FROM customers WHERE id = ?')
+            .prepare('SELECT email, password_changed_at FROM customers WHERE id = ?')
             .bind(token.customerId)
-            .first<{ password_changed_at: string | null }>();
-          const dbPwdAt = row?.password_changed_at ?? null;
-          if (dbPwdAt) {
-            const tokenPwdAt = typeof token.pwdAt === 'string' ? token.pwdAt : null;
-            if (!tokenPwdAt || tokenPwdAt < dbPwdAt) {
-              return {};
-            }
+            .first<{ email: string; password_changed_at: string | null }>();
+          if (!row) return null;
+          if (row.email.trim().toLowerCase() !== String(token.email ?? '').trim().toLowerCase()) return null;
+          if (typeof token.pwdAt === 'string' && row.password_changed_at && token.pwdAt < row.password_changed_at) {
+            return null;
           }
         } catch {
           // fail open

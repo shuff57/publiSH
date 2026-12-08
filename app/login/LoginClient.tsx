@@ -24,35 +24,41 @@ function safeCallback(raw: string | null): string {
   return raw;
 }
 
-function LoginForm() {
+function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdReady: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = safeCallback(searchParams.get('callbackUrl'));
-  const justReset = searchParams.get('reset') === '1';
+  const justReset = passwordLogin && searchParams.get('reset') === '1';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  // Google button is hidden when the provider isn't registered on the
-  // server (env vars unset), otherwise clicking it 500s with "server
-  // configuration" from NextAuth.
+  // Google (the grace period only, lib/auth/grace.ts) is hidden when the provider isn't registered on the
+  // server (env vars unset), otherwise clicking it 500s with "server configuration" from NextAuth.
   const [googleEnabled, setGoogleEnabled] = useState(false);
-  // "Sign in with LeftHandDev" (lib/auth/lefthanddev.ts): shop staff only, same hiding rule.
-  const [lhdEnabled, setLhdEnabled] = useState(false);
   useEffect(() => {
+    if (!passwordLogin) return;
     getProviders()
-      .then((p) => {
-        setGoogleEnabled(Boolean(p?.google));
-        setLhdEnabled(Boolean(p?.lefthanddev));
+      .then((p) => setGoogleEnabled(Boolean(p?.google)))
+      .catch(() => setGoogleEnabled(false));
+  }, [passwordLogin]);
+  // Arriving from publiSH's one login page (lib/auth/handoff.ts) with a one-time pass in the address's
+  // #fragment (never sent to a server, so it stays out of logs): trade it for a session, then the admin.
+  const [handoff, setHandoff] = useState<'idle' | 'working' | 'failed'>('idle');
+  useEffect(() => {
+    const m = /^#handoff=([0-9a-f]{64})$/.exec(window.location.hash);
+    if (!m) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    setHandoff('working');
+    signIn('handoff', { token: m[1], redirect: false })
+      .then((r) => {
+        if (r?.error) throw new Error(r.error);
+        router.push('/admin');
+        router.refresh();
       })
-      .catch(() => {
-        setGoogleEnabled(false);
-        setLhdEnabled(false);
-      });
-  }, []);
-  const lhdRefused = searchParams.get('error') === 'lhd_not_admin';
-  // LeftHandDev only signs in admins, so the customer default (/account) becomes the admin's.
-  const lhdCallback = callbackUrl === '/account' ? '/admin/pieces' : callbackUrl;
+      .catch(() => setHandoff('failed'));
+  }, [router]);
+  const lhdRefused = searchParams.get('error') === 'lhd_unverified';
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -91,12 +97,27 @@ function LoginForm() {
     }
   }
 
+  const terms = (
+    <p className="muted-text">
+      By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+    </p>
+  );
+
   return (
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-card-head">
           <h1 className="auth-card-title">Sign In</h1>
         </div>
+
+        {handoff === 'working' && (
+          <p className="auth-message" role="status">Signing you in…</p>
+        )}
+        {handoff === 'failed' && (
+          <p className="form-error auth-error" role="alert">
+            That sign-in link has expired. Sign in again{passwordLogin ? ' below' : ' with LeftHandDev'}.
+          </p>
+        )}
 
         {justReset && (
           <p className="auth-message" role="status">
@@ -106,102 +127,108 @@ function LoginForm() {
 
         {lhdRefused && (
           <p className="form-error auth-error" role="alert">
-            That LeftHandDev account isn&rsquo;t on this shop&rsquo;s staff list. Sign in with your email and password below.
+            LeftHandDev hasn&rsquo;t verified that email address yet. Open the verification email it sent you, then try again.
           </p>
         )}
 
-        {googleEnabled && (
-          <>
-            <button
-              type="button"
-              onClick={() => signIn('google', { callbackUrl })}
-              className="btn btn-full"
-              data-track="login_google"
-            >
-              Continue with Google
-            </button>
-
-            <p className="muted-text">
-              By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
-            </p>
-
-            <div className="auth-divider"><span>Or</span></div>
-          </>
-        )}
-
-        <form onSubmit={handleSubmit}>
-          <div className="form-row--tight">
-            <label htmlFor="email" className="form-label">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-              className="form-input"
-            />
-          </div>
-
-          <div className="form-row--tight">
-            <label htmlFor="password" className="form-label">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              maxLength={128}
-              autoComplete="current-password"
-              className="form-input"
-            />
-          </div>
-
-          {error && <p className="form-error auth-error" role="alert">{error}</p>}
-
+        {lhdReady ? (
           <button
-            type="submit"
-            disabled={loading}
+            type="button"
+            onClick={() => signIn('lefthanddev', { callbackUrl })}
             className="btn btn-full"
-            data-track="login_submit"
+            data-track="login_lefthanddev"
           >
-            {loading ? 'Signing in…' : 'Sign In'}
+            Sign in with LeftHandDev
           </button>
-        </form>
-
-        {!googleEnabled && (
-          <p className="muted-text">
-            By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+        ) : (
+          <p className="auth-message" role="status">
+            Signing in with LeftHandDev isn&rsquo;t set up on this site yet.
           </p>
         )}
 
-        {lhdEnabled && (
+        {terms}
+
+        {passwordLogin && (
           <>
-            <div className="auth-divider"><span>Shop staff</span></div>
-            <button
-              type="button"
-              onClick={() => signIn('lefthanddev', { callbackUrl: lhdCallback })}
-              className="btn btn-full"
-              data-track="login_lefthanddev"
-            >
-              Sign in with LeftHandDev
-            </button>
+            <div className="auth-divider"><span>{lhdReady ? 'Or, for a little longer' : 'Sign in'}</span></div>
+
+            {googleEnabled && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => signIn('google', { callbackUrl })}
+                  className="btn btn-full"
+                  data-track="login_google"
+                >
+                  Continue with Google
+                </button>
+                <div className="auth-divider"><span>Or</span></div>
+              </>
+            )}
+
+            <form onSubmit={handleSubmit}>
+              <div className="form-row--tight">
+                <label htmlFor="email" className="form-label">Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-row--tight">
+                <label htmlFor="password" className="form-label">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  maxLength={128}
+                  autoComplete="current-password"
+                  className="form-input"
+                />
+              </div>
+
+              {error && <p className="form-error auth-error" role="alert">{error}</p>}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn btn-full"
+                data-track="login_submit"
+              >
+                {loading ? 'Signing in…' : 'Sign In'}
+              </button>
+            </form>
           </>
         )}
 
         <div className="auth-foot">
-          <Link href="/forgot-password">Forgot password?</Link>
-          <Link href="/signup">Create account</Link>
+          {passwordLogin ? <Link href="/forgot-password">Forgot password?</Link> : <span />}
+          <a href="https://lefthanddev.com/signup/">Create account</a>
         </div>
       </div>
     </div>
   );
 }
 
-export default function CustomerLoginPage() {
+export default function CustomerLoginPage({
+  passwordLogin = true,
+  lhdReady = true,
+}: {
+  /** The grace period (lib/auth/grace.ts): the old email and password form, Google and "Forgot password?". */
+  passwordLogin?: boolean;
+  /** The LeftHandDev secrets are set (lib/auth/lefthanddev.ts). */
+  lhdReady?: boolean;
+}) {
   return (
     <Suspense fallback={null}>
-      <LoginForm />
+      <LoginForm passwordLogin={passwordLogin} lhdReady={lhdReady} />
     </Suspense>
   );
 }

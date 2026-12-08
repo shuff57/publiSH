@@ -26,7 +26,7 @@ export interface PartProps {
 }
 
 const str = (sec: Section, key: string) => (typeof sec.content[key] === 'string' ? (sec.content[key] as string) : '');
-const count = (n: number) => `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+const count = (n: number, plain?: boolean) => `${n} ${plain ? (n === 1 ? 'product' : 'products') : n === 1 ? 'piece' : 'pieces'}`;
 
 /** In the editor's preview, in place of a part only the real page can show. */
 function Stand({ children }: { children: React.ReactNode }) {
@@ -72,7 +72,7 @@ export function PieceMain({ sec, ctx, editing }: PartProps) {
           {sec.content.showInfo !== false && (
             <div className={piece.info}>
               <details open>
-                <summary>About this piece</summary>
+                <summary>{p.plain ? 'About it' : 'About this piece'}</summary>
                 <p>{pc.story}</p>
               </details>
               <details>
@@ -192,7 +192,7 @@ export function MenusIndex({ sec, ctx, editing }: PartProps) {
             <span className={menusPage.badge}>Served now</span>
             <span className={menusPage.currentTitle}>{current.title}</span>
             <span className={menusPage.meta}>
-              {current.served}. {count(current.pieceCount)}.
+              {current.served}. {count(current.pieceCount, ctx.plain)}.
             </span>
           </div>
         </Link>
@@ -209,7 +209,7 @@ export function MenusIndex({ sec, ctx, editing }: PartProps) {
                 </div>
                 <span className={menusPage.cardTitle}>{m.title}</span>
                 <span className={menusPage.meta}>
-                  {m.served}. {count(m.pieceCount)}.
+                  {m.served}. {count(m.pieceCount, ctx.plain)}.
                 </span>
               </Link>
             </li>

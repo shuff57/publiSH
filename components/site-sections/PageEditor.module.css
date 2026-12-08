@@ -1,4 +1,4 @@
-/* Page settings (custom pages) in the editor's top bar. */
+/* Page settings, and the editor's Pages and Style panels. */
 .settingsBtn {
   display: inline-flex;
   align-items: center;
@@ -72,3 +72,36 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .check { display: flex; align-items: center; gap: 10px; font: 14px var(--font-ui); color: var(--text); cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent-hover); }
 .check:has(input:disabled) { color: var(--text-subtle); cursor: not-allowed; }
+.secondary:disabled { cursor: default; }
+
+/* ── Panels (inside the editor's side panel) ── */
+.panelHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.panelTitle { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 400; color: var(--text-strong); }
+.panelHelp { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
+.groupTitle { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-hover); }
+.pageGroup { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pageRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.pageRow {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  text-decoration: none;
+}
+.pageRow:hover { background: var(--bg-secondary); border-color: var(--border); }
+.pageRow[aria-current='page'] { background: color-mix(in srgb, var(--accent) 12%, transparent); border-left-color: var(--accent-hover); cursor: default; }
+.pageRow:focus-visible { outline: 2px solid var(--text-strong); outline-offset: -2px; }
+.pageName { font-size: 14px; color: var(--text-strong); overflow-wrap: anywhere; }
+.pageMeta { font-size: 12px; color: var(--text-subtle); overflow-wrap: anywhere; }
+.changed { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 12px; font-size: 13px; color: var(--text); background: var(--bg-secondary); border: 1px solid var(--border); border-left: 3px solid var(--warn-text, #e2b866); }
+.changed p { margin: 0; }
+
+/* Your answers: a quiet text link under the panel's button. */
+.linkBtn { padding: 0; border: 0; background: none; font: inherit; color: var(--text-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkBtn:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.answers { display: grid; gap: 12px; justify-items: start; }
+.answers .panelHelp { margin: 0; }
+.answers [data-tone='ok'] { color: var(--text-strong); }
+.answers [data-tone='error'] { color: var(--error-text, #b42318); }

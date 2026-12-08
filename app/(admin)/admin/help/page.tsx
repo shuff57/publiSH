@@ -131,15 +131,18 @@ export default function HelpPage() {
         <summary>Changing your pages</summary>
         <ol>
           <li>
-            Open <Link href="/admin/pages">Pages</Link> and pick Home or The maker. The page opens in the middle, the sections
-            are listed on the left and the settings for the one you pick are on the right. On a phone, use the tabs at the top.
+            Open <Link href="/admin/pages">Pages</Link> and pick Home or The maker. The editor fills the screen: the page is in the
+            middle, and the buttons down the left side open <strong>Add</strong>, <strong>Sections</strong>, <strong>Pages</strong>,
+            <strong>Style</strong> and <strong>Menus</strong> beside it (press the open one again to give the page more room). Pick a
+            section and its settings open on the right. On a phone, use the tabs at the top.
           </li>
           <li>Click any words on the page and type. Photos, buttons and links are changed on the right.</li>
           <li>
-            <strong>Add</strong>, the <strong>+</strong> between two sections on the page, or the <strong>Insert</strong> tab
-            on the left puts in a new section (text, a photo, photo and text, columns, a gallery, questions, a quote, buttons, a
-            divider, space, a map, the request form, or shop sections such as the menu card and the guest book). Insert tiles can also
-            be dragged onto the page, right where you want them. Drag sections in the list, or on the page itself (by the name
+            <strong>Add</strong> (or the <strong>+</strong> between two sections on the page, which says where it goes) lists the
+            sections you can put in: text, a photo, photo and text, columns (also as <strong>People</strong>, with round photos,
+            or <strong>Logos</strong>), a gallery, reviews, a price list, hours and location, questions, a quote, buttons, a
+            divider, space, a map, the request form, or shop sections such as the menu card and the guest book. Click one, or drag it onto
+            the page right where you want it. Drag sections in the list, or on the page itself (by the name
             tag at the top-left of a section, or any empty part of it), to move them; the arrows next to the name move one place
             at a time. The eye hides one without deleting it.
           </li>
@@ -150,26 +153,52 @@ export default function HelpPage() {
           <li>
             A <strong>Map</strong> shows where a place is: search for the address on the right, pick it from the list, then drag
             the pin on the page if it needs nudging. Visitors see a plain card until they press Show map, so nothing is loaded
-            from the map service before that.
+            from the map service before that. <strong>Hours and location</strong> works the same way, with your opening
+            hours, address and phone beside the map; leave the place empty for no map.
+          </li>
+          <li>
+            <strong>Reviews</strong> are quotes you copy in yourself, for example from Google. Use only the name the customer
+            agreed to share. In a <strong>Price list</strong>, a group heading on an item starts a new group (Haircuts,
+            Starters); the items under it follow until the next heading.
+          </li>
+          <li>
+            <strong>Checks</strong> on the left lists what could leave visitors out or keep the page from being found: photos
+            with no description, buttons that go nowhere, a missing search description or share picture. <strong>Show me</strong>
+            opens the part to fix. If something still needs fixing when you press Publish, the editor says so first; you can
+            fix it or publish anyway.
+          </li>
+          <li>
+            <strong>Get started</strong> (on a new site, first in the admin menu) has a few questions about the business and a
+            four-step checklist. Answers save as they are typed. In the page editor, <strong>Answers → Fill this page</strong> puts
+            them into the page you are editing: the name and line at the top, the story, prices, opening hours, photos, reviews
+            and questions. Undo takes it back, and nothing changes for visitors until you publish.
+          </li>
+          <li>
+            <strong>Email sign-up</strong> collects addresses for your email list. Each person gets one email and joins only by
+            clicking its link, which also lets them leave later. The list is in <strong>Contacts → Email list</strong>: download it as
+            a CSV for your mail service, and take people off there when they ask. While the site offers a sign-up, the privacy
+            policy explains the list by itself.
           </li>
           <li>
             The header menu can be dragged into a new order right on the page (computer view). That saves at once for every
-            page; it is not part of the page&rsquo;s draft. The same menus, and the footer&rsquo;s, are under Pages &rarr; Header
-            and footer menus, and Page settings on one of your own pages can put it in the header menu.
+            page; it is not part of the page&rsquo;s draft. The same menus, and the footer&rsquo;s, are in <strong>Menus</strong> on
+            the left, and Page settings on one of your own pages can put it in the header menu.
           </li>
           <li>Layout (width, columns, photo side and shape, background, spacing) is a set of choices, so pages always fit a phone.</li>
           <li>
-            Changes save as a draft by themselves; visitors see nothing until you tap <strong>Publish</strong>. Undo, Discard
-            and History (your last 20 published versions, and the original layout) are in the top bar.
+            Changes save as a draft by themselves; visitors see nothing until you tap <strong>Publish</strong>. Undo is in the top
+            bar; Schedule, History (your last 20 published versions, and the original layout), Page settings and Discard changes
+            are under the <strong>&hellip;</strong> button next to Publish.
           </li>
           <li>Pieces, prices and menus still come from Pieces and Menus. The shop sections show them as they are.</li>
           <li>
             <strong>New page</strong> (under Your own pages) makes a page with its own address, such as /gift-guide. It stays
-            hidden until you publish it. <strong>Page settings</strong> in its top bar changes the name, the address and the
-            line search engines show, or takes the page off the site, or deletes it.
+            hidden until you publish it. <strong>Page settings</strong> (in Pages on the left, or under &hellip;) changes the name,
+            the address and the line search engines show, or takes the page off the site, or deletes it.
           </li>
           <li>
-            Every page is in Pages. <strong>Piece pages</strong> and <strong>Past menu pages</strong> are one layout each,
+            Every page is in Pages, and in <strong>Pages</strong> on the left of the editor (or tap the page name at the top), so
+            you can go from one to the next without leaving; your changes are saved first. <strong>Piece pages</strong> and <strong>Past menu pages</strong> are one layout each,
             shared by every piece and every past menu: move or hide the photos and Add to cart, the reviews and the other
             pieces, or add your own sections (a care guide, a note about gift wrapping). Each piece still fills in its own
             photos and words in Pieces.
@@ -179,13 +208,15 @@ export default function HelpPage() {
             is; you can add sections above or below it.
           </li>
           <li>
-            <strong>Site style</strong>, at the top of Pages, sets the colours (dark or light, or your own accent colour), the
-            fonts and the button shape for the whole shop. Try them on the preview, then Save. A colour that would be hard to
-            read is refused, with a close one that works suggested. The admin keeps its own look.
+            <strong>Style</strong> on the left (or Site style at the top of Pages) sets the colours (dark or light, or your own
+            accent colour), the fonts and the button shape for the whole shop. Try them on the page; they go live, for every
+            page, when you Publish. A colour that would be hard to read is refused, with a close one that works suggested. The
+            admin keeps its own look.
           </li>
           <li>
-            <strong>Menus</strong>, at the bottom of Pages, sets the links across the top of every page and the middle column of
-            the footer. Pick a page in the link box or type an address, then Save menus. The cart, your account and the
+            <strong>Menus</strong> on the left (or Header and footer menus at the top of Pages) sets the links across the top of
+            every page and the middle column of the footer. Pick a page in the link box or type an address, then Save menus; menus
+            save at once, apart from Publish. The cart, your account and the
             policy pages always stay in the footer.
           </li>
         </ol>

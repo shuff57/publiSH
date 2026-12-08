@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SampleFormContext } from '@/components/ContactEmbed';
 import styles from './DemoSite.module.css';
+import Wordmark from './Wordmark';
 
 const NAV: Record<string, string[]> = {
   shops: ['Shop', 'About', 'Visit'],
@@ -62,7 +63,7 @@ export default function DemoSite({ name, label, templateKey, category, framed, c
       {!framed && (
         <div className={styles.bar}>
           <a href="/templates" target="_top" className={styles.brand} aria-label="publiSH, all templates">
-            publi<span>SH</span>
+            <Wordmark className={styles.mark} />
           </a>
           <p className={styles.what}>
             Sample site <span aria-hidden="true">·</span> {label} template

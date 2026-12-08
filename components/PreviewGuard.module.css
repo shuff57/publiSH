@@ -1,0 +1,55 @@
+/* The open preview's corner tag and note (components/PreviewGuard.tsx), in the site's own colours. */
+.tags {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+}
+.tag {
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+.tag:hover { border-color: var(--accent); color: var(--accent-hover); }
+.tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.dialog {
+  /* The site's reset zeroes margins; a modal dialog centres itself with auto margins. */
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--bg-raised);
+  color: var(--text);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.body { padding: 28px 28px 24px; }
+.eyebrow { margin: 0 0 8px; font: 600 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-subtle); }
+.title { margin: 0 0 10px; font: 400 26px/1.2 var(--font-display); color: var(--text-strong); }
+.text { margin: 0 0 18px; font-size: 16px; line-height: 1.55; color: var(--text-muted); }
+.list { margin: -6px 0 22px; padding-left: 18px; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
+.list li + li { margin-top: 6px; }
+.list strong { color: var(--text); font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: rise 0.22s var(--ease-out); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+.try { border-color: var(--accent); background: var(--accent); color: var(--btn-text); }
+.try:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--btn-text); }
+.login { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: -4px 0 22px; font-size: 15px; }
+.login dt { font: 600 11px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-subtle); align-self: center; }
+.login dd { margin: 0; color: var(--text-strong); overflow-wrap: anywhere; user-select: all; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions form { margin: 0; }

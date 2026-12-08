@@ -75,7 +75,12 @@ name = "EMAIL"
 # `wrangler secret put NAME --env staging`.
 # ---------------------------------------------------------------------------
 [env.staging]
-name = "3d4u-staging"
+# Renamed 2026-12-06 (the business's filed name is 4U3D): the Worker, so its address, is 4u3d-staging.
+# Internal names stay as they are: the production Worker `3d4u`, the D1 databases (`3d4u`, `3d4u-staging`), the R2
+# bucket, SITE = "3d4u" (and so the Rauthy group `3d4u-admin` unless AUTH_LHD_ADMIN_GROUP says otherwise) and the
+# Rauthy client ids. A new Worker name is a NEW Worker: it has no secrets until each is put again
+# (`wrangler secret put NAME --env staging`), and the old `3d4u-staging` Worker keeps running until deleted.
+name = "4u3d-staging"
 workers_dev = true
 # routes is inherited from the top level unless set: staging must never claim the production domain.
 routes = []
@@ -96,8 +101,8 @@ run_worker_first = ["/whats-new/*"]
 [env.staging.vars]
 SITE = "3d4u"
 SHOP_ENV = "staging"
-NEXT_PUBLIC_SITE_URL = "https://3d4u-staging.your-account.workers.dev"
-AUTH_URL = "https://3d4u-staging.your-account.workers.dev"
+NEXT_PUBLIC_SITE_URL = "https://4u3d-staging.your-account.workers.dev"
+AUTH_URL = "https://4u3d-staging.your-account.workers.dev"
 AUTH_TRUST_HOST = "true"
 AUTH_COOKIE_DOMAIN = ""
 R2_PUBLIC_URL = "/api/images"
@@ -184,6 +189,8 @@ enabled = true
 [env.showcase.assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
+# /favicon.ico is 4U3D's file (app/favicon.ico); the Worker answers it with publiSH's own (custom-worker.js).
+run_worker_first = ["/favicon.ico"]
 
 [env.showcase.vars]
 SITE = "showcase"
@@ -195,3 +202,36 @@ NEXT_PUBLIC_SITE_URL = "https://publish.lefthanddev.com"
 binding = "DB"
 database_name = "publish-demo"
 database_id = "495280c6-05e6-4e3f-9088-c0e2eda9d693"
+
+# ---------------------------------------------------------------------------
+# publiSH's staging copy: Worker "publish-staging", the same build as publish-demo (SITE=showcase), for checking
+# platform changes on publiSH itself before master and publish-demo get them. Own D1, no route, noindex.
+#   bash scripts/deploy-demo.sh --staging
+# Not a "-staging" env name, so `deploy-staging.sh all` (hosted sites) never touches it.
+# ---------------------------------------------------------------------------
+[env.showcase-stage]
+name = "publish-staging"
+workers_dev = true
+routes = []
+
+[env.showcase-stage.triggers]
+crons = ["41 4 * * *"]
+
+[env.showcase-stage.observability]
+enabled = true
+
+[env.showcase-stage.assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+run_worker_first = ["/favicon.ico"]
+
+[env.showcase-stage.vars]
+SITE = "showcase"
+SHOP_ENV = "staging"
+NEXT_PUBLIC_SITE_URL = "https://publish-staging.your-account.workers.dev"
+
+# Created 2026-12-08 (wrangler d1 create publish-staging --location wnam).
+[[env.showcase-stage.d1_databases]]
+binding = "DB"
+database_name = "publish-staging"
+database_id = "87cf00f7-3c42-4c5f-9bc2-3f6fc27962a7"

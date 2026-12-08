@@ -9,7 +9,10 @@ import { welcome, type WelcomeInput } from './templates/welcome';
 import { reviewReportAlert, type ReviewReportAlertInput } from './templates/review-report';
 import { privacyRequestConfirm, privacyRequestAlert, type PrivacyRequestAlertInput } from './templates/privacy-request';
 import { reviewAlert } from './templates/guest-book';
-import { PRIVACY_CONFIRM_TTL_HOURS } from '@/lib/retention';
+import { newsletterConfirm } from './templates/newsletter';
+import { intakeDone } from './templates/intake';
+import { SITES } from '@/lib/sites';
+import { NEWSLETTER_CONFIRM_TTL_DAYS, PRIVACY_CONFIRM_TTL_HOURS } from '@/lib/retention';
 
 function baseUrl(): string {
   const env = process.env as Record<string, string | undefined>;
@@ -151,6 +154,22 @@ export async function sendPrivacyRequestConfirm(
     kind: 'privacy_confirm',
     replyTo: await adminNotifyEmail(),
   });
+}
+
+/** The email-list confirmation (lib/newsletter.ts): join by the link, leave by the other. */
+export async function sendNewsletterConfirm(input: { email: string; confirmToken: string; leaveToken: string }): Promise<SendEmailResult> {
+  const content = newsletterConfirm({
+    confirmUrl: `${baseUrl()}/api/newsletter/confirm?token=${encodeURIComponent(input.confirmToken)}`,
+    leaveUrl: `${baseUrl()}/api/newsletter/leave?token=${encodeURIComponent(input.leaveToken)}`,
+    ttlDays: NEWSLETTER_CONFIRM_TTL_DAYS,
+  });
+  return sendEmail({ to: input.email, ...content, kind: 'newsletter_confirm', replyTo: await adminNotifyEmail() });
+}
+
+/** Tells the platform owner, at publiSH's own support address, that a client finished Get started. */
+export async function sendIntakeDone(input: { name: string; progress: { answered: number; total: number } }): Promise<SendEmailResult> {
+  const content = intakeDone({ name: input.name, ...input.progress, adminUrl: `${baseUrl()}/admin/get-started` });
+  return sendEmail({ to: SITES.showcase.legal.supportEmail, ...content, kind: 'intake_done' });
 }
 
 export async function sendPrivacyRequestAlert(

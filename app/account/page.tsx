@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import BuiltPage from '@/components/site-sections/BuiltPage';
 import { auth } from '@/lib/auth/config';
+import { accountRedirect } from '@/lib/auth/landing';
 import SignOutButton from '@/components/SignOutButton';
 import { redirect } from 'next/navigation';
 import { getD1, dbOrderToOrder, dbOrderItemToOrderItem } from '@/lib/db';
@@ -88,9 +89,9 @@ function formatStatus(status: string): string {
 
 export default async function AccountPage() {
   const session = await auth();
-  if (session?.user?.role !== 'customer') {
-    redirect('/login?callbackUrl=/account');
-  }
+  // LeftHandDev lands admins and shoppers here alike; the admin goes on to the catalog.
+  const sendTo = accountRedirect(session?.user?.role);
+  if (sendTo || !session) redirect(sendTo ?? '/login?callbackUrl=/account');
 
   const customerId = session.user.customerId;
   const receipts = customerId ? await getCustomerReceipts(customerId) : [];

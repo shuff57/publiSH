@@ -4,7 +4,7 @@
 // page (or wherever it redirects, e.g. /offline), and fetches every /_next/static/ script and stylesheet
 // it uses plus a file only this build has; it is live after 3 good rounds in a row, 5 seconds apart.
 // Never fails the deploy: after 3 minutes it only warns.
-//   node scripts/wait-live.mjs https://3d4u-staging.your-account.workers.dev
+//   node scripts/wait-live.mjs https://4u3d-staging.your-account.workers.dev
 import { readFileSync } from 'node:fs';
 
 const base = (process.argv[2] ?? '').replace(/\/$/, '');

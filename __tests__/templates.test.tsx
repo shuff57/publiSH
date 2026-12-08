@@ -37,7 +37,7 @@ describe('templates', () => {
       if (t.ownLook) expect(statSync(join('public/templates/previews', `${t.key}.webp`)).isFile(), t.key).toBe(true);
       // Only general sections, plus the shop's menu sections, which every site has and which show
       // sample products beside the sample business (components/site-sections/sample-shop.ts).
-      for (const s of doc.sections) expect(SECTION_DEFS[s.type].group === 'shop' ? s.type : 'ok').toMatch(/^(ok|menuCard|menuHero|pieceGallery|pastMenus)$/);
+      for (const s of doc.sections) expect(SECTION_DEFS[s.type].group === 'shop' ? s.type : 'ok').toMatch(/^(ok|menuCard|menuHero|pieceGallery|pastMenus|products)$/);
       if (doc.sections.some((s) => SECTION_DEFS[s.type].group === 'shop')) expect(hasSampleMenu(t.key), `${t.key} sample menu`).toBe(true);
     });
   }
@@ -64,5 +64,24 @@ describe('templates', () => {
     resetMenusCache();
     expect((await getSiteMenus(empty)).footer.tagline).toBe(SITES.example.footerTagline);
     resetMenusCache();
+  });
+});
+
+describe('hero moving photo', () => {
+  it('plays only a video file on this site', async () => {
+    const { HERO_VIDEO } = await import('@/components/site-sections/render');
+    for (const ok of ['/api/images/products/cn/candle.mp4', '/videos/loop.webm']) expect(HERO_VIDEO.test(ok), ok).toBe(true);
+    for (const bad of ['https://evil.test/a.mp4', '//evil.test/a.mp4', '/a.mp4?x=1', '/a.mov', 'javascript:alert(1)//.mp4', '/a b.mp4']) expect(HERO_VIDEO.test(bad), bad).toBe(false);
+  }, 20_000); // A cold import of the whole section renderer: slow when the suite runs in parallel.
+});
+
+describe('the lifted plus', () => {
+  it('lifts a plus between capitals or figures, and nothing else', async () => {
+    const { liftPlus } = await import('@/components/LiftPlus');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const html = (t: string) => renderToStaticMarkup(<>{liftPlus(t)}</>);
+    expect(html('A+B Studio')).toBe('A<span class="lift-plus">+</span>B Studio');
+    expect(html('A + B')).toBe('A <span class="lift-plus">+</span> B');
+    for (const t of ['Fall scents', 'one+two', 'C+', '+N', 'Google+']) expect(html(t), t).not.toContain('lift-plus');
   });
 });

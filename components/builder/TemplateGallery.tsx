@@ -21,6 +21,8 @@ export interface GalleryTemplate {
   ownLook?: boolean;
   /** A 16:10 screenshot of the top of the page. */
   preview?: string;
+  /** The site's own extra word when it is loaded (e.g. what publishing it also changes). */
+  note?: string;
 }
 
 interface Props {

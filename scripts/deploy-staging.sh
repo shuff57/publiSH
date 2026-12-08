@@ -18,7 +18,7 @@ export CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID
 # Per site: wrangler env, address, and the file holding its Stripe TEST publishable key. 4U3D came
 # first and keeps env "staging" and .dev.vars; every other site follows <key>-staging.
 env_of() { [ "$1" = 3d4u ] && echo staging || echo "$1-staging"; }
-url_of() { echo "https://$( [ "$1" = 3d4u ] && echo 3d4u-staging || echo "$1-staging" ).your-account.workers.dev"; }
+url_of() { echo "https://$( [ "$1" = 3d4u ] && echo 4u3d-staging || echo "$1-staging" ).your-account.workers.dev"; }
 vars_of() { [ "$1" = 3d4u ] && echo .dev.vars || echo ".$1-staging.vars"; }
 all_sites() { echo 3d4u; sed -nE 's/^\[env\.([a-z0-9-]+)-staging\]$/\1/p' wrangler.toml; }
 

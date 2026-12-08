@@ -4,6 +4,7 @@ import { isSameOrigin } from '@/lib/same-origin';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { limitByIp } from '@/lib/rate-limit';
 import { fail, ok, readJson } from '@/lib/admin-api';
+import { PASSWORD_LOGIN_ENDED, passwordLoginAllowed } from '@/lib/auth/grace';
 
 const MIN = 10;
 const MAX = 128;
@@ -15,6 +16,8 @@ const MAX = 128;
  * rate-limited per IP.
  */
 export async function PUT(req: Request) {
+  // Ended by PASSWORD_LOGIN=off (lib/auth/grace.ts), before anything else: no password to change.
+  if (!passwordLoginAllowed()) return fail(PASSWORD_LOGIN_ENDED, 403);
   const guard = await requireAdmin();
   if (!guard.ok) return guard.res;
   if (!isSameOrigin(req)) return fail('Forbidden', 403);

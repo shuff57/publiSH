@@ -4,6 +4,8 @@ import { getMenuView, getPublicPiece, listPublicMenus } from './catalog';
 import { isAvailable, stockLine } from './catalog-format';
 import { ensureReviewToken, pieceRatings, pieceReviews, piecesSold, reviewableOrderFor, salesCountMin } from './guest-book';
 import type { PieceCtx } from '@/components/site-sections/context';
+import { site } from './site';
+import { shopWords } from './shop-words';
 
 type Found = NonNullable<Awaited<ReturnType<typeof getPublicPiece>>>;
 
@@ -17,13 +19,14 @@ export async function loadPieceCtx(db: D1Database, found: Found, customerId: num
     menu,
     others,
     available: isAvailable(piece, menu),
-    stock: stockLine(piece, menu),
+    stock: stockLine(piece, menu, shopWords(site())),
     rating: ratings.get(piece.id) ?? null,
     reviews,
     soldCount: sold.get(piece.id) ?? 0,
     soldMin,
     reviewHref: reviewOrder ? `/review/${await ensureReviewToken(db, reviewOrder)}` : null,
-    menuHref: menu.status === 'current' ? '/#menu' : `/menus/${menu.slug}`,
+    menuHref: menu.status === 'current' ? shopWords(site()).backHref : `/menus/${menu.slug}`,
+    plain: site().shopWords !== 'menu',
   };
 }
 

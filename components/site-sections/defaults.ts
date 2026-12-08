@@ -25,6 +25,14 @@ export interface BuiltInPage {
   core?: string;
 }
 
+/** How the built-in pages are grouped in Admin → Pages and in the editor's Pages panel. */
+export const PAGE_GROUPS = [
+  { id: 'pages', title: 'Shop pages', help: '' },
+  { id: 'layouts', title: 'Layouts', help: 'One layout for every piece, and one for every past menu. Each piece and menu fills it with its own photos and words.' },
+  { id: 'shopping', title: 'Cart, checkout and account', help: 'The cart, the payment form and the sign-in forms stay as they are; add your own sections above or below them.' },
+  { id: 'policies', title: 'Policies', help: 'The policy wording stays as written, because it has to match the law; add your own sections above or below it.' },
+] as const;
+
 export const PAGE_INFO: Record<PageKey, BuiltInPage> = {
   home: { name: 'Home', path: '/', kind: 'page', group: 'pages' },
   maker: { name: 'The maker', path: '/maker', kind: 'page', group: 'pages' },
@@ -69,7 +77,7 @@ export function homeDefault(maker: MakerPage): PageDoc {
             { title: 'Seasonal decor', text: 'A few pieces that last, instead of a box of throwaway ones.', image: '', link: link('This season', '/#menu') },
           ],
         },
-        layout: { columns: '4', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'L' },
+        layout: { style: 'cards', columns: '4', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'L' },
       },
       { id: 'home-guest', type: 'guestBook', content: { title: 'From the guest book', count: '3' }, layout: { columns: '3', tone: 'soft', spacing: 'M' } },
       { id: 'home-gallery', type: 'pieceGallery', content: { title: 'A closer look' }, layout: { tone: 'plain', spacing: 'M' } },
@@ -84,30 +92,31 @@ export function homeDefault(maker: MakerPage): PageDoc {
   };
 }
 
-export function makerDefault(maker: MakerPage): PageDoc {
+/** `plain`: a site with plain shop words (lib/shop-words.ts), not 4U3D's menu and pieces. */
+export function makerDefault(maker: MakerPage, plain = false): PageDoc {
   return {
     version: DOC_VERSION,
     sections: [
       {
         id: 'maker-intro',
         type: 'imageText',
-        content: { title: 'The maker', lede: maker.intro, body: maker.story.join('\n\n'), link: link(), image: maker.portrait, imageAlt: maker.name },
+        content: { title: plain ? 'Our story' : 'The maker', lede: maker.intro, body: maker.story.join('\n\n'), link: link(), image: maker.portrait, imageAlt: maker.name },
         layout: { imageSide: 'left', ratio: 'portrait', valign: 'top', tone: 'plain', spacing: 'M' },
       },
       {
         id: 'maker-process',
         type: 'features',
         content: {
-          title: 'How a piece is made',
+          title: plain ? 'How it is made' : 'How a piece is made',
           numbered: true,
           items: maker.process.map((s) => ({ title: s.title, text: s.text, image: s.image, link: link() })),
         },
-        layout: { columns: String(Math.min(4, Math.max(1, maker.process.length))), ratio: 'landscape', rhythm: 'stepped', align: 'left', tone: 'soft', spacing: 'L' },
+        layout: { style: 'cards', columns: String(Math.min(4, Math.max(1, maker.process.length))), ratio: 'landscape', rhythm: 'stepped', align: 'left', tone: 'soft', spacing: 'L' },
       },
       {
         id: 'maker-quote',
         type: 'quote',
-        content: { text: maker.quote, cite: '', primary: link('See the menu', '/#menu'), secondary: link('Ask about a bespoke piece', '/custom') },
+        content: { text: maker.quote, cite: '', primary: plain ? link('Shop', '/') : link('See the menu', '/#menu'), secondary: plain ? link() : link('Ask about a bespoke piece', '/custom') },
         layout: { textSize: 'L', align: 'center', tone: 'plain', spacing: 'L' },
       },
     ],
@@ -126,13 +135,14 @@ const only = (id: string, type: string, content: PageDoc['sections'][number]['co
   sections: [{ id, type, content, layout }],
 });
 
-export function defaultDoc(key: PageKey, maker: MakerPage): PageDoc {
+export function defaultDoc(key: PageKey, maker: MakerPage, plain = false): PageDoc {
   switch (key) {
     case 'home':
       return homeDefault(maker);
     case 'maker':
-      return makerDefault(maker);
+      return makerDefault(maker, plain);
     case 'custom':
+      if (plain) return only('bespoke', 'bespokeIntro', { title: 'Contact', intro: 'Questions, custom orders or anything else: send a message and you will hear back by email.', steps: [] }, { imageSide: 'right' });
       return only(
         'bespoke',
         'bespokeIntro',
@@ -144,6 +154,7 @@ export function defaultDoc(key: PageKey, maker: MakerPage): PageDoc {
         { imageSide: 'right' }
       );
     case 'menus':
+      if (plain) return only('menus', 'menusIndex', { title: 'Past collections', intro: 'What has been made before. Earlier collections stay here to browse.', empty: 'Past collections will be kept here.' });
       return only('menus', 'menusIndex', {
         title: 'Past menus',
         intro: 'Every season gets a new menu, and the old one is retired. Pieces from past menus can still be made again as a bespoke order.',
@@ -158,16 +169,18 @@ export function defaultDoc(key: PageKey, maker: MakerPage): PageDoc {
             type: 'pieceMain',
             content: {
               showInfo: true,
-              shipping: 'Ships anywhere in the US in a fitted box, or pick it up locally for free. You will get an email when your piece is ready. [Shipping details](/shipping)',
+              shipping: plain
+                ? 'Shipping and pickup: [see the details](/shipping).'
+                : 'Ships anywhere in the US in a fitted box, or pick it up locally for free. You will get an email when your piece is ready. [Shipping details](/shipping)',
             },
             layout: { imageSide: 'left' },
           },
-          { id: 'piece-reviews', type: 'pieceReviews', content: { title: 'From the guest book' }, layout: {} },
-          { id: 'piece-more', type: 'pieceMore', content: { prefix: 'Also on' }, layout: {} },
+          { id: 'piece-reviews', type: 'pieceReviews', content: { title: plain ? 'Reviews' : 'From the guest book' }, layout: {} },
+          { id: 'piece-more', type: 'pieceMore', content: { prefix: plain ? 'More from' : 'Also on' }, layout: {} },
         ],
       };
     case 'pastMenu':
-      return only('past-menu', 'pastMenuCard', { after: 'Want something from this menu? [Ask about a bespoke piece](/custom) and it can be made again.' });
+      return only('past-menu', 'pastMenuCard', { after: plain ? 'Want one of these again? [Get in touch](/custom).' : 'Want something from this menu? [Ask about a bespoke piece](/custom) and it can be made again.' });
     default:
       return only('core', 'core');
   }

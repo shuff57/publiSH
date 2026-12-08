@@ -4,7 +4,11 @@
 //
 //   node scripts/new-site.mjs <key> --name "Display name" --email support@example.com
 //        [--template <key>] [--description "Search description"]
-//        [--tagline "Line under every email and in the footer"] [--apply]
+//        [--tagline "Line under every email and in the footer"] [--profile answers.json] [--apply]
+//
+// --profile starts the client's Get started answers (lib/site-profile.ts) from a JSON file, for example
+// what they told you in publiSH's request form: { "name": ..., "tagline": ..., "about": ..., "phone": ... }.
+// The site cleans it on read, so unknown keys are ignored.
 //
 // --template picks the design its Home page starts from (a key from TEMPLATE_KEYS below, see
 // components/site-sections/templates.ts; default shop). The owner can switch to another one later in Admin → Pages → Home → Templates.
@@ -17,8 +21,9 @@
 //   4. applies the database migrations,
 //   5. builds and deploys only this site (scripts/deploy-staging.sh <key>),
 //   6. sets a random AUTH_SECRET on the new Worker (made in memory, sent on stdin, never shown).
-// The site starts offline (Go Live switch off) with no admin, no Stripe key and checkout off.
-// It then prints how to add the first admin. Nothing is committed.
+//   7. gives the client an editor login with a temporary password (scripts/preview-owner.ts).
+// The site is an open preview (PREVIEW = "open", lib/preview.ts): visitors see it while its Go Live switch
+// stays off, with no Stripe key and checkout off. Nothing is committed.
 //
 // Only ever acts on the Left Hand Dev Cloudflare account. Production addresses (a custom domain,
 // a cron) are added by hand when a site launches.
@@ -33,10 +38,20 @@ const SITES_FILE = 'lib/sites.ts';
 const WRANGLER_FILE = 'wrangler.toml';
 /** components/site-sections/templates.ts TEMPLATES keys (__tests__/new-site.test.ts keeps them equal). */
 export const TEMPLATE_KEYS = [
-  'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'bakery', 'roastery', 'streetfood', 'winebar',
+  'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
   'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight',
   'shop', 'studio', 'portfolio', 'local', 'soon',
 ];
+/**
+ * The privacy wording a new site starts with (SiteConfig.businessKind, lib/privacy-kinds.ts): the kind
+ * its Home template is for. Templates that fit any business (local, soon) and shop templates start as shops.
+ */
+const TEMPLATE_KIND = {
+  bakery: 'food', roastery: 'food', streetfood: 'food', winebar: 'food', beerhall: 'food',
+  florist: 'services', barber: 'services', photographer: 'services', mend: 'services', studio: 'services', portfolio: 'services',
+  nightmarket: 'events', workshop: 'events', launch: 'events', gignight: 'events',
+};
+export const kindOf = (template) => TEMPLATE_KIND[template] ?? 'shops';
 /** Where the generated entry goes: the line that closes the SITES object. */
 export const SITES_ANCHOR = '} as const satisfies Record<string, SiteConfig>;';
 
@@ -80,6 +95,7 @@ export function siteEntry({ key, name, email, template = 'shop', description, ta
     `    emailTagline: ${q(tagline || name)},`,
     `    contactForm: null,`,
     `    contactFields: [],`,
+    `    businessKind: ${q(kindOf(template))},`,
     `    homeTemplate: ${q(template)},`,
     `    footerTagline: ${q(tagline || description || name)},`,
     `    legal: {`,
@@ -93,7 +109,6 @@ export function siteEntry({ key, name, email, template = 'shop', description, ta
     `      pickupHoldDays: 30,`,
     `      siteUrl: ${q(url)},`,
     `      updated: ${q(date)},`,
-    `      privacyUpdated: ${q(date)},`,
     `    },`,
     `  },`,
   ].join('\n');
@@ -136,7 +151,8 @@ enabled = true
 [env.${n.env}.assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
-run_worker_first = ["/whats-new/*"]
+# /favicon.ico: while an open preview, the Worker answers with publiSH's icon (custom-worker.js).
+run_worker_first = ["/whats-new/*", "/favicon.ico"]
 
 [env.${n.env}.vars]
 SITE = ${q(key)}
@@ -146,6 +162,8 @@ AUTH_URL = ${q(n.url)}
 AUTH_TRUST_HOST = "true"
 AUTH_COOKIE_DOMAIN = ""
 R2_PUBLIC_URL = "/api/images"
+# An open preview for showing the client (lib/preview.ts): delete before launch.
+PREVIEW = "open"
 
 [[env.${n.env}.d1_databases]]
 binding = "DB"
@@ -174,7 +192,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') out.apply = true;
-    else if (['--name', '--email', '--template', '--description', '--tagline'].includes(a)) out[a.slice(2)] = argv[++i];
+    else if (['--name', '--email', '--template', '--description', '--tagline', '--profile'].includes(a)) out[a.slice(2)] = argv[++i];
     else if (!a.startsWith('--') && out.key === undefined) out.key = a;
     else throw new Error(`Unknown argument: ${a}`);
   }
@@ -188,7 +206,22 @@ export function checkArgs(o) {
   if (!o.name || !o.name.trim()) errs.push('--name is required (the brand as visitors read it).');
   if (!o.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) errs.push('--email must be the support address (legal pages and emails point there).');
   if (o.template !== undefined && !TEMPLATE_KEYS.includes(o.template)) errs.push(`--template must be one of: ${TEMPLATE_KEYS.join(', ')}.`);
+  if (o.profile !== undefined) {
+    try {
+      profileSql(readFileSync(o.profile, 'utf8'));
+    } catch (err) {
+      errs.push(`--profile: ${err.message}`);
+    }
+  }
   return errs;
+}
+
+/** The SQL that starts a site's Get started answers from a JSON file's text (migration 0059). */
+export function profileSql(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the file must hold one JSON object of answers');
+  const json = JSON.stringify(data).replace(/'/g, "''");
+  return `INSERT INTO site_profile (id, data, updated_at) VALUES (1, '${json}', CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP;`;
 }
 
 // ── Running it ──────────────────────────────────────────────────────────────────────────────────
@@ -288,6 +321,12 @@ function main() {
   wrangler(['d1', 'migrations', 'apply', n.db, '--remote', '--env', n.env], { stdio: ['ignore', 'ignore', 'inherit'] });
   console.log('  applied');
 
+  if (o.profile) {
+    step('Get started answers');
+    wrangler(['d1', 'execute', n.db, '--remote', '--env', n.env, '--command', profileSql(readFileSync(o.profile, 'utf8'))], { stdio: ['ignore', 'ignore', 'inherit'] });
+    console.log(`  started from ${o.profile}`);
+  }
+
   // The site list is compiled into the build, so a new site always gets a fresh build.
   step('Build and deploy (this site only)');
   execFileSync('bash', ['scripts/deploy-staging.sh', o.key], { stdio: 'inherit', env: { ...env, NO_BUILD: '' } });
@@ -304,11 +343,14 @@ function main() {
     console.log('  AUTH_SECRET set (random, not stored anywhere else)');
   }
 
+  // The client's way into the editor: an owner login with a temporary password, printed once.
+  step('Preview editor login');
+  execFileSync('npx', ['tsx', 'scripts/preview-owner.ts', o.key], { stdio: 'inherit', env });
+
   console.log(`
-Done: ${n.url} (offline until its Go Live switch is on).
+Done: ${n.url}, an open preview (PREVIEW = "open"); its Go Live switch stays off.
 Next:
-  1. First admin: ADMIN_EMAIL=... ADMIN_PASSWORD="$(cat <file>)" npx tsx scripts/seed.ts --site ${o.key}
-     (password from a private file, never typed into the command line)
+  1. Send the client the editor login above. A new password any time: npx tsx scripts/preview-owner.ts ${o.key}
   2. Logo, policies and address: the TODOs in ${SITES_FILE}, then bash scripts/deploy-staging.sh ${o.key}
   3. Checkout: a Stripe test key in ${n.vars}, plus wrangler secret put STRIPE_SECRET_KEY --env ${n.env}
   4. Commit ${SITES_FILE} and ${WRANGLER_FILE}.`);

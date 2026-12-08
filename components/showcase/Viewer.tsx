@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import styles from './Viewer.module.css';
+import Wordmark from './Wordmark';
 
 /** The viewer's bar and frame (app/demo/[key]/view). */
 export default function Viewer({ templateKey, label, sample }: { templateKey: string; label: string; sample: string }) {
@@ -11,7 +12,7 @@ export default function Viewer({ templateKey, label, sample }: { templateKey: st
     <div className={styles.viewer}>
       <div className={styles.bar}>
         <Link href="/" className={styles.brand} aria-label="publiSH home">
-          publi<span>SH</span>
+          <Wordmark className={styles.mark} />
         </Link>
         <Link href="/templates" className="btn btn-outline">All templates</Link>
         <div className={styles.name}>

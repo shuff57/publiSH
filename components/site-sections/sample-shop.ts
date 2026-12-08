@@ -82,6 +82,32 @@ const SAMPLE_MENUS: Record<string, SampleMenu> = {
       { title: 'The Summer Bench', served: 'June to August', accent: '#8FA35A', cover: 'wood-shavings', pieceCount: 5 },
     ],
   },
+  candles: {
+    title: 'The Autumn Pour',
+    served: 'Poured this month',
+    note: 'Soy wax, poured by hand in small batches. When a scent is gone, it is gone until next year.',
+    accent: '#B4753A',
+    courses: [
+      { name: 'Jars', items: [['Cedar & Smoke', '8 oz jar, about 45 hours', 22, 'candle-window'], ['Fig & Black Tea', '8 oz jar, about 45 hours', 22, 'candle-jar']] },
+      { name: 'Tins', items: [['Orchard Pear', '4 oz tin, about 20 hours', 12, 'candle-tin'], ['Warm Linen', '4 oz tin, about 20 hours', 12, 'candle-books']] },
+      { name: 'Gifts', items: [['Trio of tins', 'Three scents, wrapped and tagged', 32, 'candle-gifts']] },
+    ],
+    past: [
+      { title: 'The Summer Pour', served: 'June to August', accent: '#C98A12', cover: 'candle-melter', pieceCount: 5 },
+      { title: 'The Winter Pour', served: 'December to February', accent: '#8A5A33', cover: 'candle-tapers', pieceCount: 6 },
+    ],
+  },
+  beerhall: {
+    title: 'The Dinner Menu',
+    served: 'Served daily from five',
+    note: 'Every plate comes with one side and one salad: potato salad, red cabbage, sauerkraut or fries.',
+    accent: '#E3A93F',
+    courses: [
+      { name: 'To start', items: [['Soft pretzel', 'Baked here, with sweet mustard', 8, 'hall-pretzels'], ['Sausage board', 'Two kinds of sausage, rye bread and pickles', 14, 'hall-sausages']] },
+      { name: 'From the grill', items: [['Bratwurst pair', 'Two bratwurst, sauerkraut and mustard', 18, 'hall-grill'], ['Pork schnitzel', 'Pounded thin, fried golden, lemon on the side', 21, 'hall-kitchen']] },
+      { name: 'From the tap', items: [['Helles, half litre', 'Light and malty', 7, 'hall-tap'], ['Hefeweizen, half litre', 'Cloudy, banana and clove', 8, 'hall-wheat']] },
+    ],
+  },
   shop: {
     title: 'The Collection',
     served: 'Ready to ship',

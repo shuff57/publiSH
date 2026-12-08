@@ -37,7 +37,7 @@ describe('client wiring', () => {
     expect(src).toMatch(/res\.status === 429[\s\S]*rateLimitedMessage\(res\.headers\.get\('Retry-After'\)\)/);
     expect(src.indexOf('res.status === 429')).toBeLessThan(src.indexOf('await res.json()'));
   });
-  it('login password input is capped at 128 like signup/reset', () => {
+  it('login password input is capped at 128 like reset', () => {
     expect(read('app/login/LoginClient.tsx')).toMatch(/maxLength=\{128\}/);
   });
   it('privacy page tells users about shared-network blocking', () => {
@@ -47,7 +47,7 @@ describe('client wiring', () => {
 
 describe('forgot-password page', () => {
   it('shows the shared wait message on a 429', () => {
-    const src = readFileSync('app/forgot-password/page.tsx', 'utf8');
+    const src = readFileSync('app/forgot-password/ForgotPasswordClient.tsx', 'utf8');
     expect(src).toMatch(/res\.status === 429/);
     expect(src).toMatch(/rateLimitedMessage\(res\.headers\.get\('Retry-After'\)\)/);
   });

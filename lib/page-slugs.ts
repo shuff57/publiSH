@@ -6,7 +6,7 @@ export const RESERVED_SLUGS = new Set([
   // app/ routes
   'accessibility', 'account', 'admin', 'api', 'builder', 'cart', 'checkout', 'custom', 'demo', 'forgot-password',
   'login', 'maker', 'menus', 'offline', 'orders', 'p', 'piece', 'privacy', 'reset-password', 'returns',
-  'review', 'shipping', 'signup', 'terms',
+  'review', 'robots.txt', 'shipping', 'signup', 'sitemap.xml', 'terms',
   // files and framework paths
   '_next', 'brand', 'placeholders', 'favicon', 'icon', 'robots', 'sitemap', 'manifest', 'static', 'assets',
   // words that would confuse visitors or later features

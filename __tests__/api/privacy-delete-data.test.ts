@@ -63,6 +63,14 @@ describe('deleteDataByEmail', () => {
     expect(rows('SELECT status FROM orders WHERE id = 11')).toEqual([{ status: 'processing' }]);
   });
 
+  it('refuses an address that signed in with LeftHandDev (a verified customer with no password), changing nothing', async () => {
+    sqlite.exec(`INSERT INTO customers (id, name, email, email_verified_at) VALUES (3, 'Lee', 'lee@x.com', '2026-12-01 10:00:00');
+      INSERT INTO contact_messages (name, email, message) VALUES ('Lee', 'lee@x.com', 'hi')`);
+    expect(await deleteDataByEmail(db(), 'LEE@x.com')).toEqual({ ok: false, reason: 'has_account' });
+    expect(rows('SELECT name, email FROM customers WHERE id = 3')).toEqual([{ name: 'Lee', email: 'lee@x.com' }]);
+    expect(rows("SELECT * FROM contact_messages WHERE email = 'lee@x.com'")).toHaveLength(1);
+  });
+
   it('refuses an address with a sign-in and an open order', async () => {
     expect(await deleteDataByEmail(db(), 'acct@x.com')).toEqual({ ok: false, reason: 'has_account' });
     sqlite.exec(`INSERT INTO orders (id, customer_id, status, total_amount) VALUES (11, 1, 'processing', 5)`);

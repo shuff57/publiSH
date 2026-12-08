@@ -58,8 +58,8 @@ test('make a page, publish it, put it in the menu, move it, delete it', async ({
   await expect(visitor.getByText(`Visitors read this. ${ts}`)).toBeVisible();
   await expect(visitor).toHaveTitle(`${name} | 4U3D`);
 
-  // Put it in the header menu.
-  await page.goto('/admin/pages');
+  // Put it in the header menu (the editor's Menus panel).
+  await page.goto('/admin/pages/home?panel=menus');
   const header = page.getByRole('group', { name: 'Header menu' });
   await header.getByRole('button', { name: 'Add a link' }).click();
   // Each link is two boxes: the words, then where it goes (a box with page suggestions).
@@ -71,8 +71,10 @@ test('make a page, publish it, put it in the menu, move it, delete it', async ({
   await expect(page.getByText(/^Saved\./)).toBeVisible();
   await expect.poll(() => headerHref(visitor, 'E2E link'), { timeout: 40_000, intervals: [3_000] }).toBe(`/${slug}`);
 
-  // Move it: the menu follows.
+  // Move it: the menu follows. The editor's Pages panel opens it, and has its settings.
+  await page.getByRole('button', { name: 'Pages', exact: true }).click();
   await page.getByRole('link', { name: new RegExp(name) }).click();
+  await page.waitForURL(/\/admin\/pages\/c-[a-z0-9]+\?panel=pages$/);
   await page.getByRole('button', { name: 'Page settings' }).click();
   await page.getByLabel('Address').fill(moved);
   await page.getByRole('button', { name: 'Save', exact: true }).click();

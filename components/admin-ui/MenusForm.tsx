@@ -90,8 +90,9 @@ function LinkRow({ sortId, n, children }: { sortId: string; n: number; children:
   );
 }
 
-/** Admin → Pages → Header and footer menus: the header menu, the footer's own column and its line under the logo. */
-export default function MenusForm({ menus, pages }: { menus: SiteMenus; pages: { href: string; label: string }[] }) {
+/** The header menu, the footer's own column and its line under the logo. Saved at once, for every page.
+ *  `compact`: the narrow layout of the page editor's Menus panel. */
+export default function MenusForm({ menus, pages, compact, onSaved }: { menus: SiteMenus; pages: { href: string; label: string }[]; compact?: boolean; onSaved?: (saved: SiteMenus) => void }) {
   const [header, setHeader] = useState(menus.header);
   const [heading, setHeading] = useState(menus.footer.heading);
   const [footer, setFooter] = useState(menus.footer.items);
@@ -110,15 +111,23 @@ export default function MenusForm({ menus, pages }: { menus: SiteMenus; pages: {
     });
     const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
     setBusy(false);
-    setMsg(res.ok && json.success ? { tone: 'ok', text: 'Saved. Every page shows the new menus within a minute.' } : { tone: 'error', text: json.error || 'Could not save' });
+    const ok = res.ok && json.success;
+    setMsg(ok ? { tone: 'ok', text: 'Saved. Every page shows the new menus within a minute.' } : { tone: 'error', text: json.error || 'Could not save' });
+    if (ok) onSaved?.({ header, footer: { heading, items: footer, tagline } });
   }
 
   return (
-    <form className={ui.section} onSubmit={save} noValidate aria-labelledby="mn-title">
+    <form className={compact ? styles.compact : ui.section} onSubmit={save} noValidate aria-labelledby="mn-title">
       <h2 id="mn-title" className={ui.sectionTitle}>Header and footer menus</h2>
       <p className={ui.sectionHelp}>
-        Drag the links into the order you want (or drag the header menu on any page in its editor). Pick a page from the list in the link box, or
-        type an address. The footer&rsquo;s Shop and Policies columns always stay.
+        {compact ? (
+          <>Menus save on their own and change every page at once; they are not part of this page&rsquo;s draft.</>
+        ) : (
+          <>
+            Drag the links into the order you want (or drag the header menu on any page in its editor). Pick a page from the list in the link box,
+            or type an address. The footer&rsquo;s Shop and Policies columns always stay.
+          </>
+        )}
       </p>
       <LinkRows legend="Header menu" links={header} max={MAX_HEADER_LINKS} pages={pages} onChange={setHeader} />
       <div className={ui.field}>

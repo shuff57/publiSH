@@ -36,9 +36,11 @@ export interface PublicSite {
   contactFields: SiteConfig['contactFields'];
   contactButton: string;
   supportEmail: string;
+  orderBy?: SiteConfig['orderBy'];
+  shopWords?: SiteConfig['shopWords'];
 }
 
 export function publicSite(): PublicSite {
   const s = site();
-  return { key: siteKey(), name: s.name, logo: s.logo, wordmark: s.wordmark, contactForm: s.contactForm, contactFields: s.contactFields, contactButton: s.contactButton ?? 'Send message', supportEmail: s.legal.supportEmail };
+  return { key: siteKey(), name: s.name, logo: s.logo, wordmark: s.wordmark, contactForm: s.contactForm, contactFields: s.contactFields, contactButton: s.contactButton ?? 'Send message', supportEmail: s.legal.supportEmail, ...(s.orderBy ? { orderBy: s.orderBy } : {}), ...(s.shopWords ? { shopWords: s.shopWords } : {}) };
 }

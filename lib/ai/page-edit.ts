@@ -93,11 +93,14 @@ export function checkAnswer(answer: Record<string, unknown>, req: PageEditReques
     if (!mine) throw new AiError('The AI lost the section you chose. Try again.');
     next = req.doc.sections.map((s) => (s.id === req.sectionId ? mine : s));
   }
-  const v = validateDoc({ version: req.doc.version, sections: next, ...(req.doc.look ? { look: req.doc.look } : {}) }, defs, {
+  // The look and the template's kind of business (PageDoc.policy) are the page's own: the AI's answer
+  // never sets them, they are carried over.
+  const v = validateDoc({ version: req.doc.version, sections: next, ...(req.doc.look ? { look: req.doc.look } : {}), ...(req.doc.policy ? { policy: req.doc.policy } : {}) }, defs, {
     strict: false,
     isImageUrl: (u) => photos.has(u),
     kind: req.kind,
     look: checkLook,
+    policy: (p) => p === req.doc.policy,
   });
   if (!v.ok) throw new AiError(`The AI's change did not fit the page (${v.error}). Try again, or say it differently.`);
   const summary = typeof answer.summary === 'string' ? answer.summary.slice(0, 200) : 'Changed the page.';

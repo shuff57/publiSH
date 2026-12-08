@@ -20,8 +20,9 @@ vi.mock('next-auth', () => ({
   default: () => ({ handlers: {}, auth: () => null, signIn: () => null, signOut: () => null }),
 }));
 vi.mock('next-auth/providers/credentials', () => ({
-  default: (cfg: { authorize: Authorize }) => {
-    captured.authorize = cfg.authorize;
+  // The password sign-in, not the "handoff" one from publiSH's login page (lib/auth/handoff.ts).
+  default: (cfg: { id?: string; authorize: Authorize }) => {
+    if (cfg.id === 'unified-credentials') captured.authorize = cfg.authorize;
     return cfg;
   },
 }));

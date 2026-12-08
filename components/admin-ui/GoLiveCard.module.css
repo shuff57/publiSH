@@ -3,8 +3,8 @@
 .card[data-live='true'] { border-left-color: var(--accent-hover); }
 .head { display: flex; align-items: center; gap: 10px; }
 .dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--warn-text); }
-.card[data-live='true'] .dot { background: #7FB77E; box-shadow: 0 0 0 4px rgba(127, 183, 126, 0.15); }
-.blocked { padding: 12px 14px; border: 1px solid rgba(226, 184, 102, 0.45); color: var(--warn-text); font-size: 13.5px; }
+.card[data-live='true'] .dot { background: var(--ok-text, #7FB77E); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok-text, #7FB77E) 18%, transparent); }
+.blocked { padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--warn-text) 45%, transparent); color: var(--warn-text); font-size: 13.5px; }
 .blocked ul { margin: 6px 0 0; padding-left: 18px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as ns from '../scripts/new-site.mjs';
 import { siteTarget } from '../scripts/site-target';
-import { TEMPLATES } from '@/components/site-sections/templates';
+import { TEMPLATES, templateDoc } from '@/components/site-sections/templates';
 
 const opts = { key: 'bakery', name: 'Corner Bakery', email: 'hello@example.com', date: 'January 2, 2027' };
 
@@ -33,11 +33,28 @@ describe('new site: names and arguments', () => {
     expect(() => ns.parseArgs(['bakery', '--force'])).toThrow(/Unknown argument/);
   });
 
+  it('can start the client’s Get started answers from a JSON file', () => {
+    const sql = ns.profileSql(JSON.stringify({ name: "Jo's Bakery", phone: '555' }));
+    expect(sql).toContain(`'{"name":"Jo''s Bakery","phone":"555"}'`);
+    expect(sql).toMatch(/^INSERT INTO site_profile/);
+    expect(() => ns.profileSql('[1]')).toThrow(/one JSON object/);
+    expect(ns.checkArgs({ ...ns.parseArgs(['bakery', '--name', 'B', '--email', 'b@example.com', '--profile', '/no/such/file.json']) })).toEqual([expect.stringMatching(/^--profile:/)]);
+  });
+
   it('offers exactly the templates the builder has, shop by default', () => {
     expect(ns.TEMPLATE_KEYS).toEqual(TEMPLATES.map((t) => t.key));
     expect(ns.siteEntry(opts)).toContain('homeTemplate: "shop"');
     expect(ns.siteEntry({ ...opts, template: 'soon' })).toContain('homeTemplate: "soon"');
     expect(ns.checkArgs({ ...opts, template: 'wix' })).toHaveLength(1);
+  });
+
+  it('starts a site with the privacy kind of its Home template', () => {
+    for (const t of TEMPLATES) {
+      const doc = templateDoc(t.key, 'X');
+      expect(ns.kindOf(t.key), t.key).toBe(doc.policy ?? 'shops');
+    }
+    expect(ns.siteEntry({ ...opts, template: 'bakery' })).toContain('businessKind: "food"');
+    expect(ns.siteEntry({ ...opts, template: 'candles' })).toContain('businessKind: "shops"');
   });
 
   it('reads bucket names from wrangler’s text listing', () => {
@@ -97,5 +114,47 @@ describe('admin scripts: --site', () => {
     expect(siteTarget(['--site', '3d4u'])).toEqual(['3d4u-staging', '--remote', '--env', 'staging']);
     expect(() => siteTarget(['--site'])).toThrow();
     expect(() => siteTarget(['--site', 'Bad Key'])).toThrow();
+  });
+});
+
+describe('open previews', () => {
+  it('a new site starts as an open preview; 4U3D and publiSH never are', () => {
+    expect(ns.envBlock({ key: 'bakery', name: 'Corner Bakery', dbId: 'x' })).toMatch(/^PREVIEW = "open"$/m);
+    // Its favicon is publiSH's while it is a preview: the Worker must see /favicon.ico before the asset does.
+    expect(ns.envBlock({ key: 'bakery', name: 'Corner Bakery', dbId: 'x' })).toMatch(/^run_worker_first = \[.*"\/favicon\.ico".*\]$/m);
+    const toml = readFileSync('wrangler.toml', 'utf8');
+    const head = toml.slice(0, toml.indexOf('[env.'));
+    expect(head).not.toMatch(/^PREVIEW/m);
+    const block = (env: string) => {
+      const start = toml.indexOf(`[env.${env}]`);
+      const next = toml.slice(start + 1).search(/^\[env\.(?!.*\.)/m);
+      return toml.slice(start, next < 0 ? undefined : start + 1 + next);
+    };
+    for (const env of ['staging', 'showcase']) expect(block(env), env).not.toMatch(/^PREVIEW/m);
+  });
+
+  it('holds back accounts and email sign-up always, the form without one, and the cart only without checkout or orders by message', async () => {
+    const { previewOff, offFor } = await import('@/lib/preview');
+    expect(previewOff({ contactForm: 'x', orderBy: undefined }, {})).toBeNull();
+    const off = previewOff({ contactForm: null, orderBy: { label: 'm', href: 'https://ig.me/m/x', note: '' } }, { PREVIEW: 'open' })!;
+    expect(off.map((o) => o.title)).toEqual(['Customer accounts', 'Policies', 'Email sign-up', 'The contact form']);
+    expect(offFor(off, '/terms')?.title).toBe('Policies');
+    expect(offFor(off, '/account/orders')?.title).toBe('Customer accounts');
+    expect(offFor(off, '/custom')?.title).toBe('The contact form');
+    expect(offFor(off, '/customs')).toBeNull();
+    expect(previewOff({ contactForm: 'x', orderBy: undefined }, { PREVIEW: 'open' })!.map((o) => o.title)).toContain('Cart and checkout');
+  });
+});
+
+describe('preview editor login', () => {
+  it('makes readable temporary passwords and replaces an old one on a re-run', async () => {
+    const po = await import('../scripts/preview-owner');
+    const a = po.tempPassword();
+    expect(a).toMatch(/^[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}$/);
+    expect(po.tempPassword()).not.toBe(a);
+    expect(po.previewEmail('bakery')).toBe('bakery@preview.lefthanddev.com');
+    const sql = po.upsertOwnerSql(" Jo'S@Example.com ", { hash: 'ab', salt: 'cd' });
+    expect(sql).toContain("'jo''s@example.com'");
+    expect(sql).toMatch(/ON CONFLICT\(email\) DO UPDATE SET password_hash = excluded\.password_hash, salt = excluded\.salt;$/);
   });
 });

@@ -6,6 +6,7 @@ import { editPage, PAGE_COST } from '@/lib/ai/page-edit';
 import { validateDoc } from '@/lib/builder/validate';
 import { IMAGE_URL } from '@/lib/catalog-validate';
 import { checkLook } from '@/lib/site-theme';
+import { isBusinessKind } from '@/lib/privacy-kinds';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
 
 // Ask AI in the page editor (admin): POST { doc, instruction, sectionId?, kind? } → { doc, summary,
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!json.ok) return json.res;
   const b = (json.body ?? {}) as { doc?: unknown; instruction?: unknown; sectionId?: unknown; kind?: unknown };
   const kind = typeof b.kind === 'string' ? b.kind : 'page';
-  const v = validateDoc(b.doc, SECTION_DEFS, { strict: false, isImageUrl: (u) => IMAGE_URL.test(u), kind, look: checkLook });
+  const v = validateDoc(b.doc, SECTION_DEFS, { strict: false, isImageUrl: (u) => IMAGE_URL.test(u), kind, look: checkLook, policy: isBusinessKind });
   if (!v.ok) return fail(v.error);
   const sectionId = typeof b.sectionId === 'string' && b.sectionId ? b.sectionId : undefined;
   const cost = sectionId ? PAGE_COST.section : PAGE_COST.page;

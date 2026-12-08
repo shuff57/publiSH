@@ -47,7 +47,7 @@ test('the piece layout gets a section of its own, shown on every piece page', as
   // Add a call to action after it, and give it this run's heading.
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   // Only sections that fit a piece page are offered: not another Photos and Add to cart, not the Bespoke form.
-  const add = page.getByRole('dialog');
+  const add = page.getByRole('region', { name: 'Add a section' });
   await expect(add.getByRole('button', { name: /^Request form/ })).toHaveCount(1);
   await expect(add.getByRole('button', { name: /^Photos and Add to cart/ })).toHaveCount(0);
   await add.getByRole('button', { name: /^Call to action/ }).click();

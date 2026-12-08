@@ -23,7 +23,8 @@ export type DeleteAccountResult =
 const placeholderEmail = (customerId: number) => `deleted-${customerId}@deleted.invalid`;
 
 /**
- * The deletions keyed by email address (contact messages, restock sign-ups, reset tokens, email log).
+ * The deletions keyed by email address (contact messages, Contacts notes and status, restock sign-ups, the email list,
+ * reset tokens, email log).
  * Shared by account deletion and the guest path
  * (deleteDataByEmail) so both do exactly the same thing. `customerId` is null when no customer row
  * exists for the address.
@@ -32,6 +33,11 @@ function emailKeyedStatements(db: D1Database, email: string) {
   return [
     db.prepare('DELETE FROM stock_notifications WHERE lower(email) = ?').bind(email),
     db.prepare('DELETE FROM contact_messages WHERE lower(email) = ?').bind(email),
+    // The owner's notes and status in Admin → Contacts (migration 0056), stored by normalized address.
+    db.prepare('DELETE FROM contact_notes WHERE email = ?').bind(email),
+    db.prepare('DELETE FROM contact_people WHERE email = ?').bind(email),
+    // The email list (migration 0058), stored by normalized address.
+    db.prepare('DELETE FROM newsletter_subscribers WHERE email = ?').bind(email),
     db.prepare('DELETE FROM password_reset_tokens WHERE lower(email) = ?').bind(email),
     db.prepare('DELETE FROM email_log WHERE lower(to_email) = ?').bind(email),
   ];
@@ -119,8 +125,9 @@ export async function deleteCustomerAccount(
          WHERE customer_id = ?`
       )
       .bind(`-${DELETED_ACCOUNT_ADDRESS_HOLD_DAYS} days`, customerId),
-    // password_changed_at moves past any signed-in token's snapshot, which signs this
-    // session out on its next request (see the jwt callback in lib/auth/config.ts).
+    // The email becomes the placeholder, so the signed-in session no longer matches this row and
+    // ends on its next request (the customer check in the jwt callback, lib/auth/config.ts).
+    // password_changed_at also moves, for any password-era token (grace period).
     db
       .prepare(
         `UPDATE customers SET name = ?, email = ?, phone = NULL, address = NULL,
@@ -165,7 +172,7 @@ export type DeleteByEmailResult =
 /**
  * Guest deletion keyed by email address (privacy page: "For a guest that means the same as for a
  * deleted account"; /api/admin/privacy-requests/[id]/delete-data). A checkout-created customer row
- * (no password, no Google link) goes through deleteCustomerAccount, so the open-order checks and the
+ * (no password, no Google link, no verified email) goes through deleteCustomerAccount, so the open-order checks and the
  * stub that keeps orders for tax are identical. An address with no customer row only has its
  * email-keyed data removed. An address that has a sign-in is refused: that person uses Delete my
  * account (runbook section 8 step 4).
@@ -175,12 +182,14 @@ export async function deleteDataByEmail(db: D1Database, rawEmail: string): Promi
   // Duplicate customer rows for one address exist (migration 0028 left collisions unmerged), so every
   // row is considered: any sign-in refuses the whole request, and all guest rows are deleted.
   const found = await db
-    .prepare(`SELECT id, password_hash, google_sub FROM customers WHERE lower(trim(email)) = ? ORDER BY id`)
+    .prepare(`SELECT id, password_hash, google_sub, email_verified_at FROM customers WHERE lower(trim(email)) = ? ORDER BY id`)
     .bind(email)
-    .all<{ id: number; password_hash: string | null; google_sub: string | null }>();
+    .all<{ id: number; password_hash: string | null; google_sub: string | null; email_verified_at: string | null }>();
   const customers = found.results ?? [];
   if (customers.length > 0) {
-    if (customers.some((c) => c.password_hash || c.google_sub)) return { ok: false, reason: 'has_account' };
+    // A LeftHandDev sign-in leaves no password or Google link, only a verified email (lib/auth/lefthanddev.ts),
+    // so a verified address counts as a sign-in too: that person uses Delete my account.
+    if (customers.some((c) => c.password_hash || c.google_sub || c.email_verified_at)) return { ok: false, reason: 'has_account' };
     // Check every row first so a refusal never leaves the address half deleted.
     for (const c of customers) {
       const blocked = await deletionBlocker(db, c.id);

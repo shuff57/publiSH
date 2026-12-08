@@ -9,6 +9,9 @@
  *   npx tsx scripts/reset-admin-password.ts <admin-email> --site example  # another site's staging copy
  *
  * Updates only an existing admin_users row; it never creates one.
+ *
+ * Admins sign in with LeftHandDev now, which owns their password (reset it there). This script only matters
+ * while the old password sign-in is still on (PASSWORD_LOGIN is not "off", lib/auth/grace.ts), e.g. local dev.
  */
 
 import { execFileSync } from 'child_process';
@@ -80,6 +83,7 @@ async function main() {
     process.exit(1);
   }
   console.log(`Password updated for ${email} (${site ? `${site[0]}` : staging ? 'staging' : remote ? 'production' : 'local'}).`);
+  console.log('Note: it only works while PASSWORD_LOGIN is not "off". Admins sign in with LeftHandDev.');
 }
 
 main().catch((err: unknown) => {

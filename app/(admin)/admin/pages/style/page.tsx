@@ -1,12 +1,7 @@
-import { getD1 } from '@/lib/db';
-import { DEFAULT_THEME, getSiteTheme, resetThemeCache } from '@/lib/site-theme';
-import SiteStyleForm from '@/components/admin-ui/SiteStyleForm';
+import { redirect } from 'next/navigation';
 
-export const metadata = { title: 'Site style' };
-export const dynamic = 'force-dynamic';
-
-export default async function SiteStylePage() {
-  resetThemeCache();
-  const saved = await getSiteTheme(getD1());
-  return <SiteStyleForm saved={saved ?? DEFAULT_THEME} isOriginal={!saved} />;
+// Site style lives in the page editor's Style panel now: a style change goes into the draft and
+// reaches visitors with Publish, like everything else on the page. Old links land there.
+export default function SiteStylePage() {
+  redirect('/admin/pages/home?panel=style');
 }
