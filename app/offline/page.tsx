@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getD1 } from '@/lib/db';
 import { getShopStatus } from '@/lib/go-live';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, hasOrderPolicies } from '@/lib/legal';
 import styles from './offline.module.css';
 import { site } from '@/lib/site';
 import { shopWords } from '@/lib/shop-words';
@@ -31,8 +31,12 @@ export default async function OfflinePage() {
         <a href={`mailto:${LEGAL.supportEmail}`} className="btn-outline">Email us</a>
       </div>
       <nav className={styles.legal} aria-label="Policies">
-        <Link href="/shipping">Shipping</Link>
-        <Link href="/returns">Returns</Link>
+        {hasOrderPolicies(brand) && (
+          <>
+            <Link href="/shipping">Shipping</Link>
+            <Link href="/returns">Returns</Link>
+          </>
+        )}
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/accessibility">Accessibility</Link>

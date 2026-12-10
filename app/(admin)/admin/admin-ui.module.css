@@ -255,6 +255,9 @@
 .optionRows { display: grid; gap: 10px; }
 .optionRow { display: grid; grid-template-columns: 48px 1fr 40px; gap: 10px; align-items: center; }
 .optionRowSize { grid-template-columns: 1.3fr 1fr 0.9fr 40px; }
+/* A first-choice row: colour dot (when shown as dots), name, extra price, remove. */
+.optionRowChoice { grid-template-columns: 1fr 0.6fr 40px; }
+.optionRowChoice[data-swatch] { grid-template-columns: 48px 1fr 0.6fr 40px; }
 .optionRowCourse { grid-template-columns: 1fr 40px 40px 40px; }
 .colorInput {
   width: 48px;

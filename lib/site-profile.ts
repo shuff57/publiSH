@@ -23,6 +23,11 @@ export interface SiteProfile {
   instagram: string;
   facebook: string;
   website: string;
+  /**
+   * Their Google review link (Google Business Profile, "Ask for reviews"). Kept as typed (this form saves
+   * while they type); lib/review-links.ts uses it only when it is one of Google's own addresses.
+   */
+  googleReview: string;
   logo: string;
   photos: string[];
   colours: string;
@@ -40,14 +45,14 @@ export interface SiteProfile {
 
 export const EMPTY_PROFILE: SiteProfile = {
   name: '', tagline: '', about: '', audience: '', area: '', email: '', phone: '', address: '', hours: [],
-  instagram: '', facebook: '', website: '', logo: '', photos: [], colours: '', inspiration: '',
+  instagram: '', facebook: '', website: '', googleReview: '', logo: '', photos: [], colours: '', inspiration: '',
   services: [], faqs: [], reviews: [], domain: '', notes: '', phoneChecked: false, policyChecked: false,
 };
 
 /** Text answers and their limits (characters). */
 export const TEXT_MAX: Record<string, number> = {
   name: 90, tagline: 200, about: 3000, audience: 400, area: 120, email: 254, phone: 30, address: 200,
-  instagram: 200, facebook: 200, website: 200, colours: 300, inspiration: 1000, domain: 120, notes: 2000,
+  instagram: 200, facebook: 200, website: 200, googleReview: 300, colours: 300, inspiration: 1000, domain: 120, notes: 2000,
 };
 export const LIST_MAX = { hours: 10, photos: 24, services: 60, faqs: 30, reviews: 12 } as const;
 const ITEM_MAX = { days: 40, time: 60, name: 80, text: 200, price: 30, q: 160, a: 1500, reviewText: 500, reviewName: 60 };

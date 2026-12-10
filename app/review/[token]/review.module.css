@@ -31,3 +31,7 @@
 .doneTitle { margin: 0; font-family: var(--font-display); font-size: 36px; font-weight: 400; color: var(--text-strong); }
 .reply { margin-top: 36px; padding: 18px 20px; border-left: 3px solid var(--accent-hover); background: var(--bg-secondary); font-family: var(--font-display); font-size: 18px; }
 @media (max-width: 560px) { .section { padding: 20px 16px; } .piece { grid-template-columns: 56px minmax(0, 1fr); } .thumb { width: 56px; } }
+
+/* The Google review link: offered to everyone, below the form (lib/review-links.ts). */
+.google { margin-top: 20px; }
+.google a { text-decoration: underline; text-underline-offset: 3px; }

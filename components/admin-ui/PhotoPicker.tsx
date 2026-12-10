@@ -6,6 +6,7 @@ import Photo from '@/components/Photo';
 import { compressImage } from '@/lib/image-compress';
 import ui from '@/app/(admin)/admin/admin-ui.module.css';
 import styles from './PhotoPicker.module.css';
+import PhotoLibrary, { markTouched } from './PhotoLibrary';
 
 interface PhotoPickerProps {
   value: string[];
@@ -15,6 +16,11 @@ interface PhotoPickerProps {
   max?: number;
   /** Single cover photo instead of a list. */
   single?: boolean;
+  /**
+   * A photo picked from "Photos on this site" with the description it was given on a page; without
+   * this, the photo is set through onChange like an upload.
+   */
+  onLibraryPick?: (url: string, alt: string) => void;
 }
 
 type Upload = { id: string; name: string; error?: string };
@@ -24,7 +30,7 @@ type Upload = { id: string; name: string; error?: string };
  * opens the photo library. Each photo is shrunk on the phone before upload (lib/image-compress),
  * so uploads are quick on a phone connection.
  */
-export default function PhotoPicker({ value, onChange, folder, max = 8, single = false }: PhotoPickerProps) {
+export default function PhotoPicker({ value, onChange, folder, max = 8, single = false, onLibraryPick }: PhotoPickerProps) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -52,6 +58,7 @@ export default function PhotoPicker({ value, onChange, folder, max = 8, single =
         const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
         const json = (await res.json()) as { success: boolean; data?: { url: string }; error?: string };
         if (!res.ok || !json.success || !json.data) throw new Error(json.error || 'Upload failed');
+        markTouched(json.data.url);
         const next = single ? [json.data.url] : [...latest.current, json.data.url];
         latest.current = next;
         onChange(next);
@@ -123,6 +130,17 @@ export default function PhotoPicker({ value, onChange, folder, max = 8, single =
           <button type="button" className={ui.secondary} onClick={() => libraryRef.current?.click()} disabled={busy && single}>
             <ImagesSquare size={18} aria-hidden="true" /> Choose{single ? '' : ' photos'}
           </button>
+          <PhotoLibrary
+            room={single ? 1 : room}
+            current={value}
+            disabled={busy && single}
+            onPick={(picked) => {
+              if (single && onLibraryPick && picked[0]) return onLibraryPick(picked[0].url, picked[0].alt);
+              const next = single ? picked.slice(0, 1).map((p) => p.url) : [...latest.current, ...picked.map((p) => p.url).filter((u) => !latest.current.includes(u))].slice(0, max);
+              latest.current = next;
+              onChange(next);
+            }}
+          />
         </div>
       ) : (
         <p className={ui.help}>That is the most photos a piece can have. Remove one to add another.</p>

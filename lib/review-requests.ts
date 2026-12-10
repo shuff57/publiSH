@@ -5,6 +5,7 @@
 import { newReviewToken } from './guest-book';
 import { reviewRequest } from './email/templates/guest-book';
 import { site } from './site';
+import { getGoogleReviewLink } from './review-links';
 
 interface Binding {
   send(message: { from: { email: string; name?: string }; to: string; subject: string; text: string; html: string }): Promise<unknown>;
@@ -34,6 +35,8 @@ export async function sendReviewRequests(db: D1Database, env: ReviewRequestEnv):
     .all<{ id: number; review_token: string | null; name: string | null; email: string }>();
   let sent = 0;
   let failed = 0;
+  // The site's Google review link, offered to every buyer alike (lib/review-links.ts).
+  const googleUrl = results.length ? await getGoogleReviewLink(db) : null;
   for (const o of results) {
     // Claim the order first, so a retry or an overlapping run can never send twice.
     const token = o.review_token ?? newReviewToken();
@@ -44,7 +47,7 @@ export async function sendReviewRequests(db: D1Database, env: ReviewRequestEnv):
     if (claim.meta.changes !== 1) continue;
     const row = await db.prepare('SELECT review_token FROM orders WHERE id = ?').bind(o.id).first<{ review_token: string }>();
     const firstName = (o.name ?? '').trim().split(/\s+/)[0]?.slice(0, 30) ?? '';
-    const content = reviewRequest({ firstName, orderId: o.id, reviewUrl: `${site}/review/${row!.review_token}` });
+    const content = reviewRequest({ firstName, orderId: o.id, reviewUrl: `${site}/review/${row!.review_token}`, googleUrl });
     let ok = true;
     let error: string | null = null;
     try {

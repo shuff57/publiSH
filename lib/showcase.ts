@@ -20,24 +20,63 @@ export function showcaseAllows(pathname: string): boolean {
     PUBLISH_PATHS.has(pathname.replace(/(.)\/$/, '$1')) ||
     // The one login page for hosted sites' owners (lib/publish-login.ts); not in the sitemap.
     pathname === '/login' ||
+    // The invite-only intake (lib/join.ts, app/join): the invite code is in the link's #fragment, never in the path. Not in the sitemap.
+    pathname === '/join' ||
     // What this site collects (app/privacy/page.tsx PlatformPrivacy).
     pathname === '/privacy' ||
+    // The hosting terms (lib/hosting-terms.ts): the page itself answers 404 to everyone but the signed-in
+    // owner until every choice in them is made and PUBLISH_TERMS is "live". Not in the sitemap.
+    pathname === '/terms' ||
     // ...and the two GET endpoints of its "Log in with LeftHandDev" (lib/publish-lhd.ts).
     pathname === '/api/publish/login/start' ||
     pathname === '/api/publish/login/callback' ||
-    // publiSH's own admin, for the platform owner only (lib/publish-owner.ts). Exactly this page: nothing
-    // under /admin/ (the hosted sites' admin pages are not publiSH's). Not in the sitemap.
-    pathname === OWNER_ADMIN_PATH ||
+    // A free-trial site asking whether it should still show (lib/trial-state.ts): one word, no secrets.
+    pathname === '/api/publish/trial-status' ||
+    // The publish-domains forwarder asking which site a client's own domain belongs to (app/api/publish/domain-site).
+    pathname === '/api/publish/domain-site' ||
+    // publiSH's own admin, for the platform owner only (lib/publish-owner.ts): exactly the board and its
+    // Marketing and Notes tabs, nothing else under /admin/ (the hosted sites' admin pages are not publiSH's). Not in the sitemap.
+    OWNER_PAGES.has(pathname) ||
     /^\/demo\/[a-z0-9-]+(\/(view|edit|canvas))?\/?$/.test(pathname) ||
     pathname.startsWith('/_next/') ||
     pathname.startsWith('/templates/')
   );
 }
 
+/** The invite-only intake page (app/join/page.tsx). */
+export const JOIN_PATH = '/join';
+
+/**
+ * The invite page (and its POST) is never cached, indexed or referred anywhere: the link that opens it holds a
+ * one-time code in its #fragment. Everything else is left as it was.
+ */
+export function withJoinHeaders(request: Request, res: Response): Response {
+  const { pathname } = new URL(request.url);
+  if (pathname !== JOIN_PATH && pathname !== '/api/publish/join') return res;
+  const out = new Response(res.body, res);
+  out.headers.set('cache-control', 'private, no-store');
+  out.headers.set('referrer-policy', 'no-referrer');
+  out.headers.set('x-robots-tag', 'noindex, nofollow');
+  return out;
+}
+
 /** publiSH's own admin page (app/(admin)/admin/page.tsx, showcase branch). */
 export const OWNER_ADMIN_PATH = '/admin';
-/** The only POSTs it makes: open a hosted site's admin, and sign out. */
-const OWNER_POSTS = new Set(['/api/publish/owner/open', '/api/publish/owner/signout']);
+/** publiSH's owner-only pages: the board, its Marketing tab (app/(admin)/admin/marketing, components/owner/MarketingBoard.tsx)
+ * and its Notes tab (app/(admin)/admin/notes, components/owner/NotesBoard.tsx: clients' notes on their previews). */
+export const OWNER_PAGES: ReadonlySet<string> = new Set([OWNER_ADMIN_PATH, '/admin/marketing', '/admin/notes']);
+/** The only POSTs it makes: open a hosted site's admin, change a site's trial record, ask Stripe for a link, make a
+ * preview password (app/api/publish/owner/preview-password), answer an intake request (app/api/publish/owner/join), add a hand-made site (app/api/publish/owner/site), save the
+ * Marketing tab's checklists, notes and switches (app/api/publish/owner/marketing), mark a preview's note done or open
+ * again (app/api/publish/owner/notes), add, check or remove a client site's own domain (app/api/publish/owner/domain), and sign out. */
+const OWNER_POSTS = new Set(['/api/publish/owner/open', '/api/publish/owner/trial', '/api/publish/owner/billing', '/api/publish/owner/preview-password', '/api/publish/owner/join', '/api/publish/owner/site', '/api/publish/owner/marketing', '/api/publish/owner/notes', '/api/publish/owner/domain', '/api/publish/owner/signout']);
+
+/**
+ * The one POST that comes from outside a browser: Stripe's hosting-billing webhook. It carries no session
+ * and no Origin header; the route believes it only if Stripe's signature checks out (and answers 503
+ * until PUBLISH_STRIPE_WEBHOOK_SECRET is set).
+ */
+const EXTERNAL_POSTS = new Set(['/api/publish/billing/webhook']);
 
 /** publiSH's own pages (components/showcase/publish-pages.ts). */
 const PUBLISH_PATHS = new Set(['/', '/templates', '/pricing', '/start']);
@@ -59,7 +98,9 @@ export function showcaseSitemap(): string {
  * lefthanddev.com pages by Cloudflare. Every site's Content-Security-Policy blocks them; publiSH's own
  * site allows them (decided 2026-12-05). Real sites keep theirs, so their privacy policies stay true.
  */
-export function withShowcaseAnalytics(res: Response): Response {
+export function withShowcaseAnalytics(res: Response, pathname = ''): Response {
+  // Never on the invite page: its address may carry a one-time code for a moment, and its form holds a person's answers.
+  if (pathname === JOIN_PATH) return res;
   const csp = res.headers.get('content-security-policy');
   if (!csp) return res;
   const add = (policy: string, directive: string, source: string) =>
@@ -77,14 +118,14 @@ export const LHD_SWITCHER = {
 } as const;
 
 /**
- * publiSH's own /admin (owner only): never cached or indexed, and its policy also lets the pinned app
+ * publiSH's own /admin, /admin/marketing and /admin/notes (owner only): never cached or indexed, and its policy also lets the pinned app
  * switcher script in. "Open admin" is a form POST answered with a redirect to the hosted site's /login,
  * and browsers apply form-action to that redirect too, so on this page form-action also lists every site
  * the owner can open (lib/publish-login-sites.ts, the same list publiSH asks). Every other response, and
  * every hosted site, keeps its policy as it was.
  */
 export function withOwnerAdminHeaders(request: Request, res: Response, env: { PUBLISH_LOGIN_SITES?: unknown } = {}): Response {
-  if (new URL(request.url).pathname !== OWNER_ADMIN_PATH) return res;
+  if (!OWNER_PAGES.has(new URL(request.url).pathname)) return res;
   const out = new Response(res.body, res);
   out.headers.set('cache-control', 'private, no-store');
   out.headers.set('x-robots-tag', 'noindex, nofollow');
@@ -107,9 +148,9 @@ export function withOwnerAdminHeaders(request: Request, res: Response, env: { PU
 /** For custom-worker.js on a showcase Worker: null lets the request through. */
 export function showcaseGate(request: Request): Response | null {
   const { pathname } = new URL(request.url);
-  // The editor sandbox's Ask AI (app/api/sandbox/ai) and the login page's password step
-  // (app/api/publish/login) are the only things that take a POST.
-  if (request.method === 'POST' && (pathname === '/api/sandbox/ai' || pathname === '/api/publish/login' || OWNER_POSTS.has(pathname))) return null;
+  // The editor sandbox's Ask AI (app/api/sandbox/ai), the login page's password step
+  // (app/api/publish/login) and the invite-only intake (app/api/publish/join) are the only things that take a public POST.
+  if (request.method === 'POST' && (pathname === '/api/sandbox/ai' || pathname === '/api/publish/login' || pathname === '/api/publish/join' || OWNER_POSTS.has(pathname) || EXTERNAL_POSTS.has(pathname))) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', { status: 405 });
   if (pathname === '/robots.txt') return new Response(showcaseRobots(), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   if (pathname === '/sitemap.xml') return new Response(showcaseSitemap(), { headers: { 'content-type': 'application/xml; charset=utf-8' } });

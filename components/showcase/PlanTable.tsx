@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HOSTING_MONTHLY, hostingPrice } from '@/lib/hosting-plans';
 import styles from './PublishParts.module.css';
 
 // The Pricing page's own part: building is quoted, hosting is two plans (decided 2026-12-05 after
@@ -6,13 +7,15 @@ import styles from './PublishParts.module.css';
 const PLANS = [
   {
     name: 'Site',
-    price: 19,
+    price: HOSTING_MONTHLY.site,
+    yearly: hostingPrice('site', 'year'),
     items: ['Your pages and the editor', 'Every template and colour scheme', 'Hosting, a secure address and your own domain', 'A contact form to your inbox'],
     later: '500 AI edits a month, coming soon',
   },
   {
     name: 'Shop',
-    price: 39,
+    price: HOSTING_MONTHLY.shop,
+    yearly: hostingPrice('shop', 'year'),
     items: ['Everything in Site', 'Products, a cart and Stripe checkout', 'Orders, shipping, pickup and order emails', 'Reviews from your buyers'],
     later: '1,500 AI edits a month, coming soon',
     featured: true,
@@ -35,7 +38,7 @@ export default function PlanTable() {
             <p className={styles.amount}>
               <b>${p.price}</b> <span>a month</span>
             </p>
-            <p className={styles.yearly}>or ${p.price * 10} a year, two months free</p>
+            <p className={styles.yearly}>or ${p.yearly} a year (save two months)</p>
             <ul>
               {p.items.map((i) => (
                 <li key={i}>{i}</li>

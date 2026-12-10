@@ -18,7 +18,7 @@ export function openMemoryDb(): DatabaseSync {
 type Stmt = { sql: string; args: unknown[] };
 function exec(sqlite: DatabaseSync, s: Stmt) {
   const st = sqlite.prepare(s.sql);
-  if (/^\s*SELECT|RETURNING/i.test(s.sql)) {
+  if (/^\s*(SELECT|PRAGMA)|RETURNING/i.test(s.sql)) {
     const rows = st.all(...s.args);
     return { results: rows, meta: { changes: rows.length } };
   }

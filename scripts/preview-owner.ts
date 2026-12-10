@@ -1,7 +1,8 @@
 #!/usr/bin/env tsx
 /**
  * Gives a client their preview's editor: an owner login on site <key>'s staging copy
- * (scripts/new-site.mjs) with a new temporary password, printed once here and stored nowhere else.
+ * (scripts/new-site.mjs) with a new temporary password, printed here and kept sealed on the owner board
+ * (lib/preview-login.ts) so the owner can see it again and resend it.
  * Running it again issues a new password; the old one stops working.
  *
  *   npx tsx scripts/preview-owner.ts <key> [--email owner@example.com]
@@ -17,6 +18,24 @@ import { hashPassword } from '../lib/auth/password';
 import { siteTarget } from './site-target';
 import { namesFor } from './new-site.mjs';
 import { previewEmail } from '../lib/preview';
+import { readFileSync } from 'node:fs';
+import { sealPassword, storePreviewLoginSql } from '../lib/preview-login';
+import { SITES } from '../lib/sites';
+
+/** The owner boards (publiSH's Workers) and their databases, where the password is kept to show again. */
+const BOARDS = [
+  { env: 'showcase', db: 'publish-demo', name: 'the owner board' },
+  { env: 'showcase-stage', db: 'publish-staging', name: 'publiSH staging’s board' },
+];
+
+/** A board's public key from wrangler.toml ([env.<env>.vars] PREVIEW_LOGIN_PUBLIC_KEY), or null when it has none yet. */
+export function boardPublicKey(toml: string, env: string): string | null {
+  const start = toml.indexOf(`[env.${env}.vars]`);
+  if (start === -1) return null;
+  const rest = toml.slice(start + 1);
+  const section = rest.slice(0, rest.search(/\n\[/) === -1 ? undefined : rest.search(/\n\[/));
+  return /^PREVIEW_LOGIN_PUBLIC_KEY\s*=\s*"([A-Za-z0-9+/=]+)"/m.exec(section)?.[1] ?? null;
+}
 
 /** No 0/O, 1/l/I: read aloud or copied off a phone without mistakes. */
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -56,8 +75,25 @@ async function main() {
     stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' },
   });
-  const url = namesFor(key).url;
-  console.log(`\nPreview editor for ${key}:\n  Sign in  ${url}/admin\n  Email    ${email}\n  Password ${password}\n\nShown once and stored nowhere else; run this again for a new one.`);
+  // Kept on every board that has a key, so the owner can see it again and resend it (lib/preview-login.ts).
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const kept: string[] = [];
+  for (const b of BOARDS) {
+    const pub = boardPublicKey(toml, b.env);
+    if (!pub) continue;
+    // The password is already changed on the site, so a board that can't be reached must not stop it being printed.
+    try {
+      execFileSync('npx', ['wrangler', 'd1', 'execute', b.db, '--remote', '--env', b.env, `--command=${storePreviewLoginSql(key, await sealPassword(pub, password))}`], {
+        stdio: ['ignore', 'ignore', 'inherit'],
+        env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' },
+      });
+      kept.push(b.name);
+    } catch {
+      console.error(`Could not keep it on ${b.name} (its database may need migration 0067).`);
+    }
+  }
+  const url = (SITES as Record<string, { legal: { siteUrl: string } }>)[key]?.legal.siteUrl ?? namesFor(key).url;
+  console.log(`\nPreview editor for ${key}:\n  Sign in  ${url}/admin\n  Email    ${email}\n  Password ${password}\n\n${kept.length ? `Kept (sealed) on ${kept.join(' and ')}, to see again and resend.` : 'Shown once: no owner board has a key to keep it yet.'} Run this again for a new one; the old one stops working.`);
 }
 
 if (process.argv[1]?.endsWith('preview-owner.ts')) {

@@ -39,7 +39,7 @@ const WRANGLER_FILE = 'wrangler.toml';
 /** components/site-sections/templates.ts TEMPLATES keys (__tests__/new-site.test.ts keeps them equal). */
 export const TEMPLATE_KEYS = [
   'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
-  'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight',
+  'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight', 'boosters',
   'shop', 'studio', 'portfolio', 'local', 'soon',
 ];
 /**
@@ -49,18 +49,28 @@ export const TEMPLATE_KEYS = [
 const TEMPLATE_KIND = {
   bakery: 'food', roastery: 'food', streetfood: 'food', winebar: 'food', beerhall: 'food',
   florist: 'services', barber: 'services', photographer: 'services', mend: 'services', studio: 'services', portfolio: 'services',
-  nightmarket: 'events', workshop: 'events', launch: 'events', gignight: 'events',
+  nightmarket: 'events', workshop: 'events', launch: 'events', gignight: 'events', boosters: 'events',
 };
 export const kindOf = (template) => TEMPLATE_KIND[template] ?? 'shops';
 /** Where the generated entry goes: the line that closes the SITES object. */
 export const SITES_ANCHOR = '} as const satisfies Record<string, SiteConfig>;';
+
+/**
+ * Names a key may never take: a key becomes the Worker `<key>-staging`, so "publish" would be publiSH's own
+ * staging Worker and database. Same list as RESERVED_SITE_KEYS in lib/site-config.ts (a test keeps them equal).
+ */
+export const RESERVED_SITE_KEYS = [
+  'publish', 'showcase', 'lefthanddev', 'lhd', 'login', 'contact', 'mail', 'webmail', 'smtp', 'imap', 'cloud', 'drive', 'www', 'api',
+  'admin', 'auth', 'autoconfig', 'autodiscover', 'mta-sts', 'demo', 'status', 'support', 'staging', 'platform',
+];
 
 /** Keys become Worker, database and bucket names, so they stay short, lower case and DNS safe. */
 export function checkKey(key) {
   if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(key) || key.includes('--')) {
     return 'The key must be 3 to 32 characters: lower-case letters, digits and single hyphens, starting with a letter.';
   }
-  if (key === 'staging' || key.endsWith('-staging')) return 'The key may not be or end in "staging".';
+  if (key.endsWith('-staging')) return 'The key may not end in "-staging".';
+  if (RESERVED_SITE_KEYS.includes(key)) return `"${key}" is reserved: it would land on an address or a Worker Left Hand Dev already runs.`;
   return null;
 }
 
@@ -97,6 +107,7 @@ export function siteEntry({ key, name, email, template = 'shop', description, ta
     `    contactFields: [],`,
     `    businessKind: ${q(kindOf(template))},`,
     `    homeTemplate: ${q(template)},`,
+    `    stageFromBoard: true,`,
     `    footerTagline: ${q(tagline || description || name)},`,
     `    legal: {`,
     `      businessName: ${q(name)},`,
@@ -162,8 +173,10 @@ AUTH_URL = ${q(n.url)}
 AUTH_TRUST_HOST = "true"
 AUTH_COOKIE_DOMAIN = ""
 R2_PUBLIC_URL = "/api/images"
-# An open preview for showing the client (lib/preview.ts): delete before launch.
+# Starts as an open preview (lib/preview.ts). Its stage (preview, free trial, live) is then chosen on publiSH's
+# owner board and followed with no redeploy (lib/site-stage.ts); these vars only hold until the first answer.
 PREVIEW = "open"
+STAGE_FROM = "publish"
 
 [[env.${n.env}.d1_databases]]
 binding = "DB"

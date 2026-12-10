@@ -202,7 +202,7 @@ describe('privacy', () => {
   });
 
   it('the privacy page states the windows from lib/retention', () => {
-    const page = readFileSync(path.join(process.cwd(), 'app/privacy/page.tsx'), 'utf8');
+    const page = readFileSync(path.join(process.cwd(), 'components/policies/PrivacyBody.tsx'), 'utf8');
     expect(page).toContain('{RETENTION_DAYS.contactMessages} days');
     expect(page).toContain('{RETENTION_DAYS.orphanContactNotes} days');
     expect(page).not.toMatch(/does not keep a copy;/);

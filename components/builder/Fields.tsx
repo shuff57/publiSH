@@ -7,6 +7,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities';
 import { focusKey, type FieldDef, type FieldValue, type LinkValue, type ListItem } from '@/lib/builder/types';
 import { findPlace, formatPin, parsePin, type Place } from '@/lib/map';
+import { formatArea, NEW_AREA, parseArea, type Area } from '@/lib/builder/area';
 import FocusPicker from './FocusPicker';
 import styles from './Editor.module.css';
 
@@ -15,6 +16,8 @@ export interface ImageFieldProps {
   onChange: (url: string) => void;
   /** A name for the upload folder. */
   folder: string;
+  /** A photo picked with the description it already has (the site's photo library). */
+  onPick?: (url: string, alt: string) => void;
 }
 
 export interface FieldEnv {
@@ -69,7 +72,7 @@ function RichTools({ area, onChange }: { area: React.RefObject<HTMLTextAreaEleme
 }
 
 /** Photo fields also take the photo's focus point (stored next to it, see focusKey). */
-export function Field({ def, value, onChange, env, focus, onFocus }: { def: FieldDef; value: FieldValue | undefined; onChange: (v: FieldValue) => void; env: FieldEnv; focus?: FieldValue; onFocus?: (v: string) => void }) {
+export function Field({ def, value, onChange, env, focus, onFocus, onPick }: { def: FieldDef; value: FieldValue | undefined; onChange: (v: FieldValue) => void; env: FieldEnv; focus?: FieldValue; onFocus?: (v: string) => void; onPick?: (url: string, alt: string) => void }) {
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
   const help = def.help ? <p className={styles.help}>{def.help}</p> : null;
@@ -107,7 +110,7 @@ export function Field({ def, value, onChange, env, focus, onFocus }: { def: Fiel
       return (
         <div className={styles.field}>
           <span className={styles.label}>{def.label}</span>
-          <env.ImageField value={str} onChange={onChange} folder={env.folder} />
+          <env.ImageField value={str} onChange={onChange} folder={env.folder} onPick={onPick} />
           {help}
           {str && onFocus && <FocusPicker src={str} value={typeof focus === 'string' ? focus : ''} onChange={onFocus} label={def.label} />}
         </div>
@@ -150,6 +153,8 @@ export function Field({ def, value, onChange, env, focus, onFocus }: { def: Fiel
       return <ListField def={def} value={value} env={env} onChange={onChange} />;
     case 'geo':
       return <GeoField label={def.label} help={def.help} value={str} onChange={onChange} />;
+    case 'area':
+      return <AreaField label={def.label} help={def.help} value={str} onChange={onChange} />;
   }
 }
 
@@ -214,6 +219,10 @@ function ListField({ def, value, env, onChange }: { def: Extract<FieldDef, { kin
                   onChange={(v) => set(items.map((it, j) => (j === i ? { ...it, [sub.key]: v as string, ...(sub.kind === 'image' ? { [focusKey(sub.key)]: '' } : {}) } : it)))}
                   focus={item[focusKey(sub.key)] as FieldValue}
                   onFocus={(v) => set(items.map((it, j) => (j === i ? { ...it, [focusKey(sub.key)]: v } : it)))}
+                  onPick={sub.kind === 'image' ? (url, alt) => {
+                    const altKey = altKeyFor(sub.key, def.fields);
+                    set(items.map((it, j) => (j === i ? { ...it, [sub.key]: url, [focusKey(sub.key)]: '', ...(altKey && alt ? { [altKey]: alt } : {}) } : it)));
+                  } : undefined}
                 />
               ))}
             </ListItemCard>
@@ -240,6 +249,42 @@ function ListItemCard({ id, title, name, children }: { id: string; title: string
         <DotsSixVertical size={16} weight="bold" />
       </button>
       {children}
+    </fieldset>
+  );
+}
+
+// ── A spot's place on a Scene picture: a box in percent, and its phone pin ─────────────────────
+
+const AREA_PARTS: { key: keyof Area; label: string; hint: string }[] = [
+  { key: 'x', label: 'Left', hint: 'From the left edge of the picture' },
+  { key: 'y', label: 'Top', hint: 'From the top edge of the picture' },
+  { key: 'w', label: 'Width', hint: 'How wide the spot is' },
+  { key: 'h', label: 'Height', hint: 'How tall the spot is' },
+  { key: 'px', label: 'Pin across', hint: 'Where the phone pin sits, across the spot' },
+  { key: 'py', label: 'Pin down', hint: 'Where the phone pin sits, down the spot' },
+];
+
+function AreaField({ label, help, value, onChange }: { label: string; help?: string; value: string; onChange: (v: FieldValue) => void }) {
+  const id = useId();
+  const a = parseArea(value) ?? (parseArea(NEW_AREA) as Area);
+  // Typed numbers are kept as typed; the validator fits the box inside the picture when the page is saved.
+  const set = (key: keyof Area, raw: string) => {
+    const n = Number(raw);
+    if (raw === '' || !Number.isFinite(n)) return;
+    onChange(formatArea({ ...a, [key]: Math.min(100, Math.max(0, n)) }));
+  };
+  return (
+    <fieldset className={styles.linkField}>
+      <legend className={styles.label}>{label}</legend>
+      <div className={styles.areaGrid}>
+        {AREA_PARTS.map((p) => (
+          <div key={p.key} className={styles.field}>
+            <label htmlFor={`${id}-${p.key}`} className={styles.subLabel} title={p.hint}>{p.label} %</label>
+            <input id={`${id}-${p.key}`} className={styles.input} type="number" inputMode="decimal" min={0} max={100} step={0.5} value={a[p.key]} onChange={(e) => set(p.key, e.target.value)} />
+          </div>
+        ))}
+      </div>
+      {help && <p className={styles.help}>{help}</p>}
     </fieldset>
   );
 }
@@ -317,4 +362,11 @@ function GeoField({ label, help, value, onChange }: { label: string; help?: stri
       <p className={styles.help}>Place search: Photon, with OpenStreetMap data.</p>
     </div>
   );
+}
+
+/** The description field that goes with a photo field: `<key>Alt`, or `alt` next to a list's `image`. */
+export function altKeyFor(key: string, fields: readonly FieldDef[]): string | null {
+  if (fields.some((f) => f.key === `${key}Alt`)) return `${key}Alt`;
+  if (key === 'image' && fields.some((f) => f.key === 'alt')) return 'alt';
+  return null;
 }

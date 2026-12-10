@@ -156,7 +156,7 @@ describe('privacy_requests retention and deletion', () => {
     expect((await deleteCustomerAccount(db(), 1)).ok).toBe(true);
   });
   it.skip('the privacy page and runbook mention the log, its retention and its deletion', () => {
-    const page = readFileSync('app/privacy/page.tsx', 'utf8');
+    const page = readFileSync('components/policies/PrivacyBody.tsx', 'utf8');
     expect(page).toMatch(/Data requests:<\/strong>/);
     expect(page).toMatch(/log of data requests is kept for 2 years/);
     const rb = '';

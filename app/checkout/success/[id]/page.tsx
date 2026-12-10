@@ -39,9 +39,9 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
   // Marks the order paid if Stripe says so and the webhook has not arrived yet.
   const status = (await syncOrderPayment(db, orderId)) ?? order.status;
   const extra = await db
-    .prepare('SELECT fulfillment, shipping_amount, tax_amount FROM orders WHERE id = ?')
+    .prepare('SELECT fulfillment, shipping_amount, tax_amount, discount_amount, discount_code FROM orders WHERE id = ?')
     .bind(orderId)
-    .first<{ fulfillment: 'ship' | 'pickup'; shipping_amount: number; tax_amount: number | null }>();
+    .first<{ fulfillment: 'ship' | 'pickup'; shipping_amount: number; tax_amount: number | null; discount_amount: number | null; discount_code: string | null }>();
   const pickup = extra?.fulfillment === 'pickup';
   const paid = status !== 'pending_payment' && status !== 'cancelled';
   const subtotal = items.reduce((s, it) => s + it.unitPrice * it.quantity, 0);
@@ -79,6 +79,7 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
         </ul>
         <dl className={styles.sums}>
           <div><dt>Subtotal</dt><dd>{menuPrice(subtotal)}</dd></div>
+          {(extra?.discount_amount ?? 0) > 0 && <div><dt>Discount{extra!.discount_code ? ` (${extra!.discount_code})` : ''}</dt><dd>−{menuPrice(extra!.discount_amount!)}</dd></div>}
           <div><dt>{pickup ? 'Local pickup' : 'Shipping'}</dt><dd>{(extra?.shipping_amount ?? 0) === 0 ? 'Free' : menuPrice(extra!.shipping_amount)}</dd></div>
           {(extra?.tax_amount ?? 0) > 0 && <div><dt>Sales tax</dt><dd>{menuPrice(extra!.tax_amount!)}</dd></div>}
           <div className={styles.total}><dt>Total</dt><dd>{menuPrice(order.totalAmount)}</dd></div>

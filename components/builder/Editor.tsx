@@ -38,7 +38,7 @@ import { duplicateSection, insertAfter, insertBefore, moveBefore, moveListItem, 
 import { focusKey, type FieldValue, type PageCheck, type PageDoc, type Section, type SectionDefs } from '@/lib/builder/types';
 import { KEEP_VERSIONS, type PageVersion } from '@/lib/builder/store';
 import type { FromCanvas, ToCanvas } from './Canvas';
-import { Field, Segmented, type FieldEnv, type ImageFieldProps } from './Fields';
+import { altKeyFor, Field, Segmented, type FieldEnv, type ImageFieldProps } from './Fields';
 import TemplateGallery, { type GalleryTemplate } from './TemplateGallery';
 import { apiStore, type EditorStore } from './editor-store';
 import AskAi, { type AiSetup } from './AskAi';
@@ -403,7 +403,9 @@ export default function Editor(props: EditorProps) {
     if (same(doc, savedRef.current)) return;
     setSaving('pending');
     const t = setTimeout(async () => {
-      if (holdSaves.current) return;
+      // Publish may have finished while this waited: it already stored this very page, so a draft
+      // save now would only replace "Published." with "Draft saved" and leave a needless draft.
+      if (holdSaves.current || same(doc, savedRef.current)) return;
       setSaving('saving');
       const sent = doc;
       try {
@@ -1202,6 +1204,11 @@ export default function Editor(props: EditorProps) {
                     onChange={(v: FieldValue) => patchSel((s) => ({ ...s, content: { ...s.content, [f.key]: v, ...(f.kind === 'image' ? { [focusKey(f.key)]: '' } : {}) } }), `${sel.id}:${f.key}`)}
                     focus={sel.content[focusKey(f.key)]}
                     onFocus={(v) => patchSel((s) => ({ ...s, content: { ...s.content, [focusKey(f.key)]: v } }), `${sel.id}:${focusKey(f.key)}`)}
+                    // From the photo library: its description comes along when it has one.
+                    onPick={f.kind === 'image' ? (url, alt) => {
+                      const altKey = altKeyFor(f.key, selDef.fields);
+                      patchSel((s) => ({ ...s, content: { ...s.content, [f.key]: url, [focusKey(f.key)]: '', ...(altKey && alt ? { [altKey]: alt } : {}) } }), `${sel.id}:${f.key}`);
+                    } : undefined}
                   />
                 ))}
               </section>

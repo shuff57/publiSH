@@ -188,7 +188,7 @@ describe('retention of a never-confirmed address', () => {
     `);
     await purgeExpiredData(db());
     expect(rows('SELECT to_email FROM email_log')).toEqual([{ to_email: 'recent@x.com' }]);
-    expect(readFileSync('app/privacy/page.tsx', 'utf8')).toMatch(/email log entries older than 90 days/);
+    expect(readFileSync('components/policies/PrivacyBody.tsx', 'utf8')).toMatch(/email log entries older than 90 days/);
   });
 });
 

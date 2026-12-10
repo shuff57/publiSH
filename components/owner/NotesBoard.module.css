@@ -1,0 +1,24 @@
+/* The Notes tab's note entries, in the board's tokens (OwnerAdmin.module.css, docs/ux-council.md). */
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.note {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'place act' 'body act' 'meta act';
+  gap: 4px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+}
+.note[data-done] { color: var(--text-muted); }
+.place { grid-area: place; margin: 0; font: 600 0.8125rem var(--font-ui); color: var(--text-muted); overflow-wrap: anywhere; }
+.body { grid-area: body; margin: 0; font-size: 0.9375rem; line-height: 1.5; color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note[data-done] .body { color: var(--text); }
+.meta { grid-area: meta; margin: 0; font-size: 0.8125rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.meta a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.done { color: var(--ok-text); }
+.act { grid-area: act; align-self: center; }
+
+@media (max-width: 560px) {
+  .note { grid-template-columns: 1fr; grid-template-areas: 'place' 'body' 'meta' 'act'; }
+  .act > button { width: 100%; }
+}

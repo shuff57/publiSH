@@ -3,6 +3,8 @@ import { getD1 } from '@/lib/db';
 import { getStripeEnv, verifyWebhookSignature } from '@/lib/stripe';
 import { recordChargeRefund } from '@/lib/refund-record';
 import { cancelPendingOrder, markOrderPaid } from '@/lib/payments';
+import { cancelPendingBooking, markBookingPaid, recordBookingRefund } from '@/lib/class-payments';
+import { sendBookingConfirmation } from '@/lib/email/send';
 
 
 type StripeEvent = {
@@ -45,9 +47,30 @@ export async function POST(req: Request) {
   if (event.type === 'charge.refunded') {
     const charge = event.data.object;
     if (charge.payment_intent && typeof charge.amount_refunded === 'number') {
-      await recordChargeRefund(getD1(), charge.payment_intent, charge.amount_refunded);
+      // A PaymentIntent belongs to an order or to a class booking, never both.
+      if (!(await recordBookingRefund(getD1(), charge.payment_intent, charge.amount_refunded).catch(() => false))) {
+        await recordChargeRefund(getD1(), charge.payment_intent, charge.amount_refunded);
+      }
     }
     return NextResponse.json({ received: true });
+  }
+
+  // Class bookings (lib/class-payments.ts) carry bookingId, not orderId: handled here, apart from orders.
+  const bookingIdStr = event.data.object.metadata?.bookingId;
+  if (bookingIdStr && !event.data.object.metadata?.orderId) {
+    const bookingId = parseInt(bookingIdStr, 10);
+    if (!Number.isFinite(bookingId)) return NextResponse.json({ received: true, ignored: 'bad bookingId' });
+    const db = getD1();
+    if (event.type === 'payment_intent.succeeded') {
+      const paid = await markBookingPaid(db, bookingId);
+      if (paid?.token) await sendBookingConfirmation(paid.booking, paid.token).catch((err) => console.error('[classes] confirmation failed', err));
+      return NextResponse.json(paid ? { received: true } : { received: true, idempotent: true });
+    }
+    if (event.type === 'payment_intent.canceled') {
+      await cancelPendingBooking(db, bookingId);
+      return NextResponse.json({ received: true });
+    }
+    return NextResponse.json({ received: true, ignored: event.type });
   }
 
   const orderIdStr = event.data.object.metadata?.orderId;

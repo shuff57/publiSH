@@ -9,6 +9,9 @@ export interface OrderConfirmationInput {
     shippingAmount?: number;
     /** Sales tax collected (already in totalAmount); 0 or absent shows no tax line. */
     taxAmount?: number;
+    /** Taken off by a discount code (already in totalAmount). */
+    discountAmount?: number;
+    discountCode?: string | null;
   };
   items: Array<
     Pick<OrderItem, 'quantity' | 'unitPrice'> & {
@@ -26,6 +29,8 @@ export function orderConfirmation(input: OrderConfirmationInput): EmailContent {
   const pickup = order.fulfillment === 'pickup';
   const shipping = order.shippingAmount ?? 0;
   const tax = order.taxAmount ?? 0;
+  const discount = order.discountAmount ?? 0;
+  const discountLabel = order.discountCode ? `Discount (${order.discountCode})` : 'Discount';
   const subtotal = items.reduce((s, it) => s + it.unitPrice * it.quantity, 0);
   const first = customer.name.split(' ')[0] || customer.name;
   const subject = `Your ${site().name} order #${order.id}`;
@@ -59,6 +64,7 @@ export function orderConfirmation(input: OrderConfirmationInput): EmailContent {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid ${EMAIL.line};">${rows}</table>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:10px 0 24px 0;font-size:14px;">
       ${sumRow('Subtotal', formatUSD(subtotal))}
+      ${discount > 0 ? sumRow(escapeHtml(discountLabel), `−${formatUSD(discount)}`) : ''}
       ${sumRow(pickup ? 'Local pickup' : 'Shipping', shipping === 0 ? 'Free' : formatUSD(shipping))}
       ${tax > 0 ? sumRow('Sales tax', formatUSD(tax)) : ''}
       ${sumRow('Total', formatUSD(order.totalAmount), true)}
@@ -83,6 +89,7 @@ export function orderConfirmation(input: OrderConfirmationInput): EmailContent {
     ...items.map((it) => `- ${it.productName}${it.quantity > 1 ? ` x${it.quantity}` : ''}${it.size ? ` (${it.size})` : ''}  ${formatUSD(it.unitPrice * it.quantity)}`),
     ``,
     `Subtotal: ${formatUSD(subtotal)}`,
+    ...(discount > 0 ? [`${discountLabel}: -${formatUSD(discount)}`] : []),
     `${pickup ? 'Local pickup' : 'Shipping'}: ${shipping === 0 ? 'Free' : formatUSD(shipping)}`,
     ...(tax > 0 ? [`Sales tax: ${formatUSD(tax)}`] : []),
     `Total: ${formatUSD(order.totalAmount)}`,

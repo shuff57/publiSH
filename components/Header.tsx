@@ -16,6 +16,10 @@ import { useSite } from '@/components/SiteProvider';
 export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: MenuLink[] }) {
   const pathname = usePathname() ?? '/';
   const brand = useSite();
+  // A site with nothing for sale (SiteConfig.noShop) has no cart, and no account unless people book classes;
+  // one that takes orders by message (orderBy) has no cart.
+  const cart = !brand.orderBy && !brand.noShop;
+  const account = !brand.noShop || !!brand.classes;
   const logo = brand.logo;
   // In the page editor's preview the menu can be dragged into a new order (components/builder/Canvas.tsx
   // sends "builder:nav-move"); it shows the new order at once, while the editor saves it.
@@ -98,10 +102,12 @@ export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: Me
         </nav>
 
         <div className={styles.actions}>
-          <Link href="/account" className={`${styles.cart} ${styles.account}`} aria-label="Your account">
-            <UserCircle size={21} weight="light" aria-hidden="true" />
-          </Link>
-          {!brand.orderBy && (
+          {account && (
+            <Link href="/account" className={`${styles.cart} ${styles.account}`} aria-label="Your account">
+              <UserCircle size={21} weight="light" aria-hidden="true" />
+            </Link>
+          )}
+          {cart && (
             <Link href="/cart" className={styles.cart} aria-label={`Cart, ${hydrated ? count : 0} items`}>
               <HandbagSimple size={20} weight="light" aria-hidden="true" />
               {hydrated && count > 0 && <span className={styles.count}>{count}</span>}
@@ -136,10 +142,12 @@ export default function Header({ nav: saved = DEFAULT_MENUS.header }: { nav?: Me
               {label}
             </Link>
           ))}
-          <Link href="/account" className={styles.sheetLink} onClick={() => setOpen(false)}>
-            Your account
-          </Link>
-          {!brand.orderBy && (
+          {account && (
+            <Link href="/account" className={styles.sheetLink} onClick={() => setOpen(false)}>
+              Your account
+            </Link>
+          )}
+          {cart && (
             <Link href="/cart" className={styles.sheetLink} onClick={() => setOpen(false)}>
               Cart{hydrated && count > 0 ? ` (${count})` : ''}
             </Link>

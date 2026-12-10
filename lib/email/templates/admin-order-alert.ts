@@ -8,6 +8,8 @@ export interface AdminOrderAlertInput {
     shippingAmount?: number;
     /** Sales tax collected (already in totalAmount). */
     taxAmount?: number;
+    discountAmount?: number;
+    discountCode?: string | null;
     notes?: string | null;
   };
   items: Array<
@@ -42,7 +44,7 @@ export function adminOrderAlert(input: AdminOrderAlertInput): EmailContent {
   const html = wrapHtml(
     `
     <h1 style="margin:0 0 6px 0;font-family:${EMAIL.serif};font-weight:400;font-size:28px;">New order #${order.id}</h1>
-    <p style="margin:0 0 20px 0;color:${EMAIL.muted};">${formatUSD(order.totalAmount)} paid &middot; ${pickup ? 'Local pickup' : `Ship${order.shippingAmount ? ` (${formatUSD(order.shippingAmount)} charged)` : ' (free)'}`}${order.taxAmount ? ` &middot; ${formatUSD(order.taxAmount)} sales tax` : ''}</p>
+    <p style="margin:0 0 20px 0;color:${EMAIL.muted};">${formatUSD(order.totalAmount)} paid &middot; ${pickup ? 'Local pickup' : `Ship${order.shippingAmount ? ` (${formatUSD(order.shippingAmount)} charged)` : ' (free)'}`}${order.taxAmount ? ` &middot; ${formatUSD(order.taxAmount)} sales tax` : ''}${order.discountAmount ? ` &middot; code ${escapeHtml(order.discountCode ?? '')} took ${formatUSD(order.discountAmount)} off` : ''}</p>
 
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid ${EMAIL.line};margin-bottom:22px;">${rows}</table>
 
@@ -60,7 +62,7 @@ export function adminOrderAlert(input: AdminOrderAlertInput): EmailContent {
   );
 
   const text = [
-    `New order #${order.id}: ${formatUSD(order.totalAmount)} paid, ${pickup ? 'local pickup' : 'ship'}${order.taxAmount ? `, ${formatUSD(order.taxAmount)} sales tax` : ''}`,
+    `New order #${order.id}: ${formatUSD(order.totalAmount)} paid, ${pickup ? 'local pickup' : 'ship'}${order.taxAmount ? `, ${formatUSD(order.taxAmount)} sales tax` : ''}${order.discountAmount ? `, code ${order.discountCode ?? ''} took ${formatUSD(order.discountAmount)} off` : ''}`,
     ``,
     ...items.flatMap((it) => [
       `- ${it.quantity} x ${it.productName}${it.size ? ` (${it.size})` : ''}`,

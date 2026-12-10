@@ -170,18 +170,40 @@ export function checkLook(raw: unknown): { ok: true; value: Record<string, unkno
  * The :root rules for a theme (or another selector's, e.g. the admin shell's). Built only from the lists
  * above and checked hex colours.
  */
-export function themeCss(t: SiteTheme, selector = ':root'): string {
+export function themeCss(t: SiteTheme, selector = ':root', photoTone = false): string {
   const p = paletteOf(t.palette);
   const f = PAIRINGS.find((x) => x.id === t.fonts) ?? PAIRINGS[0];
   const s = SHAPES.find((x) => x.id === t.buttons) ?? SHAPES[0];
-  const rule = (pal: Palette, night = false) => `${selector}{${Object.entries(paletteVars(pal, t.accent, f, s, night)).map(([k, v]) => `${k}:${v}`).join(';')}}`;
+  const rule = (pal: Palette) => `${selector}{${Object.entries({ ...paletteVars(pal, t.accent, f, s), ...(photoTone ? photoToneVars(pal.scheme) : {}) }).map(([k, v]) => `${k}:${v}`).join(';')}}`;
   // A palette that follows the device: its night colours (and everything that depends on light or
   // dark) apply when the device asks for dark.
-  return p.dark ? `${rule(p)}@media (prefers-color-scheme: dark){${rule(paletteOf(p.dark), true)}}` : rule(p);
+  return p.dark ? `${rule(p)}@media (prefers-color-scheme: dark){${rule(paletteOf(p.dark))}}` : rule(p);
 }
 
-/** `night`: the dark half of a palette that follows the device, which must undo the day's photo tone. */
-function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (typeof SHAPES)[number], night = false): Record<string, string> {
+/**
+ * 4U3D's photo tone (SiteConfig.photoTone 'moody'): greyer, warmer and darker on a dark page, a lighter
+ * touch on a light one, with a vignette. Every other site shows photos as taken (globals.css).
+ */
+export function photoToneVars(scheme: 'light' | 'dark'): Record<string, string> {
+  return scheme === 'light'
+    ? {
+        '--photo-filter': 'grayscale(0.2) sepia(0.08) contrast(1.04) brightness(0.96) saturate(0.95)',
+        '--photo-filter-hover': 'grayscale(0.1) sepia(0.06) contrast(1.04) brightness(1) saturate(1)',
+        '--photo-vignette': '1',
+      }
+    : {
+        '--photo-filter': 'grayscale(0.35) sepia(0.12) contrast(1.06) brightness(0.74) saturate(0.9)',
+        '--photo-filter-hover': 'grayscale(0.2) sepia(0.1) contrast(1.06) brightness(0.84) saturate(0.95)',
+        '--photo-vignette': '1',
+      };
+}
+
+/** The photo tone alone, for a site with the tone and no saved style (the original look is dark). */
+export function photoToneCss(selector = ':root'): string {
+  return `${selector}{${Object.entries(photoToneVars('dark')).map(([k, v]) => `${k}:${v}`).join(';')}}`;
+}
+
+function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (typeof SHAPES)[number]): Record<string, string> {
   const a = accentColors(p, accent) ?? accentColors(p, null)!;
   const light = p.scheme === 'light';
   const vars: Record<string, string> = {
@@ -206,19 +228,6 @@ function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (type
     '--radius-box': s.box,
     // The logo is drawn in light strokes for the dark site; on a light palette it is shown dark.
     '--logo-filter': light ? 'invert(1) hue-rotate(180deg) brightness(0.9)' : 'none',
-    // Photos are toned down for the dark site; on a light page that would look dull.
-    ...(light
-      ? {
-          '--photo-filter': 'grayscale(0.2) sepia(0.08) contrast(1.04) brightness(0.96) saturate(0.95)',
-          '--photo-filter-hover': 'grayscale(0.1) sepia(0.06) contrast(1.04) brightness(1) saturate(1)',
-        }
-      : night
-        ? {
-            // The dark site's own tone (globals.css).
-            '--photo-filter': 'grayscale(0.35) sepia(0.12) contrast(1.06) brightness(0.74) saturate(0.9)',
-            '--photo-filter-hover': 'grayscale(0.2) sepia(0.1) contrast(1.06) brightness(0.84) saturate(0.95)',
-          }
-        : {}),
     // Menu colours are picked for any palette; text in them is kept light (dark palettes) or dark (light).
     '--season-lmin': light ? '0' : '0.66',
     '--season-lmax': light ? '0.5' : '1',

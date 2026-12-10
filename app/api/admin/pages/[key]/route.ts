@@ -8,6 +8,7 @@ import { IMAGE_URL } from '@/lib/catalog-validate';
 import { getPageInfo, originalDoc } from '@/lib/site-pages';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
 import { listPolicy } from '@/lib/newsletter-policy';
+import { pingIndexNow } from '@/lib/indexnow';
 import { checkLook, saveSiteTheme, type SiteTheme } from '@/lib/site-theme';
 import { isBusinessKind } from '@/lib/privacy-kinds';
 import { setSitePolicyKind } from '@/lib/privacy-policy';
@@ -66,6 +67,10 @@ export async function POST(req: Request, ctx: Ctx) {
   }
   // An email sign-up going live (or the last one going) changes the privacy policy from today.
   await listPolicy(getD1());
+  // Search engines that take IndexNow (Bing) hear about the page now, once the site is live.
+  const info = await getPageInfo(getD1(), b.key);
+  // The not-found page has no address of its own for search engines.
+  if (info && !info.offline && info.key !== 'notFound') await pingIndexNow(getD1(), [info.path]);
   const state = await getPageState(getD1(), b.key);
   return ok({ publishedAt: state.publishedAt, versions: state.versions });
 }

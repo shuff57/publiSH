@@ -26,7 +26,7 @@ export interface PartProps {
 }
 
 const str = (sec: Section, key: string) => (typeof sec.content[key] === 'string' ? (sec.content[key] as string) : '');
-const count = (n: number, plain?: boolean) => `${n} ${plain ? (n === 1 ? 'product' : 'products') : n === 1 ? 'piece' : 'pieces'}`;
+const count = (n: number, items: [string, string] = ['piece', 'pieces']) => `${n} ${n === 1 ? items[0] : items[1]}`;
 
 /** In the editor's preview, in place of a part only the real page can show. */
 function Stand({ children }: { children: React.ReactNode }) {
@@ -192,7 +192,7 @@ export function MenusIndex({ sec, ctx, editing }: PartProps) {
             <span className={menusPage.badge}>Served now</span>
             <span className={menusPage.currentTitle}>{current.title}</span>
             <span className={menusPage.meta}>
-              {current.served}. {count(current.pieceCount, ctx.plain)}.
+              {current.served}. {count(current.pieceCount, ctx.items)}.
             </span>
           </div>
         </Link>
@@ -209,7 +209,7 @@ export function MenusIndex({ sec, ctx, editing }: PartProps) {
                 </div>
                 <span className={menusPage.cardTitle}>{m.title}</span>
                 <span className={menusPage.meta}>
-                  {m.served}. {count(m.pieceCount, ctx.plain)}.
+                  {m.served}. {count(m.pieceCount, ctx.items)}.
                 </span>
               </Link>
             </li>

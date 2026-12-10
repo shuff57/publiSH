@@ -12,6 +12,11 @@
   gap: 48px;
   margin-bottom: 52px;
 }
+/* No Shop column (SiteConfig.noShop): the brand and two columns. The phone layout below still wins. */
+.gridThree {
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+
 
 .brand { margin-bottom: 14px; filter: var(--logo-filter); }
 
@@ -36,6 +41,19 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 2px;
 }
+
+.social { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 24px -10px; padding: 0; }
+.socialLink {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  transition: color 0.15s ease;
+}
+.socialLink:hover { color: var(--accent-hover); }
+.socialLink:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
 .colHeading {
   font-size: 10px;

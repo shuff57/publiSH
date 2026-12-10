@@ -5,14 +5,19 @@ import { site } from '../../site';
 
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
-export function reviewRequest(input: { firstName: string; orderId: number; reviewUrl: string }): EmailContent {
-  const { firstName, orderId, reviewUrl } = input;
+/**
+ * The order's one review email. `googleUrl`: the site's Google review link (lib/review-links.ts), offered to
+ * every buyer in the same words, whatever they think of the order.
+ */
+export function reviewRequest(input: { firstName: string; orderId: number; reviewUrl: string; googleUrl?: string | null }): EmailContent {
+  const { firstName, orderId, reviewUrl, googleUrl } = input;
   const subject = `How was your ${site().name} order?`;
   const html = wrapHtml(
     `
     <h1 style="margin:0 0 14px 0;font-family:${EMAIL.serif};font-weight:400;font-size:28px;line-height:1.2;color:${EMAIL.ink};">How was it${firstName ? `, ${escapeHtml(firstName)}` : ''}?</h1>
     <p style="margin:0 0 22px 0;">Your order #${orderId} arrived a few days ago. If you have a minute, rate each piece and tell us how it went. It goes in our Guest Book, with your first name and last initial.</p>
     <p style="margin:0 0 26px 0;">${button(reviewUrl, 'Leave a review')}</p>
+    ${googleUrl ? `<p style="margin:0 0 22px 0;">You can also review us on Google, where it helps other people find us: <a href="${escapeHtml(googleUrl)}" style="color:${EMAIL.ink};">review us on Google</a>.</p>` : ''}
     <p style="margin:0 0 8px 0;color:${EMAIL.muted};font-size:13px;">This is the only time we'll ask. The link works for 90 days after delivery, and you can change your review from it.</p>
     `,
     'Rate your pieces and tell us how it went.'
@@ -25,7 +30,42 @@ export function reviewRequest(input: { firstName: string; orderId: number; revie
     '',
     `Leave a review: ${reviewUrl}`,
     '',
+    ...(googleUrl ? [`You can also review us on Google, where it helps other people find us: ${googleUrl}`, ''] : []),
     "This is the only time we'll ask. The link works for 90 days after delivery, and you can change your review from it.",
+    '',
+    textFooter(),
+  ].join('\n');
+  return { subject, html, text };
+}
+
+/**
+ * One request for a review on Google (lib/review-links.ts): the day after a class (`what`: its name), or sent
+ * from Admin → Contacts. The same words for everyone; it asks nothing first and offers nothing in return.
+ */
+export function googleReviewRequest(input: { firstName: string; what: string | null; reviewUrl: string }): EmailContent {
+  const { firstName, what, reviewUrl } = input;
+  const name = site().name;
+  const subject = what ? `How was ${what}?` : `Would you review ${name}?`;
+  const lead = what
+    ? `Thank you for coming to ${what}. If you have a minute, a review on Google helps other people find ${name}.`
+    : `Thank you for being in touch with ${name}. If you have a minute, a review on Google helps other people find us.`;
+  const html = wrapHtml(
+    `
+    <h1 style="margin:0 0 14px 0;font-family:${EMAIL.serif};font-weight:400;font-size:28px;line-height:1.2;color:${EMAIL.ink};">${what ? 'How was it' : 'A quick favour'}${firstName ? `, ${escapeHtml(firstName)}` : ''}?</h1>
+    <p style="margin:0 0 22px 0;">${escapeHtml(lead)} Say whatever you think, good or bad.</p>
+    <p style="margin:0 0 26px 0;">${button(reviewUrl, 'Review us on Google')}</p>
+    <p style="margin:0 0 8px 0;color:${EMAIL.muted};font-size:13px;">This is the only time we'll ask. The link opens Google's own review page.</p>
+    `,
+    'A review on Google helps other people find us.'
+  );
+  const text = [
+    `${what ? 'How was it' : 'A quick favour'}${firstName ? `, ${firstName}` : ''}?`,
+    '',
+    `${lead} Say whatever you think, good or bad.`,
+    '',
+    `Review us on Google: ${reviewUrl}`,
+    '',
+    "This is the only time we'll ask. The link opens Google's own review page.",
     '',
     textFooter(),
   ].join('\n');

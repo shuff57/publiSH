@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import ProductAi from './ProductAi';
 import { ArrowLeft, Plus, X } from '@phosphor-icons/react';
 import PhotoPicker from './PhotoPicker';
-import type { Menu, Piece, StockKind } from '@/lib/catalog-types';
+import { optionName, type Menu, type Piece, type StockKind } from '@/lib/catalog-types';
 import ui from '@/app/(admin)/admin/admin-ui.module.css';
 
 // Common filament finishes offered as one-tap presets. The maker can add any other color.
@@ -57,7 +57,16 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
   const [qty, setQty] = useState(s?.kind === 'in-stock' ? String(s.qty) : '');
   const [leadDays, setLeadDays] = useState(s?.kind === 'made-to-order' ? String(s.leadDays) : '7');
 
-  const [finishes, setFinishes] = useState(piece?.finishes ?? []);
+  // The first choice: its name (Finish, Scent...), shown as colour swatches or as named buttons, and
+  // what each choice adds to the price.
+  const [name1, setName1] = useState(piece?.optionNames.first ?? '');
+  const [name2, setName2] = useState(piece?.optionNames.second ?? '');
+  const [finishes, setFinishes] = useState<{ name: string; hex: string; priceDelta: string }[]>(
+    (piece?.finishes ?? []).map((f) => ({ name: f.name, hex: f.hex, priceDelta: f.priceDelta ? String(f.priceDelta) : '' }))
+  );
+  const [swatches, setSwatches] = useState(() => (piece?.finishes.length ? piece.finishes.every((f) => f.hex) : true));
+  const first = optionName({ first: name1, second: name2 }, 1);
+  const second = optionName({ first: name1, second: name2 }, 2);
   const [sizes, setSizes] = useState<SizeRow[]>(
     (piece?.sizes ?? []).map((x) => ({ label: x.label, note: x.note ?? '', priceDelta: x.priceDelta ? String(x.priceDelta) : '' }))
   );
@@ -99,7 +108,10 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
       course: course.trim(),
       images,
       stock,
-      finishes: finishes.filter((f) => f.name.trim()),
+      optionNames: { first: name1.trim(), second: name2.trim() },
+      finishes: finishes
+        .filter((f) => f.name.trim())
+        .map((f) => ({ name: f.name, hex: swatches ? f.hex || '#A9744A' : '', priceDelta: f.priceDelta.trim() ? Number(f.priceDelta) : 0 })),
       sizes: sizes
         .filter((x) => x.label.trim())
         .map((x) => ({ label: x.label, note: x.note, priceDelta: x.priceDelta.trim() ? Number(x.priceDelta) : 0 })),
@@ -150,8 +162,8 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
     }
   }
 
-  const addFinish = (f = { name: '', hex: '#A9744A' }) =>
-    setFinishes((list) => (f.name && list.some((x) => x.name === f.name) ? list : [...list, f]));
+  const addFinish = (f: { name: string; hex: string } = { name: '', hex: '#A9744A' }) =>
+    setFinishes((list) => (f.name && list.some((x) => x.name === f.name) ? list : [...list, { ...f, priceDelta: '' }]));
 
   return (
     <form className={ui.form} onSubmit={save} noValidate>
@@ -289,17 +301,42 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
       </section>
 
       <section className={ui.section} aria-labelledby="sec-finishes">
-        <h2 id="sec-finishes" className={ui.sectionTitle}>Finishes <span className={ui.optional}>optional</span></h2>
-        <p className={ui.sectionHelp}>Colors or materials the buyer can pick. Leave empty for one fixed finish.</p>
+        <h2 id="sec-finishes" className={ui.sectionTitle}>First choice: {first} <span className={ui.optional}>optional</span></h2>
+        <p className={ui.sectionHelp}>What the buyer picks first: colours, scents, flavours. Leave empty when there is nothing to pick.</p>
+        <div className={ui.two}>
+          <div className={ui.field}>
+            <label htmlFor="pf-name1" className={ui.label}>Called</label>
+            <input id="pf-name1" className={ui.input} value={name1} maxLength={30} placeholder="Finish" autoComplete="off" onChange={(e) => setName1(e.target.value)} />
+          </div>
+          <div className={ui.field}>
+            <span className={ui.label} id="pf-show">Shown as</span>
+            <div className={ui.segmented} role="radiogroup" aria-labelledby="pf-show">
+              <label className={ui.segment}>
+                <input type="radio" name="pf-show" checked={swatches} onChange={() => setSwatches(true)} />
+                <span>Colour dots</span>
+              </label>
+              <label className={ui.segment}>
+                <input type="radio" name="pf-show" checked={!swatches} onChange={() => setSwatches(false)} />
+                <span>Names</span>
+              </label>
+            </div>
+          </div>
+        </div>
         {finishes.length > 0 && (
           <div className={ui.optionRows}>
             {finishes.map((f, i) => (
-              <div key={i} className={ui.optionRow}>
-                <input type="color" className={ui.colorInput} value={f.hex} aria-label={`Finish ${i + 1} color`}
-                  onChange={(e) => setFinishes((l) => l.map((x, j) => (j === i ? { ...x, hex: e.target.value } : x)))} />
-                <input className={ui.input} value={f.name} placeholder="Finish name" aria-label={`Finish ${i + 1} name`} maxLength={40}
+              <div key={i} className={`${ui.optionRow} ${ui.optionRowChoice}`} data-swatch={swatches || undefined}>
+                {swatches && (
+                  <input type="color" className={ui.colorInput} value={f.hex || '#A9744A'} aria-label={`${first} ${i + 1} color`}
+                    onChange={(e) => setFinishes((l) => l.map((x, j) => (j === i ? { ...x, hex: e.target.value } : x)))} />
+                )}
+                <input className={ui.input} value={f.name} placeholder={`${first} name`} aria-label={`${first} ${i + 1} name`} maxLength={40}
                   onChange={(e) => setFinishes((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                <button type="button" className={ui.iconBtn} aria-label={`Remove finish ${i + 1}`} onClick={() => setFinishes((l) => l.filter((_, j) => j !== i))}>
+                <div className={ui.money}>
+                  <input className={ui.input} value={f.priceDelta} placeholder="+0" inputMode="decimal" aria-label={`${first} ${i + 1} extra price`}
+                    onChange={(e) => setFinishes((l) => l.map((x, j) => (j === i ? { ...x, priceDelta: e.target.value } : x)))} />
+                </div>
+                <button type="button" className={ui.iconBtn} aria-label={`Remove ${first.toLowerCase()} ${i + 1}`} onClick={() => setFinishes((l) => l.filter((_, j) => j !== i))}>
                   <X size={16} />
                 </button>
               </div>
@@ -307,33 +344,38 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
           </div>
         )}
         <div className={ui.presets}>
-          {FINISH_PRESETS.map((f) => (
+          {swatches && FINISH_PRESETS.map((f) => (
             <button key={f.name} type="button" className={ui.preset} aria-pressed={finishes.some((x) => x.name === f.name)} onClick={() => addFinish(f)}>
               <i style={{ background: f.hex }} /> {f.name}
             </button>
           ))}
-          <button type="button" className={ui.preset} onClick={() => addFinish()}>
-            <Plus size={14} /> Other
+          <button type="button" className={ui.preset} onClick={() => addFinish(swatches ? undefined : { name: '', hex: '' })}>
+            <Plus size={14} /> {swatches ? 'Other' : `Add a ${first.toLowerCase()}`}
           </button>
         </div>
+        <p className={ui.help}>The extra price is added to the piece&rsquo;s price when that one is picked. Leave it empty for none.</p>
       </section>
 
       <section className={ui.section} aria-labelledby="sec-sizes">
-        <h2 id="sec-sizes" className={ui.sectionTitle}>Sizes <span className={ui.optional}>optional</span></h2>
-        <p className={ui.sectionHelp}>Leave empty for one size. The first size is selected by default.</p>
+        <h2 id="sec-sizes" className={ui.sectionTitle}>Second choice: {second} <span className={ui.optional}>optional</span></h2>
+        <p className={ui.sectionHelp}>Leave empty when there is only one. The first one is selected by default.</p>
+        <div className={ui.field}>
+          <label htmlFor="pf-name2" className={ui.label}>Called</label>
+          <input id="pf-name2" className={ui.input} value={name2} maxLength={30} placeholder="Size" autoComplete="off" onChange={(e) => setName2(e.target.value)} />
+        </div>
         {sizes.length > 0 && (
           <div className={ui.optionRows}>
             {sizes.map((x, i) => (
               <div key={i} className={`${ui.optionRow} ${ui.optionRowSize}`}>
-                <input className={ui.input} value={x.label} placeholder="Name, e.g. Large" aria-label={`Size ${i + 1} name`} maxLength={30}
+                <input className={ui.input} value={x.label} placeholder="Name, e.g. Large" aria-label={`${second} ${i + 1} name`} maxLength={30}
                   onChange={(e) => setSizes((l) => l.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
-                <input className={ui.input} value={x.note} placeholder="e.g. 11 cm" aria-label={`Size ${i + 1} note`} maxLength={30}
+                <input className={ui.input} value={x.note} placeholder="e.g. 11 cm" aria-label={`${second} ${i + 1} note`} maxLength={30}
                   onChange={(e) => setSizes((l) => l.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))} />
                 <div className={ui.money}>
-                  <input className={ui.input} value={x.priceDelta} placeholder="+0" inputMode="decimal" aria-label={`Size ${i + 1} extra price`}
+                  <input className={ui.input} value={x.priceDelta} placeholder="+0" inputMode="decimal" aria-label={`${second} ${i + 1} extra price`}
                     onChange={(e) => setSizes((l) => l.map((y, j) => (j === i ? { ...y, priceDelta: e.target.value } : y)))} />
                 </div>
-                <button type="button" className={ui.iconBtn} aria-label={`Remove size ${i + 1}`} onClick={() => setSizes((l) => l.filter((_, j) => j !== i))}>
+                <button type="button" className={ui.iconBtn} aria-label={`Remove ${second.toLowerCase()} ${i + 1}`} onClick={() => setSizes((l) => l.filter((_, j) => j !== i))}>
                   <X size={16} />
                 </button>
               </div>
@@ -342,7 +384,7 @@ export default function PieceForm({ menus, piece, defaultMenuId, aiCredits }: Pr
         )}
         <div>
           <button type="button" className={ui.secondary} onClick={() => setSizes((l) => [...l, { label: '', note: '', priceDelta: '' }])}>
-            <Plus size={14} aria-hidden="true" /> Add a size
+            <Plus size={14} aria-hidden="true" /> Add a {second.toLowerCase()}
           </button>
         </div>
       </section>

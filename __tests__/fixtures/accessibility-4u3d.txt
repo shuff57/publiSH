@@ -1,0 +1,14 @@
+Accessibility
+Last updated November 27, 2026
+Our goal
+We want everyone to be able to browse and buy from 4U3D. We aim to follow the Web Content Accessibility Guidelines (WCAG) 2.1 level AA. We are a small shop, so some parts of the site may not fully meet that yet.
+What we have done
+Form fields have labels, and error and confirmation messages are announced to screen readers.
+You can reach the main content with a “Skip to main content” link, and use the site with a keyboard, with a visible focus outline.
+Text and controls are chosen to meet contrast requirements on the dark background.
+Form fields stay at a readable size on phones, and the payment form is Stripe’s, which is built to be accessible.
+Animations are switched off if your device asks for reduced motion.
+Known limits
+Photos of the pieces are visual. Each piece also has a written description, material and size notes. If you need help choosing or ordering, email us and we will work with you by email.
+Contact us
+If something on the site is hard to use, or you need information in another format, email 4u3d@lefthanddev.com. Tell us the page and what went wrong. We will reply as soon as we can.

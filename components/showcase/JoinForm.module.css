@@ -1,0 +1,16 @@
+/* publiSH's invite page (/join): the login card's look, a little wider for a longer form. */
+.shell { width: min(580px, 100% - 32px); margin: clamp(32px, 8vh, 80px) auto clamp(48px, 10vh, 96px); }
+.card { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius-box); padding: clamp(24px, 5vw, 36px); }
+.title { font: 600 clamp(1.6rem, 4vw, 2rem)/1.15 var(--font-display); letter-spacing: -0.01em; color: var(--text-strong); margin: 0 0 0.5rem; }
+.lead { font: 400 1rem/1.5 var(--font-ui); color: var(--text-muted); margin: 0 0 1.5rem; }
+.row { display: grid; gap: 6px; margin-bottom: 1rem; }
+.hint { font: 400 0.875rem/1.4 var(--font-ui); color: var(--text-subtle); margin: 0; }
+.group { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 8px; }
+.group legend { padding: 0; margin-bottom: 6px; }
+.choice { display: flex; align-items: center; gap: 10px; font: 400 1rem/1.4 var(--font-ui); color: var(--text); }
+.error { margin: 0 0 1rem; }
+.submit { width: 100%; margin-top: 0.5rem; }
+.note { font: 400 0.9rem/1.5 var(--font-ui); color: var(--text-subtle); margin: 1.5rem 0 0; }
+.note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* A field people never see: a form that fills it in is a bot. Off-screen, not display:none, so bots still find it. */
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

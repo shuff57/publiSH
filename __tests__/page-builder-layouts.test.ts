@@ -48,7 +48,10 @@ describe('every built-in page', () => {
 
   it('the policy wording stays in the policy pages, not in an editable layout', () => {
     for (const r of ['privacy', 'terms', 'returns', 'shipping', 'accessibility']) {
-      expect(readFileSync(`app/${r}/page.tsx`, 'utf8')).toMatch(/<LegalPage title=/);
+      // The words live in components/policies (so the policy picker can copy them); each still is a LegalPage.
+      const body = { privacy: 'PrivacyBody', terms: 'TermsBody', returns: 'ReturnsBody', shipping: 'ShippingBody' }[r];
+      const file = body ? `components/policies/${body}.tsx` : `app/${r}/page.tsx`;
+      expect(readFileSync(file, 'utf8')).toMatch(/<LegalPage title=/);
       expect(PAGE_INFO[r as keyof typeof PAGE_INFO].kind).toBe('fixed');
     }
   });
@@ -103,5 +106,19 @@ describe('saving a layout', () => {
     expect(res.status).toBe(400);
     expect((await route.PUT(req('PUT', { doc: defaultDoc('piece', SAMPLE_MAKER) }), ctx('home'))).status).toBe(400);
     expect(await getPageInfo(d1(sqlite), 'privacy')).toMatchObject({ kind: 'fixed', core: 'The privacy policy' });
+  });
+});
+
+describe('the page-not-found page', () => {
+  it('is a built-in page the owner can lay out, with its address reserved and kept out of search', async () => {
+    const { RESERVED_SLUGS } = await import('@/lib/page-slugs');
+    expect(PAGE_INFO.notFound.kind).toBe('page');
+    expect(RESERVED_SLUGS.has('not-found')).toBe(true);
+    const doc = defaultDoc('notFound', SAMPLE_MAKER);
+    expect(JSON.stringify(doc)).not.toMatch(/bespoke|menu|maker|piece/i);
+    expect(readFileSync('app/not-found.tsx', 'utf8')).toMatch(/BuiltPage pageKey="notFound"/);
+    // Read per request (one build serves every site), so never prerendered with one site's words.
+    expect(readFileSync('app/not-found.tsx', 'utf8')).toMatch(/await connection\(\)/);
+    expect(readFileSync('app/api/admin/pages/[key]/route.ts', 'utf8')).toMatch(/info\.key !== 'notFound'/);
   });
 });

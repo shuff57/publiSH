@@ -25,7 +25,7 @@ function jsonList<T>(v: unknown): T[] {
 }
 
 const PIECE_COLUMNS = `id, slug, name, menu_id, course, short, description, material, care, price, images,
-  finishes, size_options, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
+  finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
 
 // ── Row mapping ──────────────────────────────────────────────────────────────
 
@@ -53,6 +53,7 @@ export function rowToPiece(row: Row): Piece {
     images: jsonList<string>(row.images),
     finishes: jsonList<Finish>(row.finishes),
     sizes: jsonList<SizeOption>(row.size_options),
+    optionNames: { first: String(row.option1_name ?? ''), second: String(row.option2_name ?? '') },
     personalization: perso && typeof perso === 'object' && !Array.isArray(perso) ? perso : null,
     stock: toStock(row),
     visible: Boolean(row.visible),
@@ -294,6 +295,8 @@ export async function savePiece(db: D1Database, input: PieceInput, id?: number):
     JSON.stringify(input.images),
     JSON.stringify(input.finishes),
     JSON.stringify(input.sizes),
+    input.optionNames?.first ?? '',
+    input.optionNames?.second ?? '',
     input.personalization ? JSON.stringify(input.personalization) : null,
     s.stock_kind,
     s.stock_qty,
@@ -302,7 +305,7 @@ export async function savePiece(db: D1Database, input: PieceInput, id?: number):
     input.visible ? 1 : 0,
   ];
   const cols = `name = ?, menu_id = ?, course = ?, short = ?, description = ?, material = ?, care = ?, price = ?,
-    images = ?, finishes = ?, size_options = ?, personalization = ?, stock_kind = ?, stock_qty = ?,
+    images = ?, finishes = ?, size_options = ?, option1_name = ?, option2_name = ?, personalization = ?, stock_kind = ?, stock_qty = ?,
     stock_total = ?, lead_days = ?, visible = ?`;
 
   if (id) {
@@ -321,8 +324,8 @@ export async function savePiece(db: D1Database, input: PieceInput, id?: number):
   const row = await db
     .prepare(
       `INSERT INTO products (slug, name, menu_id, course, short, description, material, care, price, images,
-         finishes, size_options, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+         finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
     )
     .bind(slug, ...values, pos?.p ?? 0)
     .first<{ id: number }>();

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
+import './helpers/test-sites';
 
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
@@ -11,6 +12,8 @@ vi.mock('@/lib/auth/config', () => ({ auth: async () => ({ user: { role: 'admin'
 
 const sp = await import('@/lib/site-profile');
 const { getChecklist } = await import('@/lib/site-profile-checklist');
+const { publishDoc, setPageShare } = await import('@/lib/builder/store');
+const { setSiteKey } = await import('@/lib/site');
 const { newSection } = await import('@/lib/builder/ops');
 const { validateDoc } = await import('@/lib/builder/validate');
 const { SECTION_DEFS } = await import('@/components/site-sections/defs');
@@ -22,6 +25,8 @@ const isImage = (u: string) => u.startsWith('/api/images/') || u.startsWith('/te
 const db = () => d1(sqlite);
 
 beforeEach(() => {
+  for (const k of ['PREVIEW', 'TRIAL', 'SHOP_ENV']) delete process.env[k];
+  setSiteKey(undefined);
   sqlite = openMemoryDb();
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
@@ -107,9 +112,73 @@ describe('saving and the checklist', () => {
     expect((await done.POST(new Request('http://localhost/api/admin/profile/done', { method: 'POST', headers: { origin: 'http://localhost' } }))).status).toBe(200);
   });
 
-  it('works out the four steps from the answers, the Home page and the ticks', async () => {
+  it('works out the steps from the answers, the Home page, the site’s settings and the ticks', async () => {
     const steps = await getChecklist(db(), { profile: answers({ logo: '/api/images/logo.png', email: 'hi@example.com', domain: 'ridgeviewclay.com', policyChecked: true }), updatedAt: null, submittedAt: null });
-    expect(steps.map((s) => [s.id, s.done])).toEqual([['about', false], ['photos', true], ['pages', false], ['launch', true]]);
+    expect(steps.map((s) => [s.id, s.done])).toEqual([['about', false], ['photos', true], ['pages', false], ['search', false], ['launch', true], ['golive', false]]);
     expect(steps[0].items[0].label).toBe('Answer the questions (10 of 12)');
+  });
+});
+
+describe('the search and switching-on steps tick from the site’s real settings', () => {
+  const item = (steps: Awaited<ReturnType<typeof getChecklist>>, id: string, text: RegExp) => steps.find((s) => s.id === id)!.items.find((i) => text.test(i.label))!;
+  const stored = { profile: answers(), updatedAt: null, submittedAt: null };
+  const env = (over: Record<string, string | undefined>) => {
+    for (const k of ['PREVIEW', 'TRIAL', 'SHOP_ENV']) delete process.env[k];
+    Object.assign(process.env, over);
+  };
+
+  it('search: the description and share picture follow Home’s settings, and findable follows the stage', async () => {
+    setSiteKey('testcandles');
+    env({ PREVIEW: 'open', SHOP_ENV: 'staging' });
+    await publishDoc(db(), 'home', templateDoc('shop', 'Test'));
+    let steps = await getChecklist(db(), stored);
+    expect(item(steps, 'search', /search description/).done).toBe(false);
+    expect(item(steps, 'search', /share picture/).done).toBe(true); // the template has a photo to share
+    expect(item(steps, 'search', /Search engines/).done).toBe(false); // a preview is hidden
+    await setPageShare(db(), 'home', { description: 'Soy candles from Stockton.', shareImage: '' });
+    steps = await getChecklist(db(), stored);
+    expect(item(steps, 'search', /search description/).done).toBe(true);
+    env({ PREVIEW: 'open', TRIAL: 'live', SHOP_ENV: 'staging' });
+    steps = await getChecklist(db(), stored);
+    expect(item(steps, 'search', /Search engines/).done).toBe(true); // a trial is findable
+    expect(steps.find((s) => s.id === 'search')!.done).toBe(true);
+  });
+
+  it('search: nothing is ticked before Home is published', async () => {
+    env({ PREVIEW: 'open' });
+    const steps = await getChecklist(db(), stored);
+    expect(item(steps, 'search', /search description/).done).toBe(false);
+    expect(item(steps, 'search', /share picture/).done).toBe(false);
+  });
+
+  it('switching on: contact form, payments (shops only), address and live follow the settings', async () => {
+    setSiteKey('3d4u'); // a shop with a contact form and its own address
+    env({ SHOP_ENV: 'production' });
+    sqlite.exec('UPDATE shop_settings SET live = 0 WHERE id = 1');
+    let steps = await getChecklist(db(), stored);
+    expect(item(steps, 'golive', /contact form/).done).toBe(true);
+    expect(item(steps, 'golive', /Payments/).done).toBe(false);
+    expect(item(steps, 'golive', /web address/).done).toBe(true);
+    expect(item(steps, 'golive', /switched on/).done).toBe(false);
+    sqlite.exec('UPDATE shop_settings SET live = 1 WHERE id = 1');
+    steps = await getChecklist(db(), stored);
+    expect(item(steps, 'golive', /switched on/).done).toBe(true);
+    // A preview is never "switched on"; a trial is.
+    env({ PREVIEW: 'open' });
+    expect(item(await getChecklist(db(), stored), 'golive', /switched on/).done).toBe(false);
+    env({ PREVIEW: 'open', TRIAL: 'live' });
+    expect(item(await getChecklist(db(), stored), 'golive', /switched on/).done).toBe(true);
+  });
+
+  it('switching on: a site that takes orders by message has no payments line, and a workers.dev address is not "your own"', async () => {
+    setSiteKey('testcandles');
+    env({ PREVIEW: 'open' });
+    const steps = await getChecklist(db(), stored);
+    expect(steps.find((s) => s.id === 'golive')!.items.some((i) => /Payments/.test(i.label))).toBe(false);
+    expect(item(steps, 'golive', /contact form/).done).toBe(false);
+    // example is still on a workers.dev address; the candle shop has its own.
+    expect(item(steps, 'golive', /web address/).done).toBe(true);
+    setSiteKey('example');
+    expect(item(await getChecklist(db(), stored), 'golive', /web address/).done).toBe(false);
   });
 });

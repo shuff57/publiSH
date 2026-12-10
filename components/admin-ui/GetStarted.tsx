@@ -10,6 +10,7 @@ import { CheckCircle, Circle, Plus, X } from '@phosphor-icons/react';
 import PhotoPicker from '@/components/admin-ui/PhotoPicker';
 import { LIST_MAX, TEXT_MAX, profileProgress, type SiteProfile } from '@/lib/site-profile';
 import type { ChecklistStep } from '@/lib/site-profile-checklist';
+import { normalizeGoogleReview } from '@/lib/review-link-url';
 import ui from '@/app/(admin)/admin/admin-ui.module.css';
 import styles from './GetStarted.module.css';
 
@@ -124,7 +125,7 @@ export default function GetStarted({ initial, submittedAt, checklist, siteName }
         <div>
           <h1 className={ui.title}>Get started</h1>
           <p className={ui.sub}>
-            Four steps to a finished {siteName} site. Your answers save as you type, and you can come back any time.
+            {checklist.length} steps to a finished {siteName} site. The last two tick by themselves as we connect things with you. Your answers save as you type, and you can come back any time.
           </p>
         </div>
       </div>
@@ -223,6 +224,13 @@ export default function GetStarted({ initial, submittedAt, checklist, siteName }
             {text('facebook', 'Facebook')}
           </div>
           {text('website', 'Your current website, if you have one')}
+          {text('googleReview', 'Your Google review link', {
+            placeholder: 'https://g.page/r/…/review',
+            help:
+              p.googleReview && normalizeGoogleReview(p.googleReview) === null
+                ? 'That is not a Google review link yet. Copy it from your Google Business Profile: “Ask for reviews”.'
+                : 'From your Google Business Profile: “Ask for reviews”. We send it to customers after a class, and offer it next to your own reviews.',
+          })}
           {text('domain', 'The web address you want', { placeholder: 'yourbusiness.com', help: 'If you already own one, write it here. If not, write the one you would like and we will check it is free.' })}
           {text('notes', 'Anything else', { long: true })}
         </fieldset>

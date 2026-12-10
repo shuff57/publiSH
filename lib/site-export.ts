@@ -19,6 +19,8 @@ export const CONTENT_TABLES = [
   'maker_page',
   // The client's answers about their business (Get started, migration 0059).
   'site_profile',
+  // Discount codes (Admin → Discounts, migration 0068).
+  'discount_codes',
 ] as const;
 
 /** Columns never exported: logins, tokens, keys. */

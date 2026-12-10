@@ -28,6 +28,11 @@ export interface SiteLegal {
   siteUrl: string;
   updated: string;
   /**
+   * When the terms page changed, if that is later than `updated` (which Shipping, Returns and
+   * Accessibility show). Missing: the terms show `updated`. Same 'Month D, YYYY' form.
+   */
+  termsUpdated?: string;
+  /**
    * The contact form's extra questions in plain words for the privacy page ("answers (topic, budget,
    * date)"). Missing: "answers to its questions". The privacy policy's own date comes from its wording
    * (lib/privacy-kinds.ts).
@@ -89,6 +94,12 @@ export interface SiteConfig {
    */
   businessKind: PolicyKind;
   /**
+   * The platform owner locked this site's policy wording to one pack (Admin → Policies shows "Chosen by
+   * Left Hand Dev" and cannot change it). Missing: the site owner picks, else the Home template does.
+   * In code for now: the owner admin cannot reach a hosted site's database (docs/policy-picker-design.md).
+   */
+  policyLock?: Exclude<PolicyKind, 'platform'>;
+  /**
    * Ask AI credits a month (lib/ai/credits.ts): Site plan 500, Shop plan 1,500. 0 or missing: Ask AI is
    * off for this site.
    */
@@ -118,11 +129,44 @@ export interface SiteConfig {
    */
   shopWords?: 'menu' | 'food';
   /**
+   * 'moody': 4U3D's photo tone, greyer, warmer and darker, with a vignette (lib/site-theme.ts).
+   * Missing: photos are shown as taken.
+   */
+  photoTone?: 'moody';
+  /**
+   * Its stage (preview, free trial, live) is chosen on publiSH's owner board (lib/site-stage.ts); its wrangler
+   * env sets STAGE_FROM = "publish" (a test keeps the two in step). Missing: the board offers no stage switch.
+   */
+  stageFromBoard?: true;
+  /**
    * Orders by message: piece pages show this button instead of Add to cart, and the header and footer
    * drop the cart. Missing: the normal cart and checkout.
    */
   orderBy?: OrderBy;
+  /**
+   * Nothing for sale: a club, a school group or a nonprofit. The header drops the cart (and the account, unless it
+   * has classes), the footer its Shop column, and Policies drop Shipping and Returns (lib/legal.ts hasShop).
+   * Missing: the normal shop.
+   */
+  noShop?: true;
+  /**
+   * Two homes on an open preview (lib/preview-home.ts): a switch beside the Preview tag flips the home page
+   * between its own layout (`main`) and a published custom page at `/<altSlug>` (`alt`), so the client can
+   * pick one before launch. A trial or a live site never shows the switch. Missing: one home.
+   */
+  previewHomes?: PreviewHomes;
+  /** Classes and courses people book (lib/classes.ts): the admin's Classes tab and the /classes pages. */
+  classes?: boolean;
+  /** Where the business is, for class dates and times (IANA name). Missing: America/Los_Angeles. */
+  timeZone?: string;
   legal: SiteLegal;
+}
+
+/** SiteConfig.previewHomes: the switch's two labels and the other home's page address. */
+export interface PreviewHomes {
+  main: string;
+  alt: string;
+  altSlug: string;
 }
 
 export const SITES = {
@@ -149,6 +193,7 @@ export const SITES = {
     previousHosts: ['3d4u.lefthanddev.com'],
     publishLogin: true,
     shopWords: 'menu',
+    photoTone: 'moody',
     homeTemplate: null,
     footerTagline: 'A small seasonal menu, bespoke pieces and repairs. Each one finished by hand.',
     legal: {
@@ -162,6 +207,7 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://4u3d.lefthanddev.com',
       updated: 'November 27, 2026',
+      termsUpdated: 'December 10, 2026',
       formAnswers: 'topic, budget, date',
     },
   },
@@ -188,6 +234,7 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://example-staging.your-account.workers.dev',
       updated: 'December 5, 2026',
+      termsUpdated: 'December 10, 2026',
     },
   },
   // Not a real site: the Worker "publish-demo" that shows every template with its sample business for
@@ -205,7 +252,7 @@ export const SITES = {
     contactForm: 'publish',
     contactFields: [
       { name: 'kind', label: 'What kind of site?', type: 'choice', required: true, options: ['A shop that sells online', 'Food and drink', 'A service or studio', 'An event', 'Something else'] },
-      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Candle maker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Beer hall', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
+      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Candle maker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Beer hall', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Booster club', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
       { name: 'budget', label: 'Budget for building it', type: 'choice', options: ['Not sure yet', 'Under $500', '$500 to $1,500', '$1,500 to $3,000', '$3,000 or more'] },
       { name: 'timeline', label: 'When do you need it?', type: 'choice', options: ['As soon as possible', 'Within a month', '1 to 3 months', 'Just exploring'] },
     ],

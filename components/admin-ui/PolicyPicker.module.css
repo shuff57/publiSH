@@ -1,0 +1,13 @@
+/* Admin → Policies: the ready-made packs (PolicyPicker.tsx). */
+.status { min-height: 1.2em; margin: 0 0 8px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--border); background: var(--bg-secondary); }
+.card[data-current] { border-color: var(--accent); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.title { margin: 0; font-size: 16px; color: var(--text-strong); }
+.suits { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); }
+.meta { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.note { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); padding: 8px 10px; border-left: 3px solid var(--border-strong); background: var(--bg); }
+.actions { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.follow { margin: 0 0 16px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

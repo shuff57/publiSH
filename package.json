@@ -18,6 +18,7 @@
     "seed:sample": "tsx scripts/seed-sample.ts",
     "deploy:staging": "bash scripts/deploy-staging.sh",
     "new-site": "node scripts/new-site.mjs",
+    "google": "tsx scripts/google-search.ts",
     "deploy:demo": "bash scripts/deploy-demo.sh",
     "deploy:publish-site": "cd publish-site && CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID npx wrangler deploy",
     "e2e": "playwright test",

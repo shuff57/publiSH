@@ -20,3 +20,21 @@ export function intakeDone(input: { name: string; answered: number; total: numbe
   ].join('\n');
   return { subject, html, text: text + textFooter() };
 }
+
+/**
+ * To the platform owner when someone sends the invite-only form (lib/join.ts). Only the business name and
+ * kind go in the email: the rest of what they typed stays on the board behind the owner's sign-in.
+ */
+export function joinRequestAlert(input: { name: string; kind: string; adminUrl: string }): EmailContent {
+  const subject = `New site request: ${input.name}`;
+  const html = wrapHtml(
+    `
+    <p style="margin:0 0 16px 0; font-size:15px;">${escapeHtml(input.name)} (${escapeHtml(input.kind)}) sent the invite form.</p>
+    <p style="margin:0 0 24px 0; font-size:13px; color:#666;">Their answers are on the owner board. Approve it there, pick a template and copy the command.</p>
+    <p style="margin:24px 0 0 0;"><a href="${escapeHtml(input.adminUrl)}" style="display:inline-block; padding:12px 24px; background:#1a1a1a; color:#fff; text-decoration:none; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; font-weight:600;">Open the owner board</a></p>
+    `,
+    subject
+  );
+  const text = [`${input.name} (${input.kind}) sent the invite form.`, '', `Open the owner board: ${input.adminUrl}`].join('\n');
+  return { subject, html, text: text + textFooter() };
+}

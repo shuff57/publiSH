@@ -10,13 +10,23 @@ import { reviewReportAlert, type ReviewReportAlertInput } from './templates/revi
 import { privacyRequestConfirm, privacyRequestAlert, type PrivacyRequestAlertInput } from './templates/privacy-request';
 import { reviewAlert } from './templates/guest-book';
 import { newsletterConfirm } from './templates/newsletter';
-import { intakeDone } from './templates/intake';
+import { intakeDone, joinRequestAlert } from './templates/intake';
+import { bookingAlert, bookingCancelled, bookingConfirmation, waitlistJoined, waitlistSeat } from './templates/booking';
+import type { BookingView } from '@/lib/classes';
+import { siteTimeZone } from '@/lib/site';
 import { SITES } from '@/lib/sites';
 import { NEWSLETTER_CONFIRM_TTL_DAYS, PRIVACY_CONFIRM_TTL_HOURS } from '@/lib/retention';
+import { siteDomainUrl } from '@/lib/site-domain';
 
+/** The sign-in address: links to the admin, an account, an order (its session) and a password reset. */
 function baseUrl(): string {
   const env = process.env as Record<string, string | undefined>;
   return env.AUTH_URL ?? env.NEXTAUTH_URL ?? env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3400';
+}
+
+/** The public address: the site's own domain once one is in use (lib/site-domain.ts), else the same as baseUrl. */
+function publicUrl(): string {
+  return siteDomainUrl() ?? baseUrl();
 }
 
 /**
@@ -146,7 +156,7 @@ export async function sendReviewReportAlert(
 export async function sendPrivacyRequestConfirm(
   input: { email: string; type: 'export' | 'delete'; token: string }
 ): Promise<SendEmailResult> {
-  const confirmUrl = `${baseUrl()}/api/privacy/confirm?token=${encodeURIComponent(input.token)}`;
+  const confirmUrl = `${publicUrl()}/api/privacy/confirm?token=${encodeURIComponent(input.token)}`;
   const content = privacyRequestConfirm({ type: input.type, confirmUrl, ttlHours: PRIVACY_CONFIRM_TTL_HOURS });
   return sendEmail({
     to: input.email,
@@ -159,17 +169,55 @@ export async function sendPrivacyRequestConfirm(
 /** The email-list confirmation (lib/newsletter.ts): join by the link, leave by the other. */
 export async function sendNewsletterConfirm(input: { email: string; confirmToken: string; leaveToken: string }): Promise<SendEmailResult> {
   const content = newsletterConfirm({
-    confirmUrl: `${baseUrl()}/api/newsletter/confirm?token=${encodeURIComponent(input.confirmToken)}`,
-    leaveUrl: `${baseUrl()}/api/newsletter/leave?token=${encodeURIComponent(input.leaveToken)}`,
+    confirmUrl: `${publicUrl()}/api/newsletter/confirm?token=${encodeURIComponent(input.confirmToken)}`,
+    leaveUrl: `${publicUrl()}/api/newsletter/leave?token=${encodeURIComponent(input.leaveToken)}`,
     ttlDays: NEWSLETTER_CONFIRM_TTL_DAYS,
   });
   return sendEmail({ to: input.email, ...content, kind: 'newsletter_confirm', replyTo: await adminNotifyEmail() });
+}
+
+/** The private booking page's address (lib/classes.ts). */
+export const bookingUrl = (token: string) => `${publicUrl()}/booking/${encodeURIComponent(token)}`;
+
+/** To the person who booked, and a note to the owner. */
+export async function sendBookingConfirmation(booking: BookingView, token: string): Promise<SendEmailResult> {
+  const tz = siteTimeZone();
+  const r = await sendEmail({ to: booking.email, ...bookingConfirmation({ booking, bookingUrl: bookingUrl(token), tz }), kind: 'booking_confirmation', replyTo: await adminNotifyEmail() });
+  const owner = await adminNotifyEmail();
+  if (owner) await sendEmail({ to: owner, ...bookingAlert({ booking, tz, adminUrl: `${baseUrl()}/admin/classes/${booking.cls.id}` }), kind: 'booking_alert' }).catch(() => null);
+  return r;
+}
+
+/** A cancelled booking: the person (and, when they cancelled it themselves, the owner). */
+export async function sendBookingCancelled(booking: BookingView, opts: { byOwner: boolean; refunded: number; refundFailed?: boolean }): Promise<SendEmailResult> {
+  const tz = siteTimeZone();
+  const r = await sendEmail({ to: booking.email, ...bookingCancelled({ booking, tz, byOwner: opts.byOwner, refunded: opts.refunded }), kind: 'booking_cancelled', replyTo: await adminNotifyEmail() });
+  const owner = await adminNotifyEmail();
+  if (owner && (!opts.byOwner || opts.refundFailed)) {
+    await sendEmail({ to: owner, ...bookingAlert({ booking, tz, adminUrl: `${baseUrl()}/admin/classes/${booking.cls.id}`, cancelled: true, refundFailed: opts.refundFailed }), kind: 'booking_alert' }).catch(() => null);
+  }
+  return r;
+}
+
+/** A waiting list: joined (with the leave link), or seats came free. */
+export async function sendWaitlistJoined(to: string, className: string, when: string | null, token: string): Promise<SendEmailResult> {
+  return sendEmail({ to, ...waitlistJoined({ className, when, leaveUrl: `${publicUrl()}/api/classes/waitlist/leave?token=${encodeURIComponent(token)}` }), kind: 'waitlist_seat', replyTo: await adminNotifyEmail() });
+}
+
+export async function sendWaitlistSeat(to: string, className: string, slug: string, when: string | null, seats: number): Promise<SendEmailResult> {
+  return sendEmail({ to, ...waitlistSeat({ className, when, seats, bookUrl: `${publicUrl()}/classes/${encodeURIComponent(slug)}` }), kind: 'waitlist_seat', replyTo: await adminNotifyEmail() });
 }
 
 /** Tells the platform owner, at publiSH's own support address, that a client finished Get started. */
 export async function sendIntakeDone(input: { name: string; progress: { answered: number; total: number } }): Promise<SendEmailResult> {
   const content = intakeDone({ name: input.name, ...input.progress, adminUrl: `${baseUrl()}/admin/get-started` });
   return sendEmail({ to: SITES.showcase.legal.supportEmail, ...content, kind: 'intake_done' });
+}
+
+/** Tells the platform owner that someone sent the invite-only form (lib/join.ts). Name and kind only. */
+export async function sendJoinRequestAlert(input: { name: string; kind: string }): Promise<SendEmailResult> {
+  const content = joinRequestAlert({ ...input, adminUrl: `${baseUrl()}/admin` });
+  return sendEmail({ to: SITES.showcase.legal.supportEmail, ...content, kind: 'join_request' });
 }
 
 export async function sendPrivacyRequestAlert(

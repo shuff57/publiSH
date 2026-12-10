@@ -4,12 +4,14 @@
 import type { MakerPage } from '@/lib/catalog-types';
 import type { PageDoc } from '@/lib/builder/types';
 import { DOC_VERSION } from '@/lib/builder/types';
+import type { ShopWords } from '@/lib/shop-words';
 
 export const PAGE_KEYS = [
   'home', 'maker', 'custom', 'menus',
   'piece', 'pastMenu',
   'cart', 'checkout', 'account', 'login', 'signup',
   'shipping', 'returns', 'privacy', 'terms', 'accessibility',
+  'notFound',
 ] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
@@ -50,7 +52,38 @@ export const PAGE_INFO: Record<PageKey, BuiltInPage> = {
   privacy: { name: 'Privacy', path: '/privacy', kind: 'fixed', group: 'policies', core: 'The privacy policy' },
   terms: { name: 'Terms', path: '/terms', kind: 'fixed', group: 'policies', core: 'The terms of sale' },
   accessibility: { name: 'Accessibility', path: '/accessibility', kind: 'fixed', group: 'policies', core: 'The accessibility statement' },
+  // Shown for any address that leads nowhere (app/not-found.tsx); /not-found is reserved, so it shows there too.
+  notFound: { name: 'Page not found', path: '/not-found', kind: 'page', group: 'pages' },
 };
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * A built-in page in this site's words (Admin → Pages, the editor, the tab title): 4U3D's are PAGE_INFO's
+ * own, every other site's follow its shop words (lib/shop-words.ts), so a candle shop never reads "The maker",
+ * "Bespoke pieces & repairs" or "Piece pages".
+ */
+export function pageInfo(key: PageKey, w: Pick<ShopWords, 'about' | 'custom' | 'past' | 'items'>): BuiltInPage {
+  const b = PAGE_INFO[key];
+  const [one, many] = w.items;
+  switch (key) {
+    case 'maker': return { ...b, name: w.about };
+    case 'custom': return { ...b, name: w.custom };
+    case 'menus': return { ...b, name: w.past };
+    case 'piece': return { ...b, name: `${cap(one)} pages` };
+    case 'pastMenu': return { ...b, name: `${w.past.replace(/s$/, '')} pages` };
+    case 'cart': return { ...b, core: `The cart: ${many}, quantities, totals and Checkout` };
+    default: return b;
+  }
+}
+
+/** Admin → Pages' groups in this site's words (the layouts' help names its items). */
+export function pageGroups(w: Pick<ShopWords, 'past' | 'items'>) {
+  const past = w.past.replace(/^Past /, '').replace(/s$/, '');
+  return PAGE_GROUPS.map((g) =>
+    g.id === 'layouts' ? { ...g, help: `One layout for every ${w.items[0]}, and one for every past ${past}. Each ${w.items[0]} and ${past} fills it with its own photos and words.` } : g
+  );
+}
 
 export function isPageKey(k: string): k is PageKey {
   return (PAGE_KEYS as readonly string[]).includes(k);
@@ -135,7 +168,8 @@ const only = (id: string, type: string, content: PageDoc['sections'][number]['co
   sections: [{ id, type, content, layout }],
 });
 
-export function defaultDoc(key: PageKey, maker: MakerPage, plain = false): PageDoc {
+/** `words`: the site's shop words (lib/shop-words.ts), for the pages that name what it sells. */
+export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?: Pick<ShopWords, 'past' | 'pastIntro'>): PageDoc {
   switch (key) {
     case 'home':
       return homeDefault(maker);
@@ -154,7 +188,10 @@ export function defaultDoc(key: PageKey, maker: MakerPage, plain = false): PageD
         { imageSide: 'right' }
       );
     case 'menus':
-      if (plain) return only('menus', 'menusIndex', { title: 'Past collections', intro: 'What has been made before. Earlier collections stay here to browse.', empty: 'Past collections will be kept here.' });
+      if (plain) {
+        const past = words?.past ?? 'Past collections';
+        return only('menus', 'menusIndex', { title: past, intro: words?.pastIntro ?? 'What has been made before. Earlier collections stay here to browse.', empty: `${past} will be kept here.` });
+      }
       return only('menus', 'menusIndex', {
         title: 'Past menus',
         intro: 'Every season gets a new menu, and the old one is retired. Pieces from past menus can still be made again as a bespoke order.',
@@ -181,6 +218,13 @@ export function defaultDoc(key: PageKey, maker: MakerPage, plain = false): PageD
       };
     case 'pastMenu':
       return only('past-menu', 'pastMenuCard', { after: plain ? 'Want one of these again? [Get in touch](/custom).' : 'Want something from this menu? [Ask about a bespoke piece](/custom) and it can be made again.' });
+    case 'notFound':
+      return only(
+        'nf',
+        'cta',
+        { title: 'Page not found', text: 'The page may have moved, or the address may have a typo. Everything else is still here.', primary: link('Go to the home page', '/'), secondary: link('Get in touch', '/custom#form') },
+        { align: 'center', tone: 'plain', spacing: 'L' }
+      );
     default:
       return only('core', 'core');
   }
@@ -192,6 +236,11 @@ export const STARTERS = [
   { key: 'about', label: 'About', description: 'A photo beside your story, a quote and a button.' },
   { key: 'faq', label: 'Questions', description: 'Questions that open to show their answer.' },
   { key: 'event', label: 'Event', description: 'When and where, what to expect, and a button.' },
+  { key: 'contact', label: 'Contact', description: 'A few words, the request form, and your hours and address.' },
+  { key: 'services', label: 'Services', description: 'What you offer in columns, a price list and a button.' },
+  { key: 'team', label: 'Team', description: 'A few words about the people, their photos and a button.' },
+  { key: 'legal', label: 'Plain text', description: 'One long, narrow column of text, for house rules or a disclaimer.' },
+  { key: 'links', label: 'Links', description: 'Big buttons to your shop, bookings, email list and latest post: the link for your social bio.' },
 ] as const;
 
 export type StarterKey = (typeof STARTERS)[number]['key'];
@@ -201,8 +250,19 @@ export const isStarterKey = (k: unknown): k is StarterKey => STARTERS.some((s) =
 const sec = (id: string, type: string, content: Record<string, unknown>, layout: Record<string, string>) =>
   ({ id, type, content, layout }) as PageDoc['sections'][number];
 
+/**
+ * What the Links starter points at on this site (app/api/admin/pages works it out): the shop, where to book
+ * (classes, else the contact form), and the newest social account for "latest posts". Left out: the
+ * plain defaults below.
+ */
+export interface StarterSite {
+  shop?: { label: string; href: string } | null;
+  book?: { label: string; href: string };
+  social?: string | null;
+}
+
 /** A new page the owner makes, from the starting layout he picked; its name is the main heading. */
-export function starterDoc(title: string, starter: StarterKey = 'blank'): PageDoc {
+export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx: StarterSite = {}): PageDoc {
   const doc = (...sections: PageDoc['sections']): PageDoc => ({ version: DOC_VERSION, sections });
   switch (starter) {
     case 'about':
@@ -250,8 +310,92 @@ export function starterDoc(title: string, starter: StarterKey = 'blank'): PageDo
             { title: 'Bespoke', text: 'Bring an idea or a broken part to talk through.', image: '', link: link() },
             { title: 'Finding us', text: 'Where to park, which door, what to look for.', image: '', link: link() },
           ],
-        }, { columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'M' }),
+        }, { style: 'cards', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'M' }),
         sec('event-cta', 'cta', { title: 'Can’t make it?', text: 'The menu is open online.', primary: link('See the menu', '/#menu'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+      );
+    case 'contact':
+      return doc(
+        sec('contact-intro', 'text', { title, body: 'How to reach you, and how soon people can expect an answer. Click any words on the page to change them.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('contact-form', 'contact', { title: 'Send a message', text: '' }, { width: 'narrow', tone: 'plain', spacing: 'M' }),
+        sec('contact-hours', 'hours', {
+          title: 'Hours & location',
+          hours: [
+            { days: 'Monday – Friday', time: '9 am – 5 pm' },
+            { days: 'Saturday', time: '10 am – 2 pm' },
+            { days: 'Sunday', time: 'Closed' },
+          ],
+          note: '',
+          address: '',
+          phone: '',
+          pin: '',
+        }, { imageSide: 'right', ratio: 'square', tone: 'soft', spacing: 'M' }),
+      );
+    case 'services':
+      return doc(
+        sec('services-what', 'features', {
+          title,
+          numbered: false,
+          items: [
+            { title: 'The first service', text: 'What it is and who it is for, in a line or two.', image: '', link: link() },
+            { title: 'The second service', text: 'What it is and who it is for, in a line or two.', image: '', link: link() },
+            { title: 'The third service', text: 'What it is and who it is for, in a line or two.', image: '', link: link() },
+          ],
+        }, { style: 'cards', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'plain', spacing: 'M' }),
+        sec('services-prices', 'priceList', {
+          title: 'Prices',
+          intro: '',
+          items: [
+            { heading: '', name: 'The first service', text: '', price: '$40' },
+            { heading: '', name: 'The second service', text: '', price: 'from $60' },
+            { heading: '', name: 'The third service', text: '', price: '$25' },
+          ],
+          note: '',
+        }, { columns: '1', width: 'narrow', align: 'left', tone: 'soft', spacing: 'M' }),
+        sec('services-cta', 'cta', { title: 'Not sure which one you need?', text: '', primary: link('Get in touch', '/custom#form'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
+      );
+    case 'team':
+      return doc(
+        sec('team-intro', 'text', { title, body: 'A few words about who does the work, and what they care about.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('team-people', 'features', {
+          title: '',
+          numbered: false,
+          items: [
+            { title: 'A name', text: 'What they do here.', image: '', link: link() },
+            { title: 'A name', text: 'What they do here.', image: '', link: link() },
+            { title: 'A name', text: 'What they do here.', image: '', link: link() },
+          ],
+        }, { style: 'people', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'center', tone: 'plain', spacing: 'M' }),
+        sec('team-cta', 'cta', { title: 'Want to work with us?', text: '', primary: link('Get in touch', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+      );
+    case 'links': {
+      // A page for the link in a social bio: every button publishes with a real address, so a site
+      // without a social account simply has no "latest posts" button.
+      const shop = siteCtx.shop === undefined ? { label: 'Shop', href: '/' } : siteCtx.shop;
+      const book = siteCtx.book ?? { label: 'Get in touch', href: '/custom#form' };
+      const items = [
+        ...(shop ? [shop] : []),
+        book,
+        { label: 'Join the email list', href: '#newsletter' },
+        ...(siteCtx.social ? [{ label: 'See our latest posts', href: siteCtx.social }] : []),
+      ].map((l) => ({ link: link(l.label, l.href) }));
+      return doc(
+        sec('links-intro', 'text', { title, body: 'Everything in one place. Tap where you want to go.', link: link() }, { width: 'narrow', align: 'center', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('links-list', 'linkList', { items }, { width: 'narrow', tone: 'plain', spacing: 'S' }),
+        sec('links-news', 'newsletter', {
+          title: 'Join the email list',
+          text: 'News now and then. Leave any time.',
+          button: 'Sign up',
+          done: 'Almost done: check your inbox and click the link to confirm.',
+        }, { width: 'narrow', align: 'center', tone: 'soft', spacing: 'M' }),
+      );
+    }
+    case 'legal':
+      return doc(
+        sec('legal-text', 'text', {
+          title,
+          body: 'Write the text here. Start a new paragraph with an empty line.\n\nThis page is one narrow column, so long text stays easy to read.',
+          link: link(),
+        }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'L' }),
       );
     default:
       return doc(

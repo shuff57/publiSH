@@ -249,7 +249,7 @@ export async function testimonials(db: D1Database, limit = 3): Promise<PublicRev
   }));
 }
 
-const SOLD_STATUSES = `('pending', 'processing', 'ready_for_pickup', 'shipped', 'out_for_delivery', 'delivered')`;
+export const SOLD_STATUSES = `('pending', 'processing', 'ready_for_pickup', 'shipped', 'out_for_delivery', 'delivered')`;
 
 export async function salesCountMin(db: D1Database): Promise<number> {
   const r = await db.prepare('SELECT sales_count_min FROM shop_settings WHERE id = 1').first<{ sales_count_min: number }>().catch(() => null);

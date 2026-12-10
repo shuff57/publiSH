@@ -78,7 +78,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                   <span className={`${ui.rowMeta} ${styles.meta}`}>
                     {p.lastAt && <>{age(ageInDays(p.lastAt))} &middot; </>}
                     {p.name && <>{p.email} &middot; </>}
-                    {[p.orders && plural(p.orders, 'order'), p.messages && plural(p.messages, 'message'), p.reviews && plural(p.reviews, 'review'), p.restocks && plural(p.restocks, 'restock sign-up'), p.newsletter && 'on the email list']
+                    {[p.orders && plural(p.orders, 'order'), p.messages && plural(p.messages, 'message'), p.reviews && plural(p.reviews, 'review'), p.restocks && plural(p.restocks, 'restock sign-up'), p.bookings && plural(p.bookings, 'class booking'), p.newsletter && 'on the email list']
                       .filter(Boolean)
                       .join(', ') || 'Account only'}
                   </span>

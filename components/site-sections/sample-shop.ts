@@ -146,6 +146,7 @@ export function sampleShopData(key: string, brand: string): ShopData {
             price,
             images: [`/templates/photos/${photo}.webp`],
             finishes: [],
+            optionNames: { first: '', second: '' },
             sizes: [],
             personalization: null,
             stock: { kind: 'in-stock', qty: 10 },

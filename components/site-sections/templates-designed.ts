@@ -330,6 +330,28 @@ export const DESIGNED: DesignedTemplate[] = [
       sec('gig-cta', 'cta', { title: 'Tickets go fast', text: 'Capacity is 150. No tickets on the door once we sell out.', primary: link('Get tickets', '/custom#form'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
     ],
   },
+  {
+    // A school booster club (ag, FFA, 4-H, band, a team): what the money pays for, the year's
+    // fundraisers, the fair auction, ways to give, and an open invitation to the next meeting.
+    // Gifts go through whatever the club already uses (a donation page, a sponsor form): the buttons link out.
+    key: 'boosters',
+    label: 'Booster club',
+    category: 'events',
+    sample: 'Cedar Valley Ag Boosters',
+    description: 'Proud and plain-spoken: what your support pays for, the year’s fundraisers, ways to give, the next meeting.',
+    look: look('ink', 'bold', 'soft', '#E8B931'),
+    build: (name) => [
+      sec('boost-hero', 'hero', { eyebrow: 'Supporting the ag program', title: name, text: 'Parents, alumni and neighbors raising money so students can raise animals, show at the fair and learn to lead.', primary: link('Give', '#boost-give-title'), secondary: link('This year’s events', '#boost-dates-title'), image: ph('ag-sheep-barn'), imageAlt: 'Sheep looking out from a barn' }, { photo: 'behind', imageSide: 'right', height: 'L', align: 'left', tone: 'plain', spacing: 'M' }),
+      sec('boost-pays', 'features', { title: 'What your support pays for', numbered: false, items: [item('Fair projects', 'Feed, pens and entry fees for animals raised by students.', 'ag-calf'), item('Contests and conferences', 'Travel and entry for judging teams and leadership events.', 'ag-ewe'), item('Scholarships', 'Help for seniors going on to college or a trade.', 'ag-wheat'), item('The school farm', 'Seed, tools and repairs for the land students work.', 'ag-fields')] }, { columns: '4', ratio: 'portrait', rhythm: 'even', align: 'left', tone: 'plain', spacing: 'L' }),
+      sec('boost-dates', 'features', { title: 'This year', numbered: false, items: [item('Fall fruit and nut sale', 'Say when orders open and when they arrive.'), item('Back to School Night', 'Say what is on the grill and what it costs.'), item('Fair and auction', 'Say when the fair runs and when students sell.'), item('Awards banquet', 'Say the date, the place and how to get tickets.')] }, { columns: '4', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'L' }),
+      sec('boost-fair', 'imageText', { title: 'At the fair', lede: 'A year of early mornings, sold in a few minutes.', body: 'Say when the junior livestock auction is, how a business can bid or add on to a sale, and what a buyer gets: the meat, a thank-you and their name on the banner.', link: link('Ask about buying', '/custom#form'), image: ph('ag-fair-night'), imageAlt: 'A fair ride lit up at night' }, { imageSide: 'right', ratio: 'landscape', valign: 'center', tone: 'soft', spacing: 'L' }),
+      sec('boost-give', 'priceList', { title: 'Ways to give', intro: 'Every gift stays with the program. Pick a level, or give any amount.', items: [{ heading: 'Members', name: 'Friend', text: 'A thank-you in the newsletter.', price: '$25' }, { heading: '', name: 'Family', text: 'A booster membership for your household.', price: '$50' }, { heading: 'Sponsors', name: 'Barn sponsor', text: 'Your business on the banner at the fair.', price: '$250' }, { heading: '', name: 'Gold sponsor', text: 'The banner, the banquet program and this page.', price: '$500' }], note: 'Say whether gifts are tax deductible and who to make checks out to.' }, { columns: '2', width: 'wide', align: 'left', tone: 'plain', spacing: 'L' }),
+      sec('boost-buttons', 'buttons', { items: [{ link: link('Give online', '/custom#form'), style: 'solid' }, { link: link('Become a sponsor', '/custom#form'), style: 'outline' }], place: 'center' }, { width: 'wide', tone: 'plain', spacing: 'S' }),
+      sec('boost-quote', 'quote', { text: 'The boosters bought my first feed. Four years later I sold my steer at the fair.', cite: 'A former member', primary: link(), secondary: link() }, { textSize: 'M', align: 'center', tone: 'soft', spacing: 'L' }),
+      sec('boost-gallery', 'gallery', { title: 'Around the program', photos: [shot('ag-pigs'), shot('ag-lambs'), shot('ag-pumpkins'), shot('ag-ferris')] }, { columns: '4', ratio: 'square', width: 'wide', tone: 'plain', spacing: 'M' }),
+      sec('boost-cta', 'cta', { title: 'Come to a meeting', text: 'Boosters meet once a month. Parents, alumni and neighbors are all welcome.', primary: link('Get in touch', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+    ],
+  },
 ];
 
 export function designedDoc(t: DesignedTemplate, name: string): PageDoc {

@@ -41,7 +41,7 @@ describe('client wiring', () => {
     expect(read('app/login/LoginClient.tsx')).toMatch(/maxLength=\{128\}/);
   });
   it('privacy page tells users about shared-network blocking', () => {
-    expect(read('app/privacy/page.tsx')).toMatch(/share one network/);
+    expect(read('components/policies/PrivacyBody.tsx')).toMatch(/share one network/);
   });
 });
 

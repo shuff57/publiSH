@@ -10,17 +10,20 @@ import type { Metadata } from 'next';
 import { firstPhoto, pageMetadata } from './page-meta';
 import type { Menu, MenuView } from './catalog-types';
 import type { PublicReview, Rating } from './guest-book';
-import { defaultDoc, isPageKey, isStarterKey, PAGE_INFO, starterDoc, type PageKey } from '@/components/site-sections/defaults';
+import { defaultDoc, isPageKey, isStarterKey, PAGE_INFO, pageInfo, starterDoc, type PageKey } from '@/components/site-sections/defaults';
 import { isTemplateKey, templateDoc } from '@/components/site-sections/templates';
 import type { MakerPage } from './catalog-types';
-import { site } from './site';
+import { site, siteTimeZone } from './site';
 import { shopWords } from './shop-words';
+import { listPublicClasses } from './classes';
+import { formatWhen } from './zoned-time';
+import { formatPrice } from './utils';
 
 /** A built-in page before the owner changes it. Home is the site's starting template, if it has one. */
 function builtInDoc(key: PageKey, maker: MakerPage): PageDoc {
   const s = site();
   if (key === 'home' && isTemplateKey(s.homeTemplate)) return templateDoc(s.homeTemplate, s.name);
-  return defaultDoc(key, maker, s.shopWords !== 'menu');
+  return defaultDoc(key, maker, s.shopWords !== 'menu', shopWords(s));
 }
 
 export interface ShopData {
@@ -40,6 +43,20 @@ export interface ShopData {
   sample?: boolean;
   /** The line under the current menu card, from the site's shop words (none when missing). */
   sign?: string;
+  /** Classes open for booking (the Classes section; lib/classes.ts), soonest first. */
+  classes?: ClassCard[];
+}
+
+/** A class on the Classes section: dates are already written out on the site's clock. */
+export interface ClassCard {
+  slug: string;
+  name: string;
+  summary: string;
+  image: string;
+  price: string;
+  kind: 'class' | 'course';
+  when: string;
+  full: boolean;
 }
 
 const NEEDS_VIEW = new Set(['menuHero', 'menuCard', 'pieceGallery', 'products']);
@@ -71,7 +88,7 @@ export const SHAREABLE_PAGES = new Set<string>(['home', 'maker', 'custom', 'menu
 
 export async function getPageInfo(db: D1Database, key: string): Promise<PageInfo | null> {
   if (isPageKey(key)) {
-    const b = PAGE_INFO[key];
+    const b = pageInfo(key, shopWords(site()));
     const shareable = SHAREABLE_PAGES.has(key);
     const share = shareable ? await getPageShare(db, key) : { description: '', shareImage: '' };
     return { key, name: b.name, path: b.path, kind: b.kind, core: b.core, custom: false, offline: false, shareable, ...share };
@@ -136,7 +153,23 @@ export async function loadShopData(db: D1Database, types?: Set<string>): Promise
     past: menus.filter((m) => m.status === 'past'),
     brand: site().name,
     sign: shopWords(site()).sign,
+    ...(site().classes && has('classes') ? { classes: await classCards(db) } : {}),
   };
+}
+
+async function classCards(db: D1Database): Promise<ClassCard[]> {
+  const tz = siteTimeZone();
+  const list = await listPublicClasses(db).catch(() => []);
+  return list.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    summary: c.summary,
+    image: c.image,
+    price: c.priceCents ? formatPrice(c.priceCents / 100) : 'Free',
+    kind: c.kind,
+    when: c.dates[0] ? `${c.kind === 'course' ? `${c.dates.length} dates, from ` : ''}${formatWhen(c.dates[0].startsAt, tz)}` : '',
+    full: c.kind === 'course' ? c.courseLeft === 0 : c.dates.every((d) => d.left === 0),
+  }));
 }
 
 export function typesOf(doc: PageDoc): Set<string> {

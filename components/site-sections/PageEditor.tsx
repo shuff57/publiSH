@@ -8,6 +8,7 @@ import {
   ClockCounterClockwise,
   Columns,
   Cube,
+  CalendarBlank,
   ClipboardText,
   CursorClick,
   EnvelopeOpen,
@@ -17,9 +18,11 @@ import {
   GearSix,
   Image as ImageIcon,
   ArrowsVertical,
+  LinkSimple,
   List,
   ListBullets,
   MapTrifold,
+  Barn,
   Megaphone,
   Minus,
   Palette,
@@ -49,16 +52,16 @@ import MenusForm from '@/components/admin-ui/MenusForm';
 import NewPageForm from '@/components/admin-ui/NewPageForm';
 import { slugFromTitle } from '@/lib/page-slugs';
 import { SECTION_DEFS } from './defs';
-import { pageChecks } from './checks';
-import { SITE_LINKS } from './links';
+import { pageChecks, type BusinessForChecks } from './checks';
 import styles from './PageEditor.module.css';
 import { fillPage, profileProgress, type SiteProfile } from '@/lib/site-profile';
 import { validateDoc } from '@/lib/builder/validate';
 import { IMAGE_URL } from '@/lib/catalog-validate';
+import { useSite } from '@/components/SiteProvider';
 
 /** Photos in the page editor use the shop's own uploader (phone camera, resizing, R2). */
-function ImageField({ value, onChange, folder }: ImageFieldProps) {
-  return <PhotoPicker value={value ? [value] : []} onChange={(urls) => onChange(urls[0] ?? '')} folder={folder} single />;
+function ImageField({ value, onChange, folder, onPick }: ImageFieldProps) {
+  return <PhotoPicker value={value ? [value] : []} onChange={(urls) => onChange(urls[0] ?? '')} folder={folder} single onLibraryPick={onPick} />;
 }
 
 const TILE_ICONS: Record<string, Icon> = {
@@ -73,15 +76,18 @@ const TILE_ICONS: Record<string, Icon> = {
   reviews: Star,
   priceList: Tag,
   hours: Clock,
+  classes: CalendarBlank,
   newsletter: EnvelopeOpen,
   'features:people': UsersThree,
   'features:logos': Handshake,
   cta: Megaphone,
   contact: EnvelopeSimple,
   buttons: CursorClick,
+  linkList: LinkSimple,
   photo: ImageIcon,
   divider: Minus,
   map: MapTrifold,
+  scene: Barn,
   spacer: ArrowsVertical,
   menuHero: Sparkle,
   menuCard: ListBullets,
@@ -107,6 +113,8 @@ export interface PageEditorInfo {
   shareImage: string;
   /** A custom page that is in the header menu. */
   inHeader: boolean;
+  /** Home only: the Get started answers its business details fall back to, for Checks (checks.ts). */
+  business?: BusinessForChecks;
 }
 
 export interface PageListItem {
@@ -128,6 +136,8 @@ type Props = Omit<
 > & {
   info: PageEditorInfo;
   ownPages: { href: string; label: string }[];
+  /** The site's own pages in its words (links.ts siteLinks), offered in link fields. */
+  siteLinks: { href: string; label: string }[];
   pageList: PageList;
   /** The site style visitors see now (the Style panel starts from it). */
   siteTheme: SiteTheme;
@@ -411,10 +421,11 @@ function StylePanel({ ctx, siteTheme }: { ctx: PanelContext; siteTheme: SiteThem
 }
 
 /** 4U3D's page editor: the builder's Editor with this site's sections, uploader, pages, style and menus. */
-export default function PageEditor({ info: start, ownPages, pageList, siteTheme: startTheme, menus: startMenus, menuPages, answers, ...props }: Props) {
+export default function PageEditor({ info: start, ownPages, siteLinks, pageList, siteTheme: startTheme, menus: startMenus, menuPages, answers, ...props }: Props) {
   const [info, setInfo] = useState(start);
   const [published, setPublished] = useState(!!props.initial.published);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const hasClasses = !!useSite().classes;
   // The live site style: a published look becomes it.
   const [siteTheme, setSiteTheme] = useState(startTheme);
   const [menus, setMenus] = useState(startMenus);
@@ -482,6 +493,12 @@ export default function PageEditor({ info: start, ownPages, pageList, siteTheme:
     },
   ];
 
+  // The Classes section is offered only on sites with classes switched on (lib/sites.ts classes).
+  // A page that already has one keeps it editable.
+  const usesClasses = [props.initial.draft, props.initial.published].some((d) => d?.sections.some((x) => x.type === 'classes'));
+  // One object for the editor's whole life: the editor keys its effects on it.
+  const [defs] = useState(() => (hasClasses || usesClasses ? SECTION_DEFS : Object.fromEntries(Object.entries(SECTION_DEFS).filter(([k]) => k !== 'classes'))));
+
   return (
     <>
       <Editor
@@ -489,9 +506,9 @@ export default function PageEditor({ info: start, ownPages, pageList, siteTheme:
         pageName={info.name}
         pagePath={info.path}
         notLive={info.custom}
-        defs={SECTION_DEFS}
+        defs={defs}
         ImageField={ImageField}
-        linkSuggestions={[...SITE_LINKS, ...ownPages]}
+        linkSuggestions={[...siteLinks, ...ownPages]}
         onPublished={(doc) => {
           setPublished(true);
           const t = doc.look ? validateTheme(doc.look) : null;
@@ -503,7 +520,7 @@ export default function PageEditor({ info: start, ownPages, pageList, siteTheme:
         panels={panels}
         titlePanel="pages"
         contextRef={ctxRef}
-        checks={(d) => pageChecks(d, info.shareable ? { description: info.description, shareImage: info.shareImage, openSettings: () => setSettingsOpen(true) } : undefined)}
+        checks={(d) => pageChecks(d, info.shareable ? { description: info.description, shareImage: info.shareImage, openSettings: () => setSettingsOpen(true) } : undefined, info.business)}
         moreItems={info.shareable ? [{ label: 'Page settings', icon: <GearSix size={16} aria-hidden="true" />, onSelect: () => setSettingsOpen(true) }] : undefined}
       />
       {info.shareable && (

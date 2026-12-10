@@ -1,3 +1,4 @@
+import { hasOrderPolicies } from '@/lib/legal';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/config';
@@ -36,6 +37,7 @@ const NAV: { href: string; label: string; badge?: number; badgeLabel?: string }[
   { href: '/admin/reviews', label: 'Reviews' },
   { href: '/admin/pages', label: 'Pages' },
   { href: '/admin/settings', label: 'Settings' },
+  { href: '/admin/policies', label: 'Policies' },
   { href: '/admin/privacy-requests', label: 'Privacy' },
   { href: '/admin/help', label: 'Help' },
   { href: '/admin/whats-new', label: 'What’s new' },
@@ -71,7 +73,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Its still wordmark if it has one (a logo may be animated), else its logo, else its name.
   const mark = s.wordmark ?? s.logo;
   // A new site's preview starts with Get started (the client's checklist and questions).
-  const nav = isOpenPreview() ? [{ href: '/admin/get-started', label: 'Get started' }, ...NAV] : NAV;
+  // Discounts only where buyers check out (a site that takes orders by message has no checkout).
+  const shopNav = hasOrderPolicies() ? [...NAV.slice(0, 3), { href: '/admin/discounts', label: 'Discounts' }, ...NAV.slice(3)] : NAV;
+  const at = shopNav.findIndex((n) => n.href === '/admin/contacts') + 1;
+  const base = site().classes ? [...shopNav.slice(0, at), { href: '/admin/classes', label: 'Classes' }, ...shopNav.slice(at)] : shopNav;
+  const nav = isOpenPreview() ? [{ href: '/admin/get-started', label: 'Get started' }, ...base] : base;
   const navFull = nav.map((n) =>
     n.href === '/admin/orders'
       ? { ...n, badge: unshipped, badgeLabel: `${unshipped} unshipped` }
@@ -84,7 +90,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className={styles.shell}>
       {/* Built only from the fixed palette, font and shape lists (lib/site-theme.ts). */}
       <style dangerouslySetInnerHTML={{ __html: themeCss(ADMIN_THEME, `.${styles.shell}`) }} />
-      <header className={styles.header}>
+      {/* How many links the top menu holds: a longer menu switches to the menu button on wider screens
+          (admin-layout.module.css), so the page never scrolls sideways. */}
+      <header className={styles.header} data-nav={Math.min(15, Math.max(12, navFull.length))}>
         <div className={styles.brandRow}>
           <AdminMobileMenu nav={navFull} />
           <Link href="/admin" className={styles.brand} aria-label={`${s.name} admin, on publiSH`}>

@@ -220,6 +220,19 @@
   .nav { display: none; }
   .mobileMenuBtn { display: flex; }
 }
+/* Each link past twelve needs about 90px more before the full menu fits (measured at 13: 1350px). */
+@media (max-width: 1360px) {
+  .header[data-nav='13'] .nav { display: none; }
+  .header[data-nav='13'] .mobileMenuBtn { display: flex; }
+}
+@media (max-width: 1450px) {
+  .header[data-nav='14'] .nav { display: none; }
+  .header[data-nav='14'] .mobileMenuBtn { display: flex; }
+}
+@media (max-width: 1540px) {
+  .header[data-nav='15'] .nav { display: none; }
+  .header[data-nav='15'] .mobileMenuBtn { display: flex; }
+}
 
 @media (max-width: 767px) {
   .header {

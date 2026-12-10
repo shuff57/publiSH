@@ -196,6 +196,14 @@ run_worker_first = ["/favicon.ico"]
 SITE = "showcase"
 SHOP_ENV = "showcase"
 NEXT_PUBLIC_SITE_URL = "https://publish.lefthanddev.com"
+# Seals client preview passwords so this board can show them again (lib/preview-login.ts). Public by design;
+# the private half is the secret PREVIEW_LOGIN_KEY on this Worker only.
+PREVIEW_LOGIN_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwuPCKGebcMUs01DlGVPi4aUS2Nr+GBmBgqO4ETO7DQQ5awyp2j5rQyovy/ikttOefXfMCpmrYxcu+6bU9SnLhjtl41083P7RhzbUjQ58efP2tFlUGZTtD3lDJOdKkIYM9OFgLy1SiHNUj8e9YWWjKhWlYV45QbIac29tpRNMOYst+LfspbOroQahu6MmeA35E1DuNDe7MO7FWhK1SaFgOV99a7hve51DwbViuLT+8ET4ZzU7I/Yix6J9oBzIkMu17lK1+vHa9gQ/ncZ2qa5oQgz4L9y4/n9dfC3eGooxVJz9l8v2YpkYBesX23e3ZitNY6Kj/Pxn9tL2UnbnPMXRTwIDAQAB"
+
+# Email to the owner when someone sends the invite form (lib/email/send.ts sendJoinRequestAlert). Takes effect on
+# the next deploy of this Worker.
+[[env.showcase.send_email]]
+name = "EMAIL"
 
 # Created 2026-12-05 (wrangler d1 create publish-demo --location wnam).
 [[env.showcase.d1_databases]]
@@ -229,6 +237,12 @@ run_worker_first = ["/favicon.ico"]
 SITE = "showcase"
 SHOP_ENV = "staging"
 NEXT_PUBLIC_SITE_URL = "https://publish-staging.your-account.workers.dev"
+# Seals client preview passwords so this board can show them again (lib/preview-login.ts). Public by design;
+# the private half is the secret PREVIEW_LOGIN_KEY on this Worker only.
+PREVIEW_LOGIN_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqr8QNjB2ObZL77LyDzlIB6KyqMKljKTtsKA04Y01A5pTKWM4Ww0rf/KMgDllGjHhfWYRvt2kDfSFA4abM+lirg8gHH6qbFpIEx2NvANoiYg67Oq0aIjKllcTIOAfGNYAXfCczxUu3SV+bD1k0RGOt+VfC2Pr1elqY/TPxRuHqbRXHFhEyw2uQMqAnbx81mSQ+53OD/xFtgk6Kx0M3OgHAHPWnWmzarMKqrTNV9wdzd1sfY5b1PMe6T0RMSAyQzMkO09ozM3oHlkbYVw3QhLiKvHJ7UrwPYk8Lm+thoNs/T6CqHVbigPXKpgDb0S67n5LSyTQ1CHSqFrC2cLYxxMUSwIDAQAB"
+
+[[env.showcase-stage.send_email]]
+name = "EMAIL"
 
 # Created 2026-12-08 (wrangler d1 create publish-staging --location wnam).
 [[env.showcase-stage.d1_databases]]

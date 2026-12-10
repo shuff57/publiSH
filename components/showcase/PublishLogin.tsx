@@ -116,7 +116,7 @@ export default function PublishLogin({
             )}
             {passwordLogin && (
               <>
-                <p className={styles.note}>Or, for a little longer, with your site’s email and password:</p>
+                <p className={styles.note}>Or with your site’s email and password:</p>
                 <form onSubmit={submit}>
                   <div className={styles.row}>
                     <label htmlFor="email" className="form-label">Email</label>

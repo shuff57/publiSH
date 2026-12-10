@@ -16,6 +16,8 @@ import type { Piece } from '@/lib/catalog-types';
 import { menuPrice } from '@/lib/format';
 import { embedUrl, parseVideo } from '@/lib/video';
 import { parsePin } from '@/lib/map';
+import { NEW_AREA, parseArea, type Area } from '@/lib/builder/area';
+import SceneEdit from './SceneEdit';
 import type { ShopData } from '@/lib/site-pages';
 import { HEADING_FIELD, OWNS_H1 } from './defs';
 import type { PageCtx } from './context';
@@ -167,6 +169,77 @@ function Hero({ sec, level, editing }: Props) {
             {video && <HeroVideo src={video} poster={image} focus={focusOf(sec.content)} />}
           </div>
         )}
+      </div>
+    </Frame>
+  );
+}
+
+// ── Scene: a picture people click to get around (docs/scene-section-design.md) ─────────────────
+
+/** The section's Picture shape as a CSS aspect ratio: the frame keeps the picture's own shape, so spots stay put. */
+const SCENE_SHAPE: Record<string, string> = { '16:9': '16 / 9', '3:2': '3 / 2', '4:3': '4 / 3', '21:9': '21 / 9' };
+/** The same shape as one number, for fitting the whole picture on the screen (sections.module.css .sceneStage). */
+const SCENE_AR: Record<string, number> = { '16:9': 16 / 9, '3:2': 3 / 2, '4:3': 4 / 3, '21:9': 21 / 9 };
+
+function Scene({ sec, level, editing }: Props) {
+  const title = str(sec, 'title');
+  const image = str(sec, 'image');
+  const video = str(sec, 'video');
+  if (!image && !editing) return null;
+  const spots = list(sec, 'spots')
+    .map((sp, i) => ({ n: i + 1, link: (sp.link as LinkValue | undefined) ?? { label: '', href: '' }, area: parseArea(sp.area) }))
+    .filter((sp) => sp.area && sp.link.label && sp.link.href);
+  const always = sec.content.labels === 'always';
+  const shape = SCENE_SHAPE[str(sec, 'shape')] ? str(sec, 'shape') : '16:9';
+  return (
+    <Frame sec={sec}>
+      {/* "Not shown" keeps the heading for screen readers and search engines (and in the editor, to type it). */}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.sceneHead, sec.content.heading === 'hidden' && !editing && 'sr-only')} />}
+      <div className={cx(s.scene, always && s.sceneAlways)}>
+        <div className={s.sceneStage} style={{ aspectRatio: SCENE_SHAPE[shape], ['--ar' as string]: SCENE_AR[shape] }}>
+          {image ? (
+            <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" />
+          ) : (
+            <p className={s.empty}>Add the picture in the panel on the right.</p>
+          )}
+          {image && video && <HeroVideo src={video} poster={image} />}
+          {editing && (
+            <SceneEdit
+              sid={sec.id}
+              spots={list(sec, 'spots').map((sp, index) => ({
+                index,
+                label: ((sp.link as LinkValue | undefined)?.label ?? '').trim(),
+                // A spot just added in the panel has no place yet: it starts in the middle, as it will be saved.
+                area: parseArea(sp.area) ?? (parseArea(NEW_AREA) as Area),
+              }))}
+            />
+          )}
+          {!editing && spots.map(({ n, link, area }) => {
+            const a = area as NonNullable<typeof area>;
+            return (
+              <Link
+                key={n}
+                href={link.href}
+                className={cx(s.spot, a.y < 14 && s.spotBelow)}
+                style={{ ['--x' as string]: `${a.x}%`, ['--y' as string]: `${a.y}%`, ['--w' as string]: `${a.w}%`, ['--h' as string]: `${a.h}%`, ['--px' as string]: `${a.px}%`, ['--py' as string]: `${a.py}%` }}
+              >
+                <span className={s.spotPin} aria-hidden="true">{n}</span>
+                <span className={s.spotLabel}>{link.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+        {/* The same links as a plain list, for phones (where nothing hovers) and anyone who would rather read. */}
+        <ol className={s.sceneList} aria-hidden="true">
+          {spots.map(({ n, link }) => (
+            <li key={n}>
+              <Link href={link.href} tabIndex={-1}>
+                <span className={s.sceneNum} aria-hidden="true">{n}</span>
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ol>
       </div>
     </Frame>
   );
@@ -377,8 +450,9 @@ function PriceList({ sec, level, editing }: Props) {
 function Newsletter({ sec, level, editing }: Props) {
   const title = str(sec, 'title');
   const text = str(sec, 'text');
+  // One per page (defs.ts maxPerPage), so a link to #newsletter (the Links starter) can reach it.
   return (
-    <Frame sec={sec}>
+    <Frame sec={sec} id="newsletter">
       <div className={s.signupBox}>
         {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.signupTitle)} />}
         {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.signupText} placeholder="What you will send, and how often" />}
@@ -585,6 +659,27 @@ function ButtonRow({ sec, editing }: Props) {
           </Link>
         ))}
       </div>
+    </Frame>
+  );
+}
+
+/** Link list: big buttons one under another (a links page for a social bio). */
+function LinkList({ sec, editing }: Props) {
+  const shown = list(sec, 'items')
+    .map((it, i) => ({ i, l: (it.link as LinkValue | undefined) ?? { label: '', href: '' } }))
+    .filter(({ l }) => (l.label && l.href) || editing);
+  if (!shown.length) return editing ? <Empty sec={sec} editing>Give each link words and an address in the panel on the right.</Empty> : null;
+  return (
+    <Frame sec={sec}>
+      <ul className={s.linkList}>
+        {shown.map(({ i, l }) => (
+          <li key={i} data-item={`items.${i}`}>
+            <Link href={l.href || '#'} className={cx('btn', s.linkListBtn)}>
+              <Editable sid={sec.id} path={`items.${i}.link.label`} value={l.label} placeholder="Button words" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Frame>
   );
 }
@@ -828,6 +923,49 @@ function Products({ sec, shop, level, editing }: Props) {
   );
 }
 
+function ClassesSection({ sec, shop, level, editing }: Props) {
+  const list = shop.classes ?? [];
+  if (!list.length) return <Empty sec={sec} editing={editing}>Classes you add in Admin → Classes show here, with their next date.</Empty>;
+  const title = str(sec, 'title');
+  const intro = str(sec, 'intro');
+  const all = str(sec, 'linkLabel');
+  const ratio = RATIO_CSS[sec.layout.ratio ?? 'landscape'];
+  const n = Number(sec.layout.columns ?? '3');
+  return (
+    <Frame sec={sec}>
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.priceTitle)} />}
+      {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.priceIntro} placeholder="Text under the heading (optional)" />}
+      <ul className={s.features} data-cols={sec.layout.columns ?? '3'}>
+        {list.map((c, i) => {
+          const inner = (
+            <>
+              <Photo src={c.image} alt="" ratio={ratio} sizes={`(max-width: 860px) 100vw, ${Math.round(100 / n)}vw`} />
+              <h3 className={cx(s.featureTitle, s.featureTitleImg)}>{c.name}</h3>
+              {c.summary && <p className={s.featureText}>{c.summary}</p>}
+              <p className={s.classMeta}>
+                {c.when} · {c.price}
+                {c.full ? ' · Full' : ''}
+              </p>
+            </>
+          );
+          return (
+            <li key={c.slug} style={{ ['--k' as string]: i % n }}>
+              {shop.sample || editing ? <div className={s.classCard}>{inner}</div> : <Link href={`/classes/${c.slug}`} className={s.classCard}>{inner}</Link>}
+            </li>
+          );
+        })}
+      </ul>
+      {(all || editing) && (
+        <p style={{ marginTop: 28 }}>
+          <Link href="/classes" className={s.textLink}>
+            <Editable sid={sec.id} path="linkLabel" value={all} placeholder="Link to all classes" /> <ArrowRight size={16} weight="light" aria-hidden="true" />
+          </Link>
+        </p>
+      )}
+    </Frame>
+  );
+}
+
 function GuestBook({ sec, shop, level, editing }: Props) {
   const quotes = shop.quotes.slice(0, Number(str(sec, 'count') || 3));
   if (!quotes.length && shop.shop.count === 0) {
@@ -902,9 +1040,11 @@ export const RENDERERS: Record<string, (p: Props) => React.ReactNode> = {
   features: Features,
   gallery: Gallery,
   buttons: ButtonRow,
+  linkList: LinkList,
   photo: OnePhoto,
   divider: Divider,
   map: MapSection,
+  scene: Scene,
   video: Video,
   quote: Quote,
   faq: Faq,
@@ -920,6 +1060,7 @@ export const RENDERERS: Record<string, (p: Props) => React.ReactNode> = {
   pieceGallery: PieceGallery,
   products: Products,
   guestBook: GuestBook,
+  classes: ClassesSection,
   pastMenus: PastMenus,
   core: (p: PartProps) => Core(p),
   pieceMain: (p: PartProps) => PieceMain(p),

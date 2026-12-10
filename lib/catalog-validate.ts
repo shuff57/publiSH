@@ -1,7 +1,7 @@
 // Validation for what the admin forms send. The admin is trusted, but the API still
 // checks shapes and limits so a bad request cannot store something the shop pages
 // cannot render.
-import { type Finish, type MenuStatus, type Personalization, type SizeOption, type Stock } from './catalog-types';
+import { type Finish, type MenuStatus, type OptionNames, type Personalization, type SizeOption, type Stock } from './catalog-types';
 
 export interface PieceInput {
   name: string;
@@ -15,6 +15,8 @@ export interface PieceInput {
   images: string[];
   finishes: Finish[];
   sizes: SizeOption[];
+  /** Missing: the defaults (Finish, Size). */
+  optionNames?: OptionNames;
   personalization: Personalization | null;
   stock: Stock;
   visible: boolean;
@@ -99,12 +101,18 @@ export function validatePiece(body: unknown): Result<PieceInput> {
       if (typeof u !== 'string' || !IMAGE_URL.test(u)) throw new Invalid('A photo link is not valid. Upload it again.');
       return u;
     });
+    const names = obj(b.optionNames ?? {}, 'Choice names');
+    const optionNames = { first: text(names.first, 'Name of the first choice', 30), second: text(names.second, 'Name of the second choice', 30) };
+    const first = optionNames.first || 'Finish';
     const finishes = list(b.finishes, 'Finishes', 12).map((f, i) => {
-      const o = obj(f, `Finish ${i + 1}`);
-      const hex = text(o.hex, `Finish ${i + 1} color`, 7, true);
-      if (!HEX.test(hex)) throw new Invalid(`Finish ${i + 1} color is not a color.`);
-      return { name: text(o.name, `Finish ${i + 1} name`, 40, true), hex };
+      const o = obj(f, `${first} ${i + 1}`);
+      // A choice without a colour (a scent) has no swatch.
+      const hex = text(o.hex, `${first} ${i + 1} color`, 7);
+      if (hex && !HEX.test(hex)) throw new Invalid(`${first} ${i + 1} color is not a color.`);
+      const priceDelta = money(o.priceDelta ?? 0, `${first} ${i + 1} extra price`);
+      return { name: text(o.name, `${first} ${i + 1} name`, 40, true), hex, ...(priceDelta ? { priceDelta } : {}) };
     });
+    if (new Set(finishes.map((f) => f.name.toLowerCase())).size !== finishes.length) throw new Invalid(`Two ${first.toLowerCase()} choices have the same name.`);
     const sizes = list(b.sizes, 'Sizes', 8).map((x, i) => {
       const o = obj(x, `Size ${i + 1}`);
       const note = text(o.note, `Size ${i + 1} note`, 30);
@@ -140,6 +148,7 @@ export function validatePiece(body: unknown): Result<PieceInput> {
         images,
         finishes,
         sizes,
+        optionNames,
         personalization,
         stock: stock(b.stock),
         visible: Boolean(b.visible),

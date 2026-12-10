@@ -57,6 +57,26 @@ test('pickup: pay with a card and no address', async ({ page }) => {
   expect(o).toEqual({ fulfillment: 'pickup', shipping_amount: 0 });
 });
 
+test('a discount code from a share link: 10% off, kept on the order, and Stripe charges the rest', async ({ page }) => {
+  const code = `E2E${Date.now() % 1_000_000}`;
+  stagingSql(`INSERT INTO discount_codes (code, kind, value, note) VALUES ('${code}', 'percent', 10, 'e2e')`);
+  await page.goto(`/?code=${code.toLowerCase()}`);
+  await addFixtureToCart(page);
+  await page.goto('/checkout?f=pickup');
+  await expect(page.getByText(`Code ${code}: 10% off`)).toBeVisible();
+  await page.locator('#co-name').fill('E2E Code');
+  const orderId = await payWithCard(page, buyerEmail('code'));
+  await waitPaid(orderId);
+  const { price } = fixture();
+  const off = Math.round(price * 100 * 0.1) / 100;
+  const [o] = stagingSql<{ discount_code: string; discount_amount: number; total_amount: number; tax_amount: number }>(
+    `SELECT discount_code, discount_amount, total_amount, tax_amount FROM orders WHERE id = ${orderId}`
+  );
+  expect(o.discount_code).toBe(code);
+  expect(o.discount_amount).toBeCloseTo(off, 2);
+  expect(o.total_amount).toBeCloseTo(price - off + (o.tax_amount ?? 0), 2);
+});
+
 test.describe('admin fulfils the orders', () => {
   test.use({ storageState: ADMIN_STATE });
 

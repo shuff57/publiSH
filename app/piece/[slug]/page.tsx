@@ -5,6 +5,10 @@ import { getPublicPiece } from '@/lib/catalog';
 import { auth } from '@/lib/auth/config';
 import { loadPieceCtx } from '@/lib/page-context';
 import BuiltPage from '@/components/site-sections/BuiltPage';
+import JsonLd from '@/components/JsonLd';
+import { productJsonLd } from '@/lib/structured-data';
+import { siteOrigin } from '@/lib/page-meta';
+import { site } from '@/lib/site';
 
 // Every piece page shares one layout, set in Admin → Pages → Piece pages (the page builder); each
 // piece fills it with its own photos, words and options.
@@ -27,5 +31,28 @@ export default async function PiecePage({ params }: { params: Promise<{ slug: st
   const session = await auth();
   const customerId = session?.user?.role === 'customer' && session.user.customerId ? Number(session.user.customerId) : null;
   const piece = await loadPieceCtx(db, found, customerId);
-  return <BuiltPage pageKey="piece" title={found.piece.name} ctx={{ piece }} />;
+  // Structured data for search engines (lib/structured-data.ts). A restaurant's dishes are not products.
+  const p = found.piece;
+  const product =
+    site().shopWords === 'food'
+      ? null
+      : productJsonLd({
+          name: p.name,
+          slug: p.slug,
+          short: p.short,
+          story: p.story,
+          price: p.price,
+          images: p.images,
+          available: piece.available,
+          madeToOrder: p.stock.kind === 'made-to-order',
+          retired: found.menu.status === 'past',
+          origin: siteOrigin(),
+          brand: site().name,
+        });
+  return (
+    <>
+      <JsonLd data={product} />
+      <BuiltPage pageKey="piece" title={found.piece.name} ctx={{ piece }} />
+    </>
+  );
 }

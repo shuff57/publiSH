@@ -34,10 +34,18 @@ export async function PUT(req: Request, ctx: Ctx) {
   const v = validateDoc(body.doc, SECTION_DEFS, { strict: true, isImageUrl: (u) => IMAGE_URL.test(u), kind: info.kind, look: checkLook });
   if (!v.ok) return fail(v.error);
   if (v.value.look) return fail('This draft also changes the site style. Publish it now, or choose Keep the current style, to schedule it.');
-  // A Home template of another kind of business also switches the privacy policy, which only Publish does.
+  // A Home template of another kind of business also switches the policy wording (or, once a pack is picked
+  // or locked, is remembered as the template's kind), which only Publish does.
   const kind = (body.doc as { policy?: unknown } | null)?.policy;
-  if (info.key === 'home' && isBusinessKind(kind) && kind !== (await getSitePolicy(db)).kind) {
-    return fail('This template also changes your privacy page’s wording. Publish it now instead of scheduling it.');
+  if (info.key === 'home' && isBusinessKind(kind)) {
+    const policy = await getSitePolicy(db);
+    if (kind !== (policy.pinned || policy.lock ? policy.templateKind ?? policy.kind : policy.kind)) {
+      return fail(
+        policy.pinned || policy.lock
+          ? 'This template is for another kind of business than your last published Home page. Publish it now instead of scheduling it.'
+          : 'This template also changes your policy pages’ wording. Publish it now instead of scheduling it.'
+      );
+    }
   }
   const at = new Date(when).toISOString();
   await scheduleDoc(db, info.key, v.value, at);

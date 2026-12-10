@@ -8,14 +8,19 @@ import { CartProvider } from '@/lib/cart';
 import { FONT_VARIABLE_CLASSES } from '@/lib/font-loaders';
 import { getD1 } from '@/lib/db';
 import { DEFAULT_MENUS, getSiteMenus } from '@/lib/site-menus';
-import { DEFAULT_THEME, getSiteTheme, paletteOf, themeCss } from '@/lib/site-theme';
+import { DEFAULT_THEME, getSiteTheme, paletteOf, themeCss, photoToneCss } from '@/lib/site-theme';
 import { siteDescription } from '@/lib/page-meta';
 import { SHOWCASE_THEME } from '@/lib/showcase';
 import { publicSite, site } from '@/lib/site';
 import SiteProvider from '@/components/SiteProvider';
 import PreviewGuard from '@/components/PreviewGuard';
 import { isOpenPreview, previewEmail, previewOff } from '@/lib/preview';
+import { notesOnHere } from '@/lib/preview-notes-store';
+import { previewHomes } from '@/lib/preview-home';
 import { CHUNK_RECOVERY_JS } from '@/lib/chunk-recovery';
+import { hasOrderPolicies } from '@/lib/legal';
+import DiscountLink from '@/components/DiscountLink';
+import { getSocialLinks, socialList } from '@/lib/social-links';
 
 // Every page shows the menus and the site style from Admin → Pages (D1, cached per isolate for
 // 15 seconds), so pages are rendered per request rather than built once.
@@ -73,22 +78,31 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     );
   }
   // A missing database (e.g. a bare `next start`) shows the built-in menus and look rather than no page.
-  const [menus, theme] = await Promise.all([
+  const [menus, theme, social] = await Promise.all([
     Promise.resolve()
       .then(() => getSiteMenus(getD1()))
       .catch(() => DEFAULT_MENUS),
     Promise.resolve()
       .then(() => getSiteTheme(getD1()))
       .catch(() => null),
+    Promise.resolve()
+      .then(() => getSocialLinks(getD1()))
+      .then((s) => socialList(s.links))
+      .catch(() => []),
   ]);
   const off = previewOff(site());
+  const tone = site().photoTone === 'moody';
   return (
     <html lang="en" className={FONT_VARIABLE_CLASSES}>
       {/* Built only from fixed lists and checked colours (lib/site-theme.ts), never from free text. */}
       <head>
         {/* Reloads once if a script file is missing just after a deploy (lib/chunk-recovery.ts). */}
         <script id="chunk-recovery" dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_JS }} />
-        {theme && <style id="site-theme" dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />}
+        {theme ? (
+          <style id="site-theme" dangerouslySetInnerHTML={{ __html: themeCss(theme, ':root', tone) }} />
+        ) : (
+          tone && <style id="site-theme" dangerouslySetInnerHTML={{ __html: photoToneCss() }} />
+        )}
       </head>
       <body>
         <a href="#main-content" className="skip-link">Skip to main content</a>
@@ -100,8 +114,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </HideOnAdmin>
             <main id="main-content" tabIndex={-1}>{children}</main>
             <HideOnAdmin>
-              <Footer studio={menus.footer} />
-              {off && <PreviewGuard off={off} name={site().name} login={previewEmail(site().key)} />}
+              <Footer studio={menus.footer} social={social} />
+              {/* A share link's ?code= is kept for checkout (Admin → Discounts). */}
+              {hasOrderPolicies() && <DiscountLink />}
+              {off && <PreviewGuard off={off} name={site().name} login={previewEmail(site().key)} notes={notesOnHere()} homes={previewHomes(site())} />}
             </HideOnAdmin>
           </CartProvider>
         </AuthProvider>

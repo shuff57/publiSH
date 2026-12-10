@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
-import { getPiecesForCheckout, getSettings } from '@/lib/catalog';
-import { priceLine, shippingFor, toCents, type Fulfillment } from '@/lib/checkout/pricing';
-import { privateLineOk } from '@/lib/private-listings';
+import { getSettings } from '@/lib/catalog';
+import { orderSums, type Fulfillment } from '@/lib/checkout/pricing';
+import { quoteLines } from '@/lib/checkout/quote-lines';
+import { evaluateCode } from '@/lib/discounts';
 import { calculateTax, getTaxSettings, pickupAddressComplete, type TaxAddress } from '@/lib/tax';
 import { limitByIp } from '@/lib/rate-limit';
 import { isSameOrigin } from '@/lib/same-origin';
@@ -26,15 +27,14 @@ export async function POST(req: Request) {
   const limited = await limitByIp(req, 'taxQuote');
   if (limited) return limited;
 
-  let body: { items?: { productId: number; qty: number; finish?: string; size?: string; text?: string; token?: string }[]; fulfillment?: string; address?: Partial<TaxAddress> };
+  let body: { items?: unknown; fulfillment?: string; address?: Partial<TaxAddress>; code?: unknown };
   try {
     body = await req.json();
   } catch {
     return bad('Invalid JSON body');
   }
   const fulfillment: Fulfillment = body.fulfillment === 'pickup' ? 'pickup' : 'ship';
-  const items = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
-  if (!items.length) return bad('Your cart is empty.');
+  const items = body.items;
 
   let address: TaxAddress;
   if (fulfillment === 'pickup') {
@@ -46,22 +46,15 @@ export async function POST(req: Request) {
     if (!address.line1 || !address.city || !address.state || !address.postal_code) return bad('Add a complete address.');
   }
 
-  const pieces = await getPiecesForCheckout(db, items.map((l) => Number(l.productId)));
-  const lines = [];
-  for (const l of items) {
-    const found = pieces.get(Number(l.productId));
-    const qty = Number(l.qty);
-    if (!found || !Number.isInteger(qty) || qty < 1 || qty > 99) return bad('A piece in your cart is no longer available.', 410);
-    const ok = found.privateToken
-      ? privateLineOk({ private_token: found.privateToken, private_expires_at: found.privateExpiresAt }, l.token)
-      : found.onCurrentMenu;
-    if (!ok) return bad('A piece in your cart is no longer available.', 410);
-    const priced = priceLine(found.piece, { finish: str(l.finish, 60), size: str(l.size, 60), text: str(l.text, 300) });
-    if (!priced.ok) return bad(priced.error);
-    lines.push({ amountCents: toCents(priced.unitPrice) * qty, reference: `piece-${found.piece.id}` });
-  }
-  const subtotalCents = lines.reduce((s, l) => s + l.amountCents, 0);
-  const shippingCents = toCents(shippingFor(subtotalCents / 100, fulfillment, await getSettings(db)));
+  const priced = await quoteLines(db, items);
+  if (!priced.ok) return bad(priced.error, priced.status);
+  // A discount code lowers what is taxed (and may make shipping free); an unusable code counts as none,
+  // since the checkout page only sends one it has already checked.
+  const lineCents = priced.lines.map((l) => l.amountCents);
+  const code = body.code ? await evaluateCode(db, body.code, { subtotalCents: lineCents.reduce((s, c) => s + c, 0) }) : null;
+  const sums = orderSums(lineCents, fulfillment, await getSettings(db), code?.ok ? code.applied : null);
+  const lines = priced.lines.map((l, i) => ({ ...l, amountCents: sums.taxableLines[i] }));
+  const shippingCents = sums.shippingCents;
   try {
     const q = await calculateTax(lines, shippingCents, address);
     return NextResponse.json<ApiResponse<TaxPreview>>({ success: true, data: { enabled: true, taxCents: q.taxCents } });

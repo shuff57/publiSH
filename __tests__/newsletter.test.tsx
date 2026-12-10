@@ -19,7 +19,7 @@ const { deleteDataByEmail } = await import('@/lib/account-deletion');
 const { default: PrivacyPage } = await import('@/app/privacy/page');
 const { POST: signup } = await import('@/app/api/newsletter/route');
 const { setSiteKey } = await import('@/lib/site');
-const { policyUpdated } = await import('@/lib/privacy-kinds');
+const { MAKER_WORDING, policyUpdated } = await import('@/lib/privacy-kinds');
 
 const db = () => d1(sqlite);
 const ago = (sql: string) => sqlite.exec(sql);
@@ -138,7 +138,7 @@ describe('around the list', () => {
 
 describe('the privacy policy', () => {
   const text = async () => {
-    const el = (await PrivacyPage()) as ReactElement<{ children: ReactElement }>;
+    const el = (await PrivacyPage({})) as ReactElement<{ children: ReactElement }>;
     return renderToStaticMarkup(el.props.children).replace(/<[^>]+>/g, '').replace(/&rsquo;/g, '’');
   };
   const publishWith = (hidden: boolean) =>
@@ -163,8 +163,8 @@ describe('the privacy policy', () => {
     expect(t).toContain('An email service: only if you join our email list. We may use one to send the emails; it gets your address only for that.');
     expect(t).toContain('your place on our email list');
     // Dated the day the list appeared, unless the words themselves are newer.
-    expect(t).toContain(`Last updated ${policyUpdated('shops', null, today)}`);
-    expect(policyUpdated('shops', null, '2027-03-04')).toBe('March 4, 2027');
+    expect(t).toContain(`Last updated ${policyUpdated(MAKER_WORDING, null, today)}`);
+    expect(policyUpdated(MAKER_WORDING, null, '2027-03-04')).toBe('March 4, 2027');
 
     // The sign-up comes off the page, but someone is still on the list: the part stays.
     const a = await join('ana@example.com');

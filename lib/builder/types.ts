@@ -88,6 +88,8 @@ export type FieldDef =
   | (FieldBase & { kind: 'select'; options: { value: string; label: string }[] })
   /** A place on a map: "lat lng zoom" (lib/map.ts), found by searching or by dragging the pin. */
   | (FieldBase & { kind: 'geo'; required?: boolean })
+  /** A box on a Scene picture, in percent, with its phone pin: "x y w h [px py]" (lib/builder/area.ts). */
+  | (FieldBase & { kind: 'area' })
   | (FieldBase & { kind: 'list'; itemLabel: string; min: number; max: number; fields: FieldDef[] });
 
 // ── Layout presets ───────────────────────────────────────────────────────────────────────────

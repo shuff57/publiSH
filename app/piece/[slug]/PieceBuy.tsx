@@ -7,7 +7,7 @@ import { useCart } from '@/lib/cart';
 import { useSite } from '@/components/SiteProvider';
 import { menuPrice } from '@/lib/format';
 import { maxOrderQty } from '@/lib/catalog-format';
-import type { Piece } from '@/lib/catalog-types';
+import { optionName, type Piece } from '@/lib/catalog-types';
 import styles from './piece.module.css';
 
 export default function PieceBuy({
@@ -33,8 +33,14 @@ export default function PieceBuy({
   const [added, setAdded] = useState(false);
 
   const sizeOpt = piece.sizes.find((s) => s.label === size);
+  const finishOpt = piece.finishes.find((f) => f.name === finish);
   const perso = piece.personalization;
-  const unitPrice = piece.price + (sizeOpt?.priceDelta ?? 0) + (perso && text.trim() ? perso.price : 0);
+  const unitPrice = piece.price + (finishOpt?.priceDelta ?? 0) + (sizeOpt?.priceDelta ?? 0) + (perso && text.trim() ? perso.price : 0);
+  // The owner's names for the two choices (Scent, Wick...), else Finish and Size.
+  const firstName = optionName(piece.optionNames, 1);
+  const secondName = optionName(piece.optionNames, 2);
+  // Colour swatches when every choice has a colour; otherwise named buttons, like sizes.
+  const swatches = piece.finishes.length > 0 && piece.finishes.every((f) => f.hex);
   const maxQty = maxOrderQty(piece);
 
   if (!available) {
@@ -82,15 +88,16 @@ export default function PieceBuy({
   const touch = () => { setAdded(false); setError(null); };
 
   return (
-    <div className={styles.buy}>
+    // The cart needs the server: a static copy of the site (lib/static-export.ts) shows a note here instead.
+    <div className={styles.buy} {...(!orderBy ? { 'data-needs-server': 'order' } : {})}>
       <p className={styles.price} aria-live="polite">{menuPrice(unitPrice)}</p>
       {/* Orders by message: shipping and pickup are agreed in the message, so no "Ready to ship". */}
       {!orderBy && <p className={styles.stock}>{stock}</p>}
 
-      {piece.finishes.length > 0 && (
+      {swatches && (
         <fieldset className={styles.field}>
           <legend className={styles.label}>
-            Finish <span className={styles.chosen}>{finish}</span>
+            {firstName} <span className={styles.chosen}>{finish}{finishOpt?.priceDelta ? ` +${menuPrice(finishOpt.priceDelta)}` : ''}</span>
           </legend>
           <div className={styles.swatches}>
             {piece.finishes.map((f) => (
@@ -103,7 +110,30 @@ export default function PieceBuy({
                   onChange={() => { setFinish(f.name); touch(); }}
                 />
                 <span style={{ background: f.hex }} aria-hidden="true" />
-                <span className="sr-only">{f.name}</span>
+                <span className="sr-only">{f.name}{f.priceDelta ? `, ${menuPrice(f.priceDelta)} more` : ''}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {piece.finishes.length > 0 && !swatches && (
+        <fieldset className={styles.field}>
+          <legend className={styles.label}>{firstName}</legend>
+          <div className={styles.sizes}>
+            {piece.finishes.map((f) => (
+              <label key={f.name} className={styles.size}>
+                <input
+                  type="radio"
+                  name={`${ids}-finish`}
+                  value={f.name}
+                  checked={finish === f.name}
+                  onChange={() => { setFinish(f.name); touch(); }}
+                />
+                <span>
+                  {f.name}
+                  {(f.priceDelta ?? 0) > 0 && <small>+{menuPrice(f.priceDelta!)}</small>}
+                </span>
               </label>
             ))}
           </div>
@@ -112,7 +142,7 @@ export default function PieceBuy({
 
       {piece.sizes.length > 0 && (
         <fieldset className={styles.field}>
-          <legend className={styles.label}>Size</legend>
+          <legend className={styles.label}>{secondName}</legend>
           <div className={styles.sizes}>
             {piece.sizes.map((s) => (
               <label key={s.label} className={styles.size}>

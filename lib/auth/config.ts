@@ -8,6 +8,8 @@ import { googleLinkConflict, linkGoogleToCustomer } from '@/lib/auth/link-google
 import { adminByPassword, redeemHandoff } from '@/lib/auth/handoff';
 import { LHD_PROVIDER_ID, LHD_REFUSED_URL, isLhdAuthEnabled, lhdIdentityFor, lhdProvider, lhdVerifiedEmail } from '@/lib/auth/lefthanddev';
 import { passwordLoginAllowed } from '@/lib/auth/grace';
+import { isOpenPreview, previewEmail } from '@/lib/preview';
+import { site } from '@/lib/site';
 
 /** Thrown from authorize() when the login throttle trips; the login page shows a wait message. */
 export class TooManyAttemptsError extends CredentialsSignin {
@@ -175,6 +177,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user, account, profile }) {
       // Credentials (admin or customer) — user is populated only on initial sign-in
       if (user) {
+        // When this session began (ms), so a later password change ends it (the preview login, below).
+        token.authAtMs = Date.now();
         token.id = user.id ?? token.id;
         token.email = user.email ?? token.email;
         if (user.role) token.role = user.role;
@@ -270,6 +274,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // stub, lib/account-deletion.ts), means no session. Null, not {}: only null clears the cookie.
       // A password-era token (pwdAt, grace period only) also ends when the password was changed after
       // it was issued. Fails OPEN on a D1 error, so an outage does not sign every customer out.
+      // The preview login's session ends when the owner board gives it a new password
+      // (app/api/publish/preview-password). Only that one login, only while the site is a preview or trial,
+      // so no other admin (and nothing on 4U3D) pays for the extra read. Fails OPEN on a D1 error or a
+      // database without the column (migration 0071), like the customer check below.
+      if (!user && !account && token.role === 'admin' && isOpenPreview() && String(token.email ?? '').trim().toLowerCase() === previewEmail(site().key)) {
+        try {
+          const row = await getD1()
+            .prepare('SELECT password_changed_at FROM admin_users WHERE lower(email) = ?')
+            .bind(previewEmail(site().key))
+            .first<{ password_changed_at: string | null }>();
+          const began = typeof token.authAtMs === 'number' ? token.authAtMs : typeof token.iat === 'number' ? token.iat * 1000 : null;
+          const changed = row?.password_changed_at ? Date.parse(row.password_changed_at) : NaN;
+          if (began !== null && Number.isFinite(changed) && began < changed) return null;
+        } catch {
+          // fail open
+        }
+      }
+
       if (!user && !account && token.role === 'customer') {
         if (!token.customerId) return null;
         try {

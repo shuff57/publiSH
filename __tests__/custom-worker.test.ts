@@ -13,8 +13,14 @@ const { purge, digest } = vi.hoisted(() => ({
 vi.mock('../lib/retention.ts', () => ({ purgeExpiredData: purge }));
 vi.mock('../lib/owner-digest.ts', () => ({ sendOwnerDigest: digest }));
 vi.mock('../lib/review-requests.ts', () => ({ sendReviewRequests: vi.fn(async () => ({ sent: 0, failed: 0 })) }));
+vi.mock('../lib/review-links.ts', () => ({ sendClassReviewRequests: vi.fn(async () => ({ sent: 0, failed: 0 })) }));
+vi.mock('../lib/class-reminders.ts', () => ({ sendClassReminders: vi.fn(async () => ({ sent: 0, failed: 0 })) }));
+vi.mock('../lib/newsletter-policy.ts', () => ({ listPolicy: vi.fn(async () => ({ on: false, changedAt: null })) }));
+vi.mock('../lib/classes-policy.ts', () => ({ classesPolicy: vi.fn(async () => ({ on: false, changedAt: null })) }));
 const { due } = vi.hoisted(() => ({ due: vi.fn(async () => 0) }));
 vi.mock('../lib/builder/store.ts', () => ({ publishDueSchedules: due }));
+const { views } = vi.hoisted(() => ({ views: vi.fn(async () => {}) }));
+vi.mock('../lib/page-views.ts', async (orig) => ({ ...(await orig<typeof import('../lib/page-views.ts')>()), purgeViews: views }));
 
 describe('custom-worker.js', () => {
   it('scheduled() runs the retention purge and the owner digest with the DB binding', async () => {
@@ -26,7 +32,9 @@ describe('custom-worker.js', () => {
     expect(purge).toHaveBeenCalledWith(env.DB);
     expect(digest).toHaveBeenCalledWith(env.DB, env);
     expect(due).toHaveBeenCalledWith(env.DB);
-    expect(waits).toHaveLength(4); // scheduled pages, retention, review requests, owner digest
+    // Visit counts are purged on every site now, not only free trials (lib/page-views.ts).
+    expect(views).toHaveBeenCalledWith(env.DB);
+    expect(waits).toHaveLength(7); // scheduled pages, visit counts, retention, class reminders, review requests, class review requests, owner digest
   });
 
   it('a failing purge does not stop the digest and is logged, not thrown', async () => {

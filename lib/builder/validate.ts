@@ -2,6 +2,7 @@
 // the presets, unsafe links and over-long text are refused. Drafts are checked "loosely" (empty
 // required fields are fine while the owner is still working); publishing is checked strictly.
 import { formatPin, parsePin } from '../map';
+import { formatArea, NEW_AREA, parseArea } from './area';
 import { LAYOUT_OPTIONS } from './layout';
 import { safeHref } from './rich-text';
 import { DOC_VERSION, focusKey, focusPosition, type Content, type FieldDef, type FieldValue, type Layout, type LayoutKey, type LinkValue, type ListItem, type PageDoc, type Section, type SectionDefs } from './types';
@@ -83,6 +84,10 @@ function field(f: FieldDef, raw: unknown, where: string, opts: ValidateOptions):
       const pin = parsePin(s);
       if (!pin) throw new Invalid(`${name}: that is not a place on the map. Search for it again.`);
       return formatPin(pin);
+    }
+    case 'area': {
+      // A box on the picture; anything unreadable starts again in the middle, as a new hotspot does.
+      return formatArea(parseArea(raw) ?? (parseArea(NEW_AREA) as NonNullable<ReturnType<typeof parseArea>>));
     }
     case 'select': {
       const s = str(raw);

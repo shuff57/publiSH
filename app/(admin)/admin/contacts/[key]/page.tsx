@@ -6,6 +6,7 @@ import { getD1 } from '@/lib/db';
 import { formatPrice } from '@/lib/utils';
 import { emailFromKey, getPerson, initials, type TimelineItem } from '@/lib/contacts';
 import ContactPanel from './ContactPanel';
+import { getGoogleReviewLink } from '@/lib/review-links';
 import ui from '../../admin-ui.module.css';
 import styles from '../contacts.module.css';
 
@@ -76,6 +77,27 @@ function Item({ item }: { item: TimelineItem }) {
           </div>
         </li>
       );
+    case 'booking':
+      return (
+        <li className={styles.item}>
+          <div className={styles.itemHead}>
+            <strong>Booked <Link href={`/admin/classes/${item.classId}`}>{item.className}</Link></strong>
+            <span>{item.seats} {item.seats === 1 ? 'seat' : 'seats'}</span>
+            {item.status === 'cancelled' && <span className={`${ui.badge} ${ui.badgeHidden}`}>Cancelled</span>}
+            <time>{day(item.at)}</time>
+          </div>
+        </li>
+      );
+    case 'reviewAsked':
+      return (
+        <li className={styles.item}>
+          <div className={styles.itemHead}>
+            <strong>Asked for a review</strong>
+            <span>{item.how === 'order' ? 'after an order' : item.how === 'class' ? 'after a class' : 'review link sent'}</span>
+            <time>{day(item.at)}</time>
+          </div>
+        </li>
+      );
     case 'newsletter':
       return (
         <li className={styles.item}>
@@ -130,7 +152,7 @@ export default async function ContactPage({ params }: { params: Promise<{ key: s
             </ul>
           )}
         </section>
-        <ContactPanel email={p.email} status={p.status} statusSet={p.statusSet} notes={notes} unread={p.unread} newsletter={p.newsletter} />
+        <ContactPanel email={p.email} status={p.status} statusSet={p.statusSet} notes={notes} unread={p.unread} newsletter={p.newsletter} reviewLink={!!(await getGoogleReviewLink(getD1()))} />
       </div>
     </div>
   );

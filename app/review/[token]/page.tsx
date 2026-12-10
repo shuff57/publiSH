@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getD1 } from '@/lib/db';
 import { getReviewContext } from '@/lib/guest-book';
+import { getGoogleReviewLink } from '@/lib/review-links';
 import ReviewForm from './ReviewForm';
 import styles from './review.module.css';
 
@@ -15,6 +16,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   const ctx = await getReviewContext(getD1(), token);
   if (!ctx) notFound();
+  // The site's Google review link, shown to every buyer the same way, before and after they review here,
+  // whatever their stars (lib/review-links.ts: no review gating).
+  const google = await getGoogleReviewLink(getD1());
 
   return (
     <div className={`site-container ${styles.page}`}>
@@ -37,6 +41,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
           displayName={ctx.displayName}
           initial={ctx.existing ? { rating: ctx.existing.rating, comment: ctx.existing.comment, quoteOk: ctx.existing.quoteOk, pieces: ctx.existing.pieces } : null}
         />
+      )}
+      {google && (
+        <p className={`${styles.note} ${styles.google}`}>
+          You can also review us on Google, where it helps other people find us:{' '}
+          <a href={google} target="_blank" rel="noopener noreferrer">review us on Google</a>.
+        </p>
       )}
       {ctx.existing?.makerReply && (
         <section className={styles.reply} aria-label="The maker's reply">

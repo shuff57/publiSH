@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
+import { TEST_LEDGER_SQL } from './helpers/test-sites';
 
 let sqlite: DatabaseSync;
 let cookieHeader = '';
@@ -31,6 +32,7 @@ const callbackRoute = await import('@/app/api/publish/login/callback/route');
 const passwordRoute = await import('@/app/api/publish/login/route');
 const openRoute = await import('@/app/api/publish/owner/open/route');
 const signoutRoute = await import('@/app/api/publish/owner/signout/route');
+const trialRoute = await import('@/app/api/publish/owner/trial/route');
 const { default: AdminPage } = await import('@/app/(admin)/admin/page');
 const { default: AdminLayout } = await import('@/app/(admin)/admin/layout');
 
@@ -336,10 +338,11 @@ describe('the gate on publiSH’s Worker', () => {
     expect(gate('/admin')).toBeNull();
     expect(gate('/api/publish/owner/open', 'POST')).toBeNull();
     expect(gate('/api/publish/owner/signout', 'POST')).toBeNull();
+    expect(gate('/api/publish/owner/trial', 'POST')).toBeNull();
   });
 
   it('keeps everything else shut', () => {
-    for (const p of ['/admin/pieces', '/admin/settings', '/admin/', '/admin/x', '/api/auth/signin', '/api/auth/session', '/dashboard', '/api/admin/pages/home', '/api/publish/owner/open']) {
+    for (const p of ['/admin/pieces', '/admin/settings', '/admin/', '/admin/x', '/api/auth/signin', '/api/auth/session', '/dashboard', '/api/admin/pages/home', '/api/publish/owner/open', '/api/publish/owner/trial']) {
       const r = gate(p);
       expect(r, p).not.toBeNull();
       expect(r!.status, p).toBe(302);
@@ -417,5 +420,135 @@ describe('the site rows', () => {
     });
     const r = await reachability(rows, f as unknown as typeof fetch);
     expect(r).toEqual(rows.map((x) => (x.url.includes('staging') ? 'unknown' : x.url.includes('4u3d.') ? 'up' : 'down')));
+  });
+});
+
+describe('the trials board', () => {
+  beforeEach(() => sqlite.exec(TEST_LEDGER_SQL));
+  const post = (url: string, body: Record<string, string>, headers: Record<string, string> = {}) =>
+    new Request(`${ORIGIN}${url}`, { method: 'POST', headers: { origin: ORIGIN, 'cf-connecting-ip': '203.0.113.7', 'content-type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams(body) });
+  const session = async () => (await owner.ownerSessionCookie({ email: 'owner@example.com', name: 'Owner' }, SESSION)).split(';')[0];
+  const render = async () => renderToStaticMarkup((await AdminPage({ searchParams: Promise.resolve({}) })) as ReactElement);
+  const row = (key: string) => sqlite.prepare('SELECT * FROM hosted_sites WHERE site_key = ?').all(key)[0] as Record<string, unknown> | undefined;
+
+  it('shows each site once with its status, the editor address and a message to copy', async () => {
+    cookieHeader = await session();
+    const html = await render();
+    // The board opens with a count per stage, then the sites grouped by stage (docs/ux-council.md).
+    expect(html).toContain('aria-label="Sites by stage"');
+    expect(html).toContain('Live customers');
+    expect(html).toContain('Test Candle Co');
+    expect(html).toContain('testcandles@preview.lefthanddev.com');
+    // The editor address in the message is the trial's own subdomain, not the old workers.dev one.
+    expect(html).toContain('https://testcandles.lefthanddev.com/admin');
+    expect(html).toContain('[password]');
+    expect(html).toContain('Customer · Shop plan');
+    expect(html.match(/id="site-3d4u"/g)).toHaveLength(1);
+    // example has no ledger row: it is offered for tracking, not shown as a preview to send.
+    expect(html).toMatch(/id="site-example"[^>]*>[\s\S]*?Track this site/);
+    expect(html).not.toContain('example@preview.lefthanddev.com');
+  });
+
+  it('a running trial shows its visit count from the site itself, and not a customer or an unsent preview', async () => {
+    sqlite.exec("UPDATE hosted_sites SET status = 'trial', trial_ends_at = '2099-01-01T00:00:00Z' WHERE site_key = 'testcandles'");
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://testcandles.lefthanddev.com/api/publish/views') return Response.json({ total: 7, days: 30 });
+      return base(input, init);
+    }));
+    cookieHeader = await session();
+    const html = await render();
+    expect(html).toContain('7 in the last 30 days');
+    expect(html.match(/Visits<\/dt>/g)).toHaveLength(1);
+  });
+
+  it('shows how far a preview’s client is with Get started, from the site’s own counts, and says so when it cannot read them', async () => {
+    const base = globalThis.fetch;
+    const answer = (b: unknown) =>
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (String(input) === 'https://testcandles.lefthanddev.com/api/publish/progress' ? Response.json(b) : base(input, init))));
+    cookieHeader = await session();
+    answer({ stepsDone: 2, steps: 6, answered: 5, questions: 12 });
+    let html = await render();
+    expect(html).toContain('2 of 6 steps, 5 of 12 questions answered');
+    // Nothing odd is believed: more done than there are, a string, a missing number.
+    for (const bad of [{ stepsDone: 9, steps: 6, answered: 1, questions: 12 }, { stepsDone: 'x', steps: 6, answered: 1, questions: 12 }, { steps: 6 }, null]) {
+      answer(bad);
+      html = await render();
+      expect(html, JSON.stringify(bad)).toContain('Their setup</dt><dd>Couldn’t read just now');
+    }
+    // A live customer has no setup line, and the page never says what the answers were.
+    expect(html).not.toMatch(/id="site-3d4u"[\s\S]{0,900}Their setup/);
+  });
+
+  it('never prints a real password or a hash anywhere on the page', async () => {
+    cookieHeader = await session();
+    const html = await render();
+    expect(html).not.toMatch(/password_hash|\bsalt\b/);
+    // Every mention of a password in a message is the slot, never a value.
+    const given = [...html.matchAll(/Password: ([^<\s]+)/g)].map((m) => m[1]);
+    expect(given.length).toBeGreaterThan(0);
+    expect(new Set(given)).toEqual(new Set(['[password]']));
+  });
+
+  it('start sets two calendar months, and the same buttons are refused without the owner session', async () => {
+    const c = await session();
+    const res = await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'start' }, { cookie: c }));
+    expect(res.status).toBe(303);
+    const r = row('testcandles')!;
+    expect(r.status).toBe('trial');
+    const days = (new Date(String(r.trial_ends_at)).getTime() - new Date(String(r.trial_started_at)).getTime()) / 86_400_000;
+    expect(days).toBeGreaterThanOrEqual(59);
+    expect(days).toBeLessThanOrEqual(62);
+
+    expect(where(await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testdiner', action: 'start' })))).toBe(`${ORIGIN}/admin?error=signed_out`);
+    expect(row('testdiner')!.status).toBe('preview');
+    expect((await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testdiner', action: 'start' }, { cookie: c, origin: 'https://evil.example' }))).status).toBe(403);
+  });
+
+  it('tracking a site starts it as a preview, and does it once', async () => {
+    const c = await session();
+    expect(row('example')).toBeUndefined();
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'example', action: 'track' }, { cookie: c }));
+    expect(row('example')).toMatchObject({ status: 'preview' });
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'example', action: 'start' }, { cookie: c }));
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'example', action: 'track' }, { cookie: c }));
+    expect(row('example')!.status).toBe('trial');
+  });
+
+  it('pause and take down keep the row and its dates (nothing is deleted)', async () => {
+    const c = await session();
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'start' }, { cookie: c }));
+    const before = row('testcandles')!;
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'pause' }, { cookie: c }));
+    expect(row('testcandles')).toMatchObject({ status: 'paused', trial_ends_at: before.trial_ends_at });
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'takedown' }, { cookie: c }));
+    expect(row('testcandles')).toMatchObject({ status: 'taken_down', client: 'Test Candle Co' });
+    // They come back: the two months start again.
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'start' }, { cookie: c }));
+    expect(row('testcandles')!.status).toBe('trial');
+  });
+
+  it('refuses a site that is not hosted, an unknown action and a bad email', async () => {
+    const c = await session();
+    for (const body of [{ site: 'nope', action: 'start' }, { site: 'testcandles', action: 'delete' }, { site: 'testcandles', action: 'save', plan: 'gold' }, { site: 'testcandles', action: 'save', plan: '', editor_email: 'not an email' }] as Record<string, string>[]) {
+      const to = where(await trialRoute.POST(post('/api/publish/owner/trial', body, { cookie: c })));
+      // A refusal for a hosted site names the site and what was pressed, so the board says so on that card.
+      const hosted = body.site === 'testcandles' && body.action === 'save';
+      expect(to, JSON.stringify(body)).toBe(hosted ? `${ORIGIN}/admin?error=trial_failed&site=testcandles&did=save#site-testcandles` : `${ORIGIN}/admin?error=trial_failed`);
+    }
+    expect(row('nope')).toBeUndefined();
+    expect(row('testcandles')!.status).toBe('preview');
+  });
+
+  it('save keeps the client, plan, setup fee and notes', async () => {
+    const c = await session();
+    await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testdiner', action: 'save', client: 'Test Beer Garden', editor_email: ' Sam@Example.com ', plan: 'site', setup_paid: 'on', notes: 'Wants the menu card first' }, { cookie: c }));
+    expect(row('testdiner')).toMatchObject({ client: 'Test Beer Garden', editor_email: 'sam@example.com', plan: 'site', setup_paid: 1, notes: 'Wants the menu card first' });
+  });
+
+  it('only on publiSH’s own Worker', async () => {
+    setSiteKey('3d4u');
+    expect((await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'start' }))).status).toBe(404);
   });
 });

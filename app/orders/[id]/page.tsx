@@ -61,9 +61,9 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
   if (!authorized) notFound();
 
   const charges = await getD1()
-    .prepare('SELECT fulfillment, shipping_amount, tax_amount FROM orders WHERE id = ?')
+    .prepare('SELECT fulfillment, shipping_amount, tax_amount, discount_amount, discount_code FROM orders WHERE id = ?')
     .bind(orderId)
-    .first<{ fulfillment: 'ship' | 'pickup' | null; shipping_amount: number | null; tax_amount: number | null }>()
+    .first<{ fulfillment: 'ship' | 'pickup' | null; shipping_amount: number | null; tax_amount: number | null; discount_amount: number | null; discount_code: string | null }>()
     .catch(() => null);
 
   const cancelled = order.status === 'cancelled' || order.status === 'refunded';
@@ -131,6 +131,12 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
         </ul>
         {charges && (
           <>
+            {(charges.discount_amount ?? 0) > 0 && (
+              <div className={styles.item}>
+                <span>Discount{charges.discount_code ? ` (${charges.discount_code})` : ''}</span>
+                <span>−{formatPrice(charges.discount_amount!)}</span>
+              </div>
+            )}
             <div className={styles.item}>
               <span>{charges.fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</span>
               <span>{charges.shipping_amount ? formatPrice(charges.shipping_amount) : 'Free'}</span>

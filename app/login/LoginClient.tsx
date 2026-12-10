@@ -150,7 +150,7 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
 
         {passwordLogin && (
           <>
-            <div className="auth-divider"><span>{lhdReady ? 'Or, for a little longer' : 'Sign in'}</span></div>
+            <div className="auth-divider"><span>{lhdReady ? 'Or' : 'Sign in'}</span></div>
 
             {googleEnabled && (
               <>

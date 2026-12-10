@@ -22,4 +22,19 @@ describe('shop words', () => {
     expect(w.noLonger('Summer')).toBe('No longer on the menu.');
     expect(shopWords({}).heading).toBe('Shop');
   });
+
+  it('the past menus page and its counts use the site\'s own words', async () => {
+    const { defaultDoc } = await import('@/components/site-sections/defaults');
+    const maker = { name: 'A', intro: '', story: [], quote: '', portrait: '' } as never;
+    const menusTitle = (shop: 'menu' | 'food' | undefined) => {
+      const doc = defaultDoc('menus', maker, shop !== 'menu', shopWords({ shopWords: shop }));
+      return (doc.sections[0].content as { title: string; intro: string }).title;
+    };
+    expect(menusTitle('food')).toBe('Past menus');
+    expect(menusTitle(undefined)).toBe('Past collections');
+    expect(menusTitle('menu')).toBe('Past menus');
+    expect(shopWords({ shopWords: 'food' }).items).toEqual(['dish', 'dishes']);
+    expect(shopWords({}).items).toEqual(['product', 'products']);
+    expect(shopWords({ shopWords: 'menu' }).items).toEqual(['piece', 'pieces']);
+  });
 });

@@ -30,8 +30,8 @@ export interface PageCtx {
   piece?: PieceCtx;
   pastMenu?: { view: MenuView; ratings: Record<number, Rating> };
   menus?: (Menu & { pieceCount: number })[];
-  /** Plain shop words (lib/shop-words.ts) on the menus list: "products", not "pieces". */
-  plain?: boolean;
+  /** What one thing for sale is called on the menus list (lib/shop-words.ts): "3 dishes". 4U3D's pieces if unset. */
+  items?: [string, string];
   /** Bespoke page: words put in the request form (from ?piece= or ?topic=repair). */
   bespokePrefill?: string;
   /** Answers the request form starts with (lib/sites.ts contactFields), e.g. the template a visitor picked. */

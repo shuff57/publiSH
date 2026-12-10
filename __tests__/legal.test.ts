@@ -15,7 +15,7 @@ describe('LEGAL', () => {
   });
   it('points every legal page at the shop mailbox', () => {
     expect(LEGAL.supportEmail).toBe('4u3d@lefthanddev.com');
-    for (const f of ['app/privacy/page.tsx', 'app/terms/page.tsx', 'app/returns/page.tsx', 'app/shipping/page.tsx']) {
+    for (const f of ['components/policies/PrivacyBody.tsx', 'components/policies/TermsBody.tsx', 'components/policies/ReturnsBody.tsx', 'components/policies/ShippingBody.tsx']) {
       expect(read(f), f).toContain('LEGAL.supportEmail');
     }
   });
@@ -23,14 +23,14 @@ describe('LEGAL', () => {
 
 describe('all sales final', () => {
   it.skip('returns and terms say so, with the damage window from LEGAL', () => {
-    for (const f of ['app/returns/page.tsx', 'app/terms/page.tsx']) {
+    for (const f of ['components/policies/ReturnsBody.tsx', 'components/policies/TermsBody.tsx']) {
       expect(read(f), f).toMatch(/all sales are final/i);
       expect(read(f), f).toContain('LEGAL.damageReportDays');
     }
     expect('').toContain('LEGAL.damageReportDays');
   });
   it.skip('the delay promise (wait or cancel for a full refund) is on shipping and terms and in the runbook', () => {
-    for (const f of ['app/shipping/page.tsx', 'app/terms/page.tsx']) {
+    for (const f of ['components/policies/ShippingBody.tsx', 'components/policies/TermsBody.tsx']) {
       expect(read(f), f).toMatch(/cancel[\s\S]{0,40}full refund/i);
     }
     expect('').toMatch(/## 3\. Delays/);
@@ -39,15 +39,15 @@ describe('all sales final', () => {
 
 describe('shipping, pickup and totals match the code', () => {
   it('the shipping page reads live settings rather than hard-coding a rate', () => {
-    const page = read('app/shipping/page.tsx');
-    expect(page).toContain('getSettings');
-    expect(page).not.toMatch(/\$\d/);
+    // The page reads the settings; its body only prints the sentence it is given.
+    expect(read('app/shipping/page.tsx')).toContain('getSettings');
+    expect(read('components/policies/ShippingBody.tsx')).not.toMatch(/\$\d/);
   });
   it('the ship-time target is a target, not a guarantee', () => {
-    expect(read('app/shipping/page.tsx')).toMatch(/target, not a guarantee/i);
+    expect(read('components/policies/ShippingBody.tsx')).toMatch(/target, not a guarantee/i);
   });
   it('the pickup address is never shown on the site, only emailed when ready', () => {
-    expect(read('app/shipping/page.tsx')).toMatch(/do not publish the pickup address/i);
+    expect(read('components/policies/ShippingBody.tsx')).toMatch(/do not publish the pickup address/i);
     expect(read('lib/email/send.ts')).toMatch(/ready_for_pickup/);
   });
   it('the total note is shown where totals are, and says what the total covers', () => {
@@ -62,7 +62,7 @@ describe('shipping, pickup and totals match the code', () => {
       .map((f) => (f.startsWith('lib/') ? f : 'app/' + f))
       .filter((f) => read(f).includes('sendStatusUpdate'));
     expect(callers).toEqual(['lib/admin-orders.ts']);
-    expect(read('app/shipping/page.tsx')).toMatch(/being made, ready for pickup, shipped[\s\S]{0,80}delivered[\s\S]{0,20}refunded/i);
+    expect(read('components/policies/ShippingBody.tsx')).toMatch(/being made, ready for pickup, shipped[\s\S]{0,80}delivered[\s\S]{0,20}refunded/i);
     expect(read('app/api/admin/orders/[id]/route.ts')).toMatch(/status !== 'pending'/);
   });
 });
@@ -71,42 +71,42 @@ describe('promises kept by hand have runbook sections', () => {
   it.skip('maps each page promise to a runbook heading', () => {
     const runbook = '';
     const topics: [string, RegExp][] = [
-      ['app/shipping/page.tsx', /## 1\. Making and shipping an order/],
-      ['app/shipping/page.tsx', /## 2\. Local pickup/],
-      ['app/returns/page.tsx', /## 4\. Damaged, defective or wrong items/],
-      ['app/returns/page.tsx', /## 5\. Refunds/],
-      ['app/terms/page.tsx', /## 6\. Custom prints/],
-      ['app/privacy/page.tsx', /## 8\. Data requests \(45 days\)/],
+      ['components/policies/ShippingBody.tsx', /## 1\. Making and shipping an order/],
+      ['components/policies/ShippingBody.tsx', /## 2\. Local pickup/],
+      ['components/policies/ReturnsBody.tsx', /## 4\. Damaged, defective or wrong items/],
+      ['components/policies/ReturnsBody.tsx', /## 5\. Refunds/],
+      ['components/policies/TermsBody.tsx', /## 6\. Custom prints/],
+      ['components/policies/PrivacyBody.tsx', /## 8\. Data requests \(45 days\)/],
       ['app/privacy/request/page.tsx', /## 8\. Data requests \(45 days\)/],
     ];
     for (const [page, heading] of topics) expect(runbook, page).toMatch(heading);
     expect(runbook).toContain('45 days');
-    expect(read('app/privacy/page.tsx')).toMatch(/45 days/);
+    expect(read('components/policies/PrivacyBody.tsx')).toMatch(/45 days/);
   });
 });
 
 describe('privacy page matches the code', () => {
   it('retention figures come from lib/retention', () => {
-    const page = read('app/privacy/page.tsx');
+    const page = read('components/policies/PrivacyBody.tsx');
     expect(page).toContain('ORDER_RECORD_YEARS');
     expect(page).toContain(`email log entries older than ${RETENTION_DAYS.emailLog} days`);
     expect(ORDER_RECORD_YEARS).toBeGreaterThan(0);
     expect(RETENTION_DAYS.emailLog).toBeGreaterThan(0);
   });
   it('names the services that actually receive data', () => {
-    const page = read('app/privacy/page.tsx');
+    const page = read('components/policies/PrivacyBody.tsx');
     for (const s of ['Stripe', 'Link', 'Cloudflare', 'Left Hand Dev']) expect(page).toContain(s);
     expect(page).not.toMatch(/Resend|back-in-stock|Minilytics|analytics\.example/i);
   });
   it('describes the Guest Book: what is public, quote consent, and deletion', () => {
-    const page = read('app/privacy/page.tsx');
+    const page = read('components/policies/PrivacyBody.tsx');
     expect(page).toMatch(/Guest Book/);
     expect(page).toMatch(/first name and last initial/);
     expect(page).toMatch(/You may quote me/);
-    expect(read('app/terms/page.tsx')).toMatch(/never remove a review for a low rating/);
+    expect(read('components/policies/TermsBody.tsx')).toMatch(/never remove a review for a low rating/);
   });
   it('says there is no tracking, and nothing in the code loads an analytics script', () => {
-    expect(read('app/privacy/page.tsx')).toMatch(/do not use analytics, advertising or tracking cookies/);
+    expect(read('components/policies/PrivacyBody.tsx')).toMatch(/do not use analytics, advertising or tracking cookies/);
     const files = ['app', 'components', 'lib']
       .flatMap((d) => readdirSync(join(process.cwd(), d), { recursive: true }).map((f) => d + '/' + String(f)))
       .filter((f) => /\.tsx?$/.test(f));
@@ -121,6 +121,6 @@ describe('fonts', () => {
       .filter((f) => /\.(tsx?|css)$/.test(f));
     const offenders = files.filter((f) => /fonts\.googleapis\.com|fonts\.gstatic\.com/.test(read(f)));
     expect(offenders).toEqual([]);
-    expect(read('app/privacy/page.tsx')).toMatch(/fonts are hosted on our own servers/i);
+    expect(read('components/policies/PrivacyBody.tsx')).toMatch(/fonts are hosted on our own servers/i);
   });
 });

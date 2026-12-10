@@ -156,7 +156,10 @@ describe('a palette that follows the device', () => {
     expect(night).toContain('--bg:#1B1E23');
     expect(night).toContain('color-scheme:dark');
     expect(night).toContain('--logo-filter:none');
-    expect(night).toContain('--photo-filter:grayscale(0.35)');
+    expect(night).not.toContain('--photo-filter');
+    const [toneDay, toneNight] = theme.themeCss((v as { value: import("@/lib/site-theme").SiteTheme }).value, ':root', true).split('@media (prefers-color-scheme: dark)');
+    expect(toneDay).toContain('--photo-filter:grayscale(0.2)');
+    expect(toneNight).toContain('--photo-filter:grayscale(0.35)');
     expect(night).toContain('--season-lmin:0.66');
     expect(day).toContain('--font-display:var(--font-bricolage)');
   });
@@ -175,5 +178,19 @@ describe('a palette that follows the device', () => {
       expect(theme.paletteOf(p.dark!).id, p.id).toBe(p.dark);
       expect(theme.paletteOf(p.dark!).scheme, p.id).toBe('dark');
     }
+  });
+});
+
+describe('photo tone', () => {
+  it('only 4U3D tones its photos; every other site shows them as taken', async () => {
+    const { SITES } = await import('@/lib/sites');
+    for (const [key, s] of Object.entries(SITES as Record<string, { photoTone?: string }>)) expect(s.photoTone, key).toBe(key === '3d4u' ? 'moody' : undefined);
+    const dark = { palette: 'forest', accent: null, fonts: 'bold', buttons: 'soft' } as const;
+    expect(theme.themeCss(dark)).not.toContain('--photo-filter');
+    expect(theme.themeCss(dark, ':root', true)).toContain('--photo-vignette:1');
+    expect(theme.photoToneCss()).toContain('--photo-filter:grayscale(0.35)');
+    const css = readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8');
+    expect(css).toMatch(/--photo-filter: none;/);
+    expect(css).toMatch(/--photo-vignette: 0;/);
   });
 });

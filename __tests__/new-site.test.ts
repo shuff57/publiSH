@@ -17,6 +17,14 @@ describe('new site: names and arguments', () => {
     }
   });
 
+  it('refuses the names that would land on publiSH’s own Worker or a Left Hand Dev address, and keeps its list equal to the provisioning check', async () => {
+    // "publish" would become the Worker and database publish-staging.
+    for (const k of ['publish', 'showcase', 'lefthanddev', 'login', 'mail', 'www', 'admin']) expect(ns.checkKey(k), k).toMatch(/reserved|staging/);
+    expect(ns.checkKey('publish-2')).toBeNull();
+    const { RESERVED_SITE_KEYS } = await import('@/lib/site-config');
+    expect([...ns.RESERVED_SITE_KEYS].sort()).toEqual([...RESERVED_SITE_KEYS].sort());
+  });
+
   it('names every resource after the key, like example-staging', () => {
     expect(ns.namesFor('example')).toEqual({
       env: 'example-staging', worker: 'example-staging', db: 'example-staging', bucket: 'example-staging-images',
@@ -124,13 +132,13 @@ describe('open previews', () => {
     expect(ns.envBlock({ key: 'bakery', name: 'Corner Bakery', dbId: 'x' })).toMatch(/^run_worker_first = \[.*"\/favicon\.ico".*\]$/m);
     const toml = readFileSync('wrangler.toml', 'utf8');
     const head = toml.slice(0, toml.indexOf('[env.'));
-    expect(head).not.toMatch(/^PREVIEW/m);
+    expect(head).not.toMatch(/^PREVIEW\s*=/m);
     const block = (env: string) => {
       const start = toml.indexOf(`[env.${env}]`);
       const next = toml.slice(start + 1).search(/^\[env\.(?!.*\.)/m);
       return toml.slice(start, next < 0 ? undefined : start + 1 + next);
     };
-    for (const env of ['staging', 'showcase']) expect(block(env), env).not.toMatch(/^PREVIEW/m);
+    for (const env of ['staging', 'showcase']) expect(block(env), env).not.toMatch(/^PREVIEW\s*=/m);
   });
 
   it('holds back accounts and email sign-up always, the form without one, and the cart only without checkout or orders by message', async () => {

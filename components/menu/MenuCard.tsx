@@ -9,7 +9,8 @@ import { site } from '@/lib/site';
 
 /**
  * The printed menu card: courses, piece names, dotted leaders, prices. On wide screens,
- * hovering a line shows the piece's photo beside the card.
+ * hovering a line shows the piece's photo beside the card. A long menu (a restaurant's) opens with
+ * links to its courses and, on wide screens, flows its courses into two columns.
  */
 export default function MenuCard({
   view,
@@ -33,19 +34,29 @@ export default function MenuCard({
   const { menu, courses } = view;
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const past = menu.status === 'past';
+  const long = isLongMenu(view);
+  const courseId = (name: string) => `${menu.slug}-${slug(name)}`;
 
   return (
-    <article className={styles.card} style={{ ['--season' as string]: menu.accent }} data-past={past}>
+    <article className={styles.card} style={{ ['--season' as string]: menu.accent }} data-past={past} data-long={long}>
       <header className={styles.head}>
         <p className={styles.brand}>{brand ?? site().name}</p>
         <Heading className={styles.title}>{menu.title}</Heading>
         <p className={styles.served}>{menu.served}</p>
         <div className={styles.rule} aria-hidden="true"><i /></div>
         {menu.note && <p className={styles.note}>{menu.note}</p>}
+        {long && (
+          <nav className={styles.jump} aria-label="Courses">
+            {courses.map((course) => (
+              <a key={course.name} href={`#${courseId(course.name)}`}>{course.name}</a>
+            ))}
+          </nav>
+        )}
       </header>
 
+      <div className={styles.courses}>
       {courses.map((course) => (
-        <section key={course.name} className={styles.course} aria-label={course.name}>
+        <section key={course.name} id={long ? courseId(course.name) : undefined} className={styles.course} aria-label={course.name}>
           <h3 className={styles.courseName}>{course.name}</h3>
           <ul className={styles.list}>
             {course.pieces.map((piece) => {
@@ -75,6 +86,7 @@ export default function MenuCard({
           </ul>
         </section>
       ))}
+      </div>
 
       {(past || sign) && <footer className={styles.sign}>{past ? 'This menu is no longer served.' : sign}</footer>}
     </article>
@@ -84,4 +96,13 @@ export default function MenuCard({
 /** A piece's line: a link to its page, or plain for made-up sample products. */
 function Line({ href, className, children }: { href: string | null; className: string; children: React.ReactNode }) {
   return href ? <Link href={href} className={className}>{children}</Link> : <span className={className}>{children}</span>;
+}
+
+/** Enough courses and lines to need course links and two columns (4U3D's seasonal menus never are). */
+export function isLongMenu(view: Pick<MenuView, 'courses'>): boolean {
+  return view.courses.length >= 5 && view.courses.reduce((n, c) => n + c.pieces.length, 0) >= 24;
+}
+
+function slug(name: string): string {
+  return name.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'course';
 }

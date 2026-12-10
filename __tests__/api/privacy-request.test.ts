@@ -303,7 +303,7 @@ describe('copy matches code', () => {
     const email = privacyRequestConfirm({ type: 'delete', confirmUrl: 'http://x/y', ttlHours: 24 });
     expect(email.text).toMatch(/expires in 24 hours/);
     expect(email.text).toMatch(/45 days/);
-    const page = readFileSync('app/privacy/page.tsx', 'utf8');
+    const page = readFileSync('components/policies/PrivacyBody.tsx', 'utf8');
     expect(page).toMatch(/\/privacy\/request/);
     expect(page).toMatch(/daily cleanup once the link has expired after 24 hours/);
     expect(page).toMatch(/up to about two days/);
@@ -315,14 +315,14 @@ describe('copy matches code', () => {
   });
   it('the privacy page, request page, account page and form link to the working route', () => {
     expect(existsSync('app/privacy/request/page.tsx')).toBe(true);
-    expect(readFileSync('app/privacy/page.tsx', 'utf8')).toMatch(/href="\/privacy\/request"/);
+    expect(readFileSync('components/policies/PrivacyBody.tsx', 'utf8')).toMatch(/href="\/privacy\/request"/);
     expect(readFileSync('app/account/page.tsx', 'utf8')).toMatch(/href="\/privacy\/request"/);
     expect(readFileSync('app/privacy/request/PrivacyRequestForm.tsx', 'utf8')).toMatch(/\/api\/privacy\/request/);
     expect(readFileSync('app/privacy/request/page.tsx', 'utf8')).toMatch(/href="\/privacy"/);
   });
   it('the form says at most one link per hour and the page admits the form can be misused', () => {
     expect(readFileSync('app/privacy/request/PrivacyRequestForm.tsx', 'utf8')).toMatch(/at most one link per hour/);
-    expect(readFileSync('app/privacy/page.tsx', 'utf8')).toMatch(/link you did not ask for/);
+    expect(readFileSync('components/policies/PrivacyBody.tsx', 'utf8')).toMatch(/link you did not ask for/);
     expect(RESEND_AFTER_MINUTES).toBe(60);
   });
   it('the route is rate limited', () => {

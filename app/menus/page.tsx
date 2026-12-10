@@ -13,5 +13,5 @@ export async function generateMetadata() {
 }
 
 export default async function MenusPage() {
-  return <BuiltPage pageKey="menus" title={shopWords(site()).past} ctx={{ menus: await listPublicMenus(getD1()), plain: site().shopWords !== 'menu' }} />;
+  return <BuiltPage pageKey="menus" title={shopWords(site()).past} ctx={{ menus: await listPublicMenus(getD1()), items: shopWords(site()).items }} />;
 }

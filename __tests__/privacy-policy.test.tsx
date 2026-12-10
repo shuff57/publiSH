@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
+import './helpers/test-sites';
 
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
@@ -17,13 +18,14 @@ const { default: PrivacyPage } = await import('@/app/privacy/page');
 const { POST: publish } = await import('@/app/api/admin/pages/[key]/route');
 const { PUT: schedule } = await import('@/app/api/admin/pages/[key]/schedule/route');
 const { getSitePolicy, setSitePolicyKind } = await import('@/lib/privacy-policy');
-const { POLICY_WORDING, BUSINESS_KINDS, policyUpdated } = await import('@/lib/privacy-kinds');
+const { POLICY_WORDING, MAKER_WORDING, BUSINESS_KINDS, policyUpdated } = await import('@/lib/privacy-kinds');
 const { setSiteKey } = await import('@/lib/site');
 const { validateDoc } = await import('@/lib/builder/validate');
 const { SECTION_DEFS } = await import('@/components/site-sections/defs');
 const { TEMPLATES, templateDoc } = await import('@/components/site-sections/templates');
 const { DESIGNED } = await import('@/components/site-sections/templates-designed');
 const { showcaseAllows } = await import('@/lib/showcase');
+const { OWNER_SESSION_SEC } = await import('@/lib/publish-owner');
 const { SITES } = await import('@/lib/sites');
 
 const db = () => d1(sqlite);
@@ -34,9 +36,14 @@ beforeEach(() => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   delete process.env.AUTH_GOOGLE_ID;
   delete process.env.AUTH_GOOGLE_SECRET;
+  delete process.env.AUTH_LHD_ID;
+  delete process.env.AUTH_LHD_SECRET;
   setSiteKey('3d4u');
 });
-afterEach(() => setSiteKey(undefined));
+afterEach(() => {
+  setSiteKey(undefined);
+  vi.unstubAllEnvs();
+});
 
 /** The page as a reader sees it: one line per heading, paragraph and list item. */
 function text(el: ReactElement): string {
@@ -50,32 +57,104 @@ function text(el: ReactElement): string {
 }
 
 async function sitePolicy(): Promise<string> {
-  const el = (await PrivacyPage()) as ReactElement<{ children: ReactElement }>;
+  const el = (await PrivacyPage({})) as ReactElement<{ children: ReactElement }>;
   return text(el.props.children);
 }
 
+/** LeftHandDev sign-in is on where its two secrets are set (the login page's own check); 4U3D's production Worker has them. */
+const lhdOn = () => {
+  vi.stubEnv('AUTH_LHD_ID', 'id');
+  vi.stubEnv('AUTH_LHD_SECRET', 'secret');
+};
+const googleOn = () => {
+  vi.stubEnv('AUTH_GOOGLE_ID', 'id');
+  vi.stubEnv('AUTH_GOOGLE_SECRET', 'secret');
+};
+
 describe("4U3D's policy", () => {
-  it('reads as it did before the policies by kind, apart from the host line and Google sign-in it does not have', async () => {
-    const before = readFileSync(path.join(process.cwd(), '__tests__/fixtures/privacy-4u3d.txt'), 'utf8');
-    const expected = before
-      .replace('run by our web developer’s shared contact service', 'run by our host’s shared contact service')
-      .replace('Left Hand Dev, our web developer: runs the site and the contact form service for us.', 'Left Hand Dev, our host: runs this site and the contact form service for us.')
-      // Google sign-in is not set up on 4U3D (no AUTH_GOOGLE_ID), so the policy no longer mentions it...
-      .replace('a securely hashed password, or your Google account email if you sign in with Google.', 'a securely hashed password.')
-      .replace('Google: optional sign-in only. Our fonts are hosted on our own servers, so loading them does not send your IP address to Google.\n', '')
-      // ...but still says the fonts never reach Google.
-      .replace('Authorities, where the law requires it.\n', 'Authorities, where the law requires it.\nOur fonts are hosted on our own servers, so loading them does not send your IP address to Google.\n')
-      .replace('your password, Google sign-in link, phone number', 'your password, phone number');
-    expect(await sitePolicy()).toBe(expected);
+  // The saved copy is the page as the owner approved it (2026-12-09: both sign-ins, no end date), as 4U3D
+  // runs: LeftHandDev on, no Google. A change to the page is a change to this file, reviewed as a diff.
+  it('reads exactly as its saved copy (LeftHandDev sign-in on, no Google)', async () => {
+    lhdOn();
+    expect(await sitePolicy()).toBe(readFileSync(path.join(process.cwd(), '__tests__/fixtures/privacy-4u3d.txt'), 'utf8'));
   });
 
   it('names Google sign-in when the site has it', async () => {
-    process.env.AUTH_GOOGLE_ID = 'id';
-    process.env.AUTH_GOOGLE_SECRET = 'secret';
+    lhdOn();
+    googleOn();
     const t = await sitePolicy();
-    expect(t).toContain('or your Google account email if you sign in with Google.');
+    expect(t).toContain('and if you sign in with Google, your Google account email and the link to that Google account.');
+    expect(t).toContain('Google: Google tells us your email address');
     expect(t).toContain('Google: optional sign-in only.');
-    expect(t).toContain('your password, Google sign-in link, phone number');
+    expect(t).toContain('password you set here, Google sign-in link, phone number');
+    expect(t).toContain('LeftHandDev, __Secure-authjs.pkce.code_verifier, __Secure-authjs.state and __Secure-authjs.nonce; for Google, __Secure-authjs.pkce.code_verifier.');
+    expect(t).toContain('While you are being sent to LeftHandDev or Google and back');
+    expect(t).toContain('If you sign in again later with LeftHandDev or Google, we make a new, empty account.');
+  });
+});
+
+// Both sign-ins stay, with no end date (owner, 2026-12-09): LeftHandDev first, and the old email and password,
+// and Google where the site has it. The page says what each leaves with the site, and only for what the site
+// really has (the login page's own checks).
+describe('signing in', () => {
+  it('LeftHandDev and email + password, no Google: says what each keeps, and that guests need no account', async () => {
+    lhdOn();
+    const t = await sitePolicy();
+    expect(t).toContain('Signing in\n');
+    expect(t).toContain('You never need an account to buy');
+    expect(t).toContain('LeftHandDev: a separate service run by Left Hand Dev, our host');
+    expect(t).toContain('We do not save the account id or the groups in our database.');
+    expect(t).toContain('We never see your LeftHandDev password.');
+    expect(t).toContain('Email and password: for accounts made the older way');
+    expect(t).toContain('We keep a securely hashed password, never the password itself');
+    expect(t).not.toMatch(/Google: Google tells us|Google sign-in link|if you sign in with Google/);
+    // No end date and no grace date anywhere.
+    expect(t).not.toMatch(/for now|for a little longer|until further notice|stop working|will end/i);
+  });
+
+  it('a site without LeftHandDev sign-in never says LeftHandDev, and still reads right', async () => {
+    const t = await sitePolicy();
+    expect(t).not.toMatch(/LeftHandDev/);
+    expect(t).toContain('Signing in\n');
+    expect(t).toContain('Email and password: for accounts made the older way');
+    expect(t).toContain('name and email, kept in this site’s own database. If you set a password on this site, we also keep it as a securely hashed password.');
+    expect(t).toContain('Left Hand Dev, our host: runs this site and the contact form service for us. Its staff can open');
+    expect(t).not.toMatch(/sent to .* and back/);
+    // The two sign-in cookies are set for every visitor, signed in or not, so this part never depends on a provider.
+    expect(t).toContain('whether or not you ever sign in: __Host-authjs.csrf-token');
+  });
+
+  it('the cookie line is the one seen in a real browser: two session cookies for a visitor who never signs in', async () => {
+    lhdOn();
+    const t = await sitePolicy();
+    expect(t).not.toContain('They are not set if you never sign in');
+    expect(t).toContain('sets two small cookies when you first open any page, whether or not you ever sign in: __Host-authjs.csrf-token (protects the sign-in forms) and __Secure-authjs.callback-url');
+    expect(t).toContain('end when you close your browser');
+    expect(t).toContain('__Secure-authjs.session-token keeps you signed in for up to 30 days after you last visit.');
+  });
+
+  it('every kind has the Signing in part, the staff line and deletion by hand', async () => {
+    lhdOn();
+    for (const k of BUSINESS_KINDS) {
+      sqlite.exec('DELETE FROM site_policy');
+      if (k !== 'shops') await setSitePolicyKind(db(), k);
+      const t = await sitePolicy();
+      expect(t, k).toContain('Signing in\n');
+      expect(t, k).toContain('Its staff can open this site’s admin, and the data behind it, to build, run and support the site, so they can see its orders and customer records.');
+      expect(t, k).toContain('we delete the record by hand in the same way, within the 45 days above.');
+      expect(t, k).toContain('We keep your account until you delete it; we do not delete accounts that have not been used.');
+      expect(t, k).toContain('If we learn that a record belongs to a child under 13, we will delete it.');
+    }
+  });
+
+  it('the deletion-by-hand sentence names the site’s own support address', async () => {
+    lhdOn();
+    expect(await sitePolicy()).toContain('email 4u3d@lefthanddev.com: once we have checked the request comes from that address');
+  });
+
+  it('every kind’s wording is dated on or after the day the sign-in wording changed (a shared part moves every kind)', () => {
+    for (const k of BUSINESS_KINDS) expect(POLICY_WORDING[k].updated >= '2026-12-09', k).toBe(true);
+    expect(MAKER_WORDING.updated >= '2026-12-09').toBe(true);
   });
 });
 
@@ -93,9 +172,20 @@ describe('the wording follows the kind of business', () => {
     expect(t).toContain('Questions and special orders: the form on our contact page');
     expect(t).toContain(POLICY_WORDING.food.howWeUse);
     expect(t).toContain('through the contact form is deleted after');
-    expect(t).not.toMatch(/maker|bespoke/i);
+    expect(t).not.toMatch(/maker|bespoke|piece/i);
     // It switched after the words were written, so it shows the day it switched.
     expect(t).toContain('Last updated December 20, 2026');
+  });
+
+  it('a shop on plain words (a candle shop) reads as a shop, with no maker, pieces or bespoke', async () => {
+    setSiteKey('testcandles');
+    const t = await sitePolicy();
+    expect(t).toContain('what you ordered (the options and any personalized text you typed), your note with the order');
+    expect(t).toContain(POLICY_WORDING.shops.howWeUse);
+    expect(t).toContain('We keep order records (items, options, totals');
+    expect(t).toContain('Orders and their items, totals');
+    expect(t).not.toMatch(/maker|bespoke|piece/i);
+    expect(t).toContain('Last updated December 10, 2026');
   });
 
   it('every kind keeps the parts every site has', async () => {
@@ -103,7 +193,7 @@ describe('the wording follows the kind of business', () => {
       sqlite.exec('DELETE FROM site_policy');
       if (k !== 'shops') await setSitePolicyKind(db(), k);
       const t = await sitePolicy();
-      for (const part of ['Orders:', 'Payments:', 'Accounts (optional):', 'Reviews (the Guest Book):', 'Data requests:', 'Security records:', 'Stripe:', 'Left Hand Dev, our host', 'Deleting your account.']) {
+      for (const part of ['Orders:', 'Payments:', 'Accounts (optional):', 'Reviews (the Guest Book):', 'Data requests:', 'Security records:', 'Stripe:', 'Left Hand Dev, our host', 'Deleting your account.', 'Signing in']) {
         expect(t, `${k}: ${part}`).toContain(part);
       }
     }
@@ -119,9 +209,9 @@ describe('the wording follows the kind of business', () => {
   });
 
   it('dates: the words’ own date, or the later day the site switched', () => {
-    expect(policyUpdated('shops', null)).toBe('December 7, 2026');
-    expect(policyUpdated('shops', '2026-01-01T00:00:00Z')).toBe('December 7, 2026');
-    expect(policyUpdated('events', '2027-02-03T09:00:00Z')).toBe('February 3, 2027');
+    expect(policyUpdated(MAKER_WORDING, null)).toBe('December 10, 2026');
+    expect(policyUpdated(POLICY_WORDING.shops, '2026-01-01T00:00:00Z')).toBe('December 10, 2026');
+    expect(policyUpdated(POLICY_WORDING.events, '2027-02-03T09:00:00Z')).toBe('February 3, 2027');
   });
 });
 
@@ -162,7 +252,7 @@ describe('templates switch the kind when Home is published', () => {
   it('the same template on another page changes nothing', async () => {
     const res = await publish(req(templateDoc('bakery', '4U3D')), ctx('maker'));
     expect(res.status).toBe(200);
-    expect(await getSitePolicy(db())).toEqual({ kind: 'shops', switchedAt: null });
+    expect(await getSitePolicy(db())).toMatchObject({ kind: 'shops', switchedAt: null, pinned: false, lock: null });
   });
 
   it('publishing the kind the site already has keeps its date', async () => {
@@ -176,7 +266,7 @@ describe('templates switch the kind when Home is published', () => {
       schedule(new Request('http://localhost/api/admin/pages/home/schedule', { method: 'PUT', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ doc, at }) }), ctx('home'));
     const food = await sched({ ...templateDoc('shop', '4U3D'), policy: 'food' });
     expect(food.status).toBe(400);
-    expect(JSON.stringify(await food.json())).toContain('privacy page');
+    expect(JSON.stringify(await food.json())).toContain('policy pages');
     expect((await sched(templateDoc('shop', '4U3D'))).status).toBe(200);
     expect((await getSitePolicy(db())).kind).toBe('shops');
   });
@@ -193,7 +283,7 @@ describe("publiSH's own policy", () => {
     expect(showcaseAllows('/privacy')).toBe(true);
     expect(readFileSync(path.join(process.cwd(), 'components/showcase/PublishChrome.tsx'), 'utf8')).toContain('href="/privacy"');
     setSiteKey('showcase');
-    const t = text((await PrivacyPage()) as ReactElement);
+    const t = text((await PrivacyPage({})) as ReactElement);
     for (const part of ['publiSH is made and run by Left Hand Dev', 'Website requests:', 'Signing in:', 'Trying the editor:', 'Cloudflare Web Analytics', 'Sites we host', 'service provider', 'support@lefthanddev.com', '45 days']) {
       expect(t, part).toContain(part);
     }
@@ -202,9 +292,25 @@ describe("publiSH's own policy", () => {
     expect(t).toContain('checked by each site we host that uses this page');
     process.env.PASSWORD_LOGIN = 'off';
     try {
-      expect(text((await PrivacyPage()) as ReactElement)).not.toContain('password');
+      expect(text((await PrivacyPage({})) as ReactElement)).not.toContain('password');
     } finally {
       delete process.env.PASSWORD_LOGIN;
     }
+  });
+
+  // Staff access is disclosed by role, with the cookie it uses and how long it lasts, all three together
+  // (the page must not say "the sign-in cookie after 10 minutes" and then set another for 8 hours).
+  it('says staff can open any hosted site’s admin, how they sign in and the 8-hour cookie, in all three places', async () => {
+    setSiteKey('showcase');
+    const t = text((await PrivacyPage({})) as ReactElement);
+    expect(t).toContain('Our own staff can open the admin of any site we host, and the data behind it, to build, run and support it');
+    expect(t).toContain('orders and customer records');
+    expect(t).toContain('and a cookie holds that sign-in for up to 8 hours.');
+    expect(t).toContain('Staff sign-in: a cookie holds our staff’s sign-in on the staff page for up to 8 hours. Visitors never get it.');
+    expect(t).toContain('the sign-in cookie after 10 minutes, and our staff’s sign-in cookie after 8 hours.');
+    // The hours match the owner session (lib/publish-owner.ts).
+    expect(OWNER_SESSION_SEC).toBe(8 * 60 * 60);
+    // The link goes to the staff page and names no person.
+    expect(renderToStaticMarkup((await PrivacyPage({})) as ReactElement)).toContain('href="/admin"');
   });
 });

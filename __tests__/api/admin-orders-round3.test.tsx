@@ -246,7 +246,10 @@ describe('refunded orders are treated like cancelled ones', () => {
 });
 
 describe.skip('RUNBOOK guest deletion and export', () => {
-  const runbook = '';
+  // Step 4a (a LeftHandDev-only customer, deleted by hand) is for verified accounts, so it has no guest guard and
+  // starts with the same words as step 5's statements: it is left out here and run by
+  // __tests__/runbook-lhd-deletion.test.ts, which checks it against the account button.
+  const runbook = ''.replace(/4a\. \*\*Deletion[\s\S]*?(?=\n5\. \*\*Deletion, no account)/, '');
   const spans = [...runbook.matchAll(/`((?:UPDATE|DELETE|SELECT)[^`]*)`/g)].map((m) => m[1]);
   const find = (start: string) => {
     const hit = spans.find((s) => s.startsWith(start));
@@ -294,7 +297,7 @@ describe.skip('RUNBOOK guest deletion and export', () => {
   });
 
   it('privacy page tells guests what happens to the customer record', () => {
-    const p = read('app/privacy/page.tsx');
+    const p = read('components/policies/PrivacyBody.tsx');
     expect(p).toMatch(/replace the customer record created at checkout/);
     expect(p).toMatch(/cancelled and fully refunded orders/);
   });

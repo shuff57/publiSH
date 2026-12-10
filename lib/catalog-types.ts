@@ -13,8 +13,22 @@ export type Stock =
 
 export interface Finish {
   name: string;
-  /** Swatch color shown on the button. */
+  /** Swatch color shown on the button; '' for a choice without a colour (a scent, a flavour). */
   hex: string;
+  /** Added to the base price, like a size's (absent or 0 for none). */
+  priceDelta?: number;
+}
+
+/** The owner's names for a product's two choices; '' keeps "Finish" and "Size". */
+export interface OptionNames {
+  first: string;
+  second: string;
+}
+
+/** What a choice is called on the product page: the owner's word, else Finish / Size. */
+export function optionName(names: OptionNames | undefined, which: 1 | 2): string {
+  const own = (which === 1 ? names?.first : names?.second)?.trim();
+  return own || (which === 1 ? 'Finish' : 'Size');
 }
 
 export interface SizeOption {
@@ -50,6 +64,8 @@ export interface Piece {
   images: string[];
   finishes: Finish[];
   sizes: SizeOption[];
+  /** The owner's names for the two choices (optionName). */
+  optionNames: OptionNames;
   personalization: Personalization | null;
   stock: Stock;
   /** false = hidden draft, only visible in admin. */

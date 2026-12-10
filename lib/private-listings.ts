@@ -33,7 +33,7 @@ export const DEFAULT_EXPIRY_DAYS = 30;
 type Row = Record<string, unknown>;
 
 const PIECE_COLS = `id, slug, name, menu_id, course, short, description, material, care, price, images,
-  finishes, size_options, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
+  finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
 const COLS = `${PIECE_COLS}, private_token, private_for, private_expires_at, created_at`;
 
 const sqlTime = (s: string) => Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);

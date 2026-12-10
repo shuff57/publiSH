@@ -106,6 +106,15 @@ describe('starting layouts', () => {
       const r = validateDoc(d, SECTION_DEFS, strict);
       expect(r.ok ? true : r.error, st.key).toBe(true);
       expect(d.sections[0].content.title, st.key).toBe('Spring fair');
+      // Nothing in it is dropped or changed by the check (it may only add a newer field's default).
+      if (r.ok) expect(r.value, st.key).toMatchObject(d);
+    }
+  });
+
+  it('the newer layouts use no one shop’s words', () => {
+    for (const key of ['contact', 'services', 'team', 'legal', 'links'] as const) {
+      const text = JSON.stringify(starterDoc('Spring fair', key));
+      expect(text, key).not.toMatch(/bespoke|menu|maker|piece/i);
     }
   });
 

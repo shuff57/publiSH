@@ -1,0 +1,13 @@
+name = "publish-domains"
+main = "index.js"
+compatibility_date = "2026-11-01"
+# Left Hand Dev's account (the lefthanddev.com zone): a deploy can never land on another account the same login sees.
+account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"
+# No routes here on purpose: its */* route (and the two no-Worker routes for lefthanddev.com) are set on the
+# zone by API, and wrangler deploy would replace them. See docs/custom-domains-design.md.
+workers_dev = false
+
+# One service binding per client site (SITE_<KEY> → its Worker) is NOT kept here: client sites stay out of the
+# platform's files. Deploy with the config scripts/forwarder-config.ts writes, outside the repo:
+#   npx tsx scripts/forwarder-config.ts /tmp/publish-domains.toml [provisioned-site-key ...]
+#   npx wrangler deploy -c /tmp/publish-domains.toml

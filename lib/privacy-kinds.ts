@@ -6,9 +6,10 @@
 // site uses its lib/sites.ts `businessKind`.
 //
 // The kind only changes WORDS. Which parts show (the contact form, its copy in the admin, Google
-// sign-in) follows what the site really has, because every site runs the same build with the same
-// checkout, accounts and reviews (app/privacy/page.tsx). Never describe something here the platform
-// doesn't collect (no bookings, tickets or health details).
+// sign-in, the email list, class bookings) follows what the site really has, because every site runs
+// the same build with the same checkout, accounts and reviews (app/privacy/page.tsx). Never describe
+// something here the platform doesn't collect (no tickets or health details; bookings only in the part
+// that shows while the site has classes, lib/classes-policy.ts).
 //
 // Plain data with no imports, so lib/sites.ts and client components can read it.
 
@@ -38,53 +39,80 @@ export interface PolicyWording {
   formName: string;
   /** "How we use it", in full. */
   howWeUse: string;
+  /** What an order is made of, in "order records (___, options, totals...)" and "Orders and their ___". */
+  items: string;
 }
 
 export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
   shops: {
     label: 'shops and makers',
-    updated: '2026-12-07',
-    orderWhat: 'the pieces you chose (finish, size and any personalized text you typed), your note to the maker',
-    formHeading: 'Bespoke and repair requests',
-    formLink: 'Bespoke',
-    formName: 'the bespoke request form',
+    updated: '2026-12-10',
+    orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
+    formHeading: 'Questions and custom orders',
+    formLink: 'our contact page',
+    formName: 'the contact form',
     howWeUse:
-      'To make, ship or hand over your order, email you about it, answer bespoke and repair requests and questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+      'To pack and send your order or hand it over, email you about it, answer your questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+    items: 'items',
   },
   food: {
     label: 'food and drink',
-    updated: '2026-12-07',
+    updated: '2026-12-10',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Questions and special orders',
     formLink: 'our contact page',
     formName: 'the contact form',
     howWeUse:
       'To prepare your order and hand it over or send it, email you about it, answer questions and special orders, run accounts, prevent fraud, and meet tax and legal obligations.',
+    items: 'items',
   },
   services: {
     label: 'services and studios',
-    updated: '2026-12-07',
+    updated: '2026-12-10',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Enquiries and quotes',
     formLink: 'our contact page',
     formName: 'the contact form',
     howWeUse:
       'To carry out the work you ordered and send or hand over anything that comes with it, email you about it, answer enquiries and questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+    items: 'items',
   },
   events: {
     label: 'events',
-    updated: '2026-12-07',
+    updated: '2026-12-10',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Questions about an event',
     formLink: 'our contact page',
     formName: 'the contact form',
     howWeUse:
       'To run the event, send or hold what you ordered, email you about it, answer your questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+    items: 'items',
   },
 };
 
+/**
+ * A shop on 4U3D's menu words (SiteConfig.shopWords 'menu'): a maker's pieces, bespoke and repair
+ * requests. 4U3D's own policy, word for word (__tests__/fixtures/privacy-4u3d.txt), so it keeps its date.
+ */
+export const MAKER_WORDING: PolicyWording = {
+  label: 'shops and makers',
+  updated: '2026-12-10',
+  orderWhat: 'the pieces you chose (finish, size and any personalized text you typed), your note to the maker',
+  formHeading: 'Bespoke and repair requests',
+  formLink: 'Bespoke',
+  formName: 'the bespoke request form',
+  howWeUse:
+    'To make, ship or hand over your order, email you about it, answer bespoke and repair requests and questions, run accounts, prevent fraud, and meet tax and legal obligations.',
+  items: 'pieces',
+};
+
+/** The words this site's policy uses: its kind's, or the maker's for a shop on the menu words. */
+export function policyWording(kind: BusinessKind, shopWords?: string): PolicyWording {
+  return kind === 'shops' && shopWords === 'menu' ? MAKER_WORDING : POLICY_WORDING[kind];
+}
+
 /** publiSH's own policy (app/privacy/page.tsx PlatformPrivacy). */
-export const PLATFORM_POLICY_UPDATED = '2026-12-07';
+export const PLATFORM_POLICY_UPDATED = '2026-12-10';
 
 /** "2026-12-07" -> "December 7, 2026", the way the legal pages write dates. */
 export function policyDate(iso: string): string {
@@ -96,8 +124,8 @@ export function policyDate(iso: string): string {
  * The date a site's policy shows: its words' date, or a later day the policy changed for this site:
  * the day it switched to these words, or the day a part such as the email list appeared or went.
  */
-export function policyUpdated(kind: BusinessKind, switchedAt: string | null, ...alsoChanged: (string | null)[]): string {
-  let latest = POLICY_WORDING[kind].updated;
+export function policyUpdated(w: PolicyWording, switchedAt: string | null, ...alsoChanged: (string | null)[]): string {
+  let latest = w.updated;
   for (const at of [switchedAt, ...alsoChanged]) {
     const day = at?.slice(0, 10) ?? '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(day) && day > latest) latest = day;

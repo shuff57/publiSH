@@ -120,3 +120,15 @@ Every photo in `photos/` is CC0 (public domain dedication) from StockSnap.io, fo
 - `photos/hall-wurst-stand.webp`: "Wurst Sausage", CC0, https://stocksnap.io/photo/wurst-sausage-863C586BF6
 - `photos/hall-patio.webp`: "Restaurant Menu", CC0, https://stocksnap.io/photo/restaurant-menu-A86F06A723
 - `photos/hall-kitchen.webp`: "Restaurant Kitchen", CC0, https://stocksnap.io/photo/restaurant-kitchen-RE54D4GOX0
+- `photos/ag-sheep-barn.webp`: "Curious Sheep", CC0, https://stocksnap.io/photo/curious-sheep-QNQ5HNPDTJ
+- `photos/ag-calf.webp`: "Calf Cow", CC0, https://stocksnap.io/photo/calf-cow-CYDEYOVHOE
+- `photos/ag-lambs.webp`: "Curious Goat", CC0, https://stocksnap.io/photo/curious-goat-KA7QABTORY
+- `photos/ag-pigs.webp`: "Pig Animal", CC0, https://stocksnap.io/photo/pig-animal-FUFDZGPWY1
+- `photos/ag-fair-night.webp`: "Fair Amusement", CC0, https://stocksnap.io/photo/fair-amusement-LKJINN2P3C
+- `photos/ag-ferris.webp`: "Ferriswheel Fair", CC0, https://stocksnap.io/photo/ferriswheel-fair-XP6VR5P9RM
+- `photos/ag-pumpkins.webp`: "Fall Pumpkins", CC0, https://stocksnap.io/photo/fall-pumpkins-RTIWVT1O7C
+- `photos/ag-fields.webp`: "Farming Fields", CC0, https://stocksnap.io/photo/farming-fields-VRZVVGVJN4
+- `photos/ag-barn.webp`: "Rustic Barn", CC0, https://stocksnap.io/photo/rustic-barn-JDITMCBHNO
+- `photos/ag-wheat.webp`: "Tractor Field", CC0, https://stocksnap.io/photo/tractor-field-OYF2RHMKWN
+- `photos/ag-ewe.webp`: "Sheep Animal", CC0, https://stocksnap.io/photo/sheep-animal-79C4YSKQIN
+- `photos/ag-pasture.webp`: "Cow Farm", CC0, https://stocksnap.io/photo/cow-farm-4XQCRQ5L67

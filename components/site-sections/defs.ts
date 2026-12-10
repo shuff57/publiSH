@@ -3,6 +3,7 @@
 // Pure data, so the server can validate pages without loading any components.
 import type { FieldDef, LinkValue, SectionDefs } from '@/lib/builder/types';
 import { parseVideo } from '@/lib/video';
+import { NEW_AREA } from '@/lib/builder/area';
 
 const link = (label = '', href = ''): LinkValue => ({ label, href });
 
@@ -430,6 +431,26 @@ export const SECTION_DEFS: SectionDefs = {
     defaults: () => ({ items: [{ link: link('Ask about a bespoke piece', '/custom'), style: 'solid' }], place: 'center' }),
   },
 
+  linkList: {
+    type: 'linkList',
+    label: 'Link list',
+    description: 'Big buttons one under another: a links page for the link in your social bio.',
+    group: 'content',
+    fields: [
+      {
+        kind: 'list',
+        key: 'items',
+        label: 'Links',
+        itemLabel: 'Link',
+        min: 1,
+        max: 8,
+        fields: [{ kind: 'link', key: 'link', label: 'Button' }],
+      },
+    ],
+    layout: { width: 'narrow', tone: 'plain', spacing: 'S' },
+    defaults: () => ({ items: [{ link: link('Shop', '/') }, { link: link('Get in touch', '/custom#form') }] }),
+  },
+
   photo: {
     type: 'photo',
     label: 'Photo',
@@ -443,6 +464,81 @@ export const SECTION_DEFS: SectionDefs = {
     ],
     layout: { width: 'wide', ratio: 'landscape', tone: 'plain', spacing: 'M' },
     defaults: () => ({ image: '', imageAlt: '', caption: '' }),
+  },
+
+  scene: {
+    type: 'scene',
+    label: 'Scene',
+    description: 'A big picture people click to get around: each spot on it, like a barn or a tool, opens a page.',
+    group: 'content',
+    titleField: 'title',
+    fields: [
+      { ...TITLE, help: 'What the page is about. Search engines and screen readers use it even when it is not shown.' },
+      {
+        kind: 'select',
+        key: 'heading',
+        label: 'Heading',
+        options: [
+          { value: 'above', label: 'Above the picture' },
+          { value: 'hidden', label: 'Not shown' },
+        ],
+      },
+      { kind: 'image', key: 'image', label: 'Picture' },
+      { kind: 'text', key: 'imageAlt', label: 'Picture description', max: 200, help: 'What the whole scene shows, for people who cannot see it: “A small farm at sunrise: a red barn, a farm stand, …”' },
+      { kind: 'text', key: 'video', label: 'Moving picture', max: 300, help: 'Optional: a short silent loop of the same picture with the camera still (an .mp4 address starting with /), so the spots stay on their objects. The picture shows while it loads and for anyone whose device asks for less motion.' },
+      {
+        kind: 'select',
+        key: 'shape',
+        label: 'Picture shape',
+        help: 'Pick the shape your picture has, so every spot stays on its object.',
+        options: [
+          { value: '16:9', label: '16:9' },
+          { value: '3:2', label: '3:2' },
+          { value: '4:3', label: '4:3' },
+          { value: '21:9', label: 'Extra wide' },
+        ],
+      },
+      {
+        kind: 'list',
+        key: 'spots',
+        label: 'Spots',
+        itemLabel: 'Spot',
+        min: 1,
+        max: 12,
+        fields: [
+          { kind: 'link', key: 'link', label: 'Opens' },
+          { kind: 'area', key: 'area', label: 'Place on the picture', help: 'From the left and from the top, then its width and height, all in percent of the picture. The pin is where a phone shows its number.' },
+        ],
+      },
+      {
+        kind: 'select',
+        key: 'labels',
+        label: 'Spot names',
+        options: [
+          { value: 'hover', label: 'When pointed at' },
+          { value: 'always', label: 'Always shown' },
+        ],
+      },
+    ],
+    layout: { width: 'full', tone: 'plain', spacing: 'none' },
+    defaults: () => ({
+      title: '',
+      heading: 'above',
+      image: '',
+      imageAlt: '',
+      video: '',
+      shape: '16:9',
+      spots: [{ link: link('About us', '/maker'), area: NEW_AREA }],
+      labels: 'hover',
+    }),
+    check: (c, strict) => {
+      const spots = Array.isArray(c.spots) ? (c.spots as { link?: LinkValue }[]) : [];
+      const names = spots.map((sp) => sp.link?.label.trim().toLowerCase() ?? '');
+      // Every spot is a link with words: the words are its label, its pin's list entry and its name for screen readers.
+      if (strict && names.some((n, i) => !n || !spots[i].link?.href)) return 'every spot needs words and a page it opens.';
+      if (names.some((n, i) => n && names.indexOf(n) !== i)) return 'two spots have the same words; give each its own.';
+      return null;
+    },
   },
 
   map: {
@@ -536,6 +632,22 @@ export const SECTION_DEFS: SectionDefs = {
     ],
     layout: { columns: '3', ratio: 'square', tone: 'plain', spacing: 'L' },
     defaults: () => ({ title: 'Shop', intro: '' }),
+  },
+
+  classes: {
+    type: 'classes',
+    label: 'Classes',
+    description: 'Your classes and courses with their next date and price, each opening its booking page.',
+    group: 'shop',
+    titleField: 'title',
+    maxPerPage: 1,
+    fields: [
+      TITLE,
+      { kind: 'textarea', key: 'intro', label: 'Text under the heading', max: 300, inline: true },
+      { kind: 'text', key: 'linkLabel', label: 'Link to all classes', max: 40, inline: true },
+    ],
+    layout: { columns: '3', ratio: 'landscape', tone: 'plain', spacing: 'L' },
+    defaults: () => ({ title: 'Classes', intro: '', linkLabel: 'All classes' }),
   },
 
   pieceGallery: {
@@ -709,11 +821,13 @@ export const HEADING_FIELD: Record<string, string> = {
   gallery: 'title',
   video: 'title',
   map: 'title',
+  scene: 'title',
   faq: 'title',
   reviews: 'title',
   priceList: 'title',
   hours: 'title',
   newsletter: 'title',
+  classes: 'title',
   cta: 'title',
   contact: 'title',
   pieceGallery: 'title',

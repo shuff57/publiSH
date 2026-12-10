@@ -2,6 +2,7 @@
 
 // A person's status and private notes in Admin → Contacts. Opening the page marks their messages read.
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONTACT_STATUSES, NOTE_MAX, STATUS_LABEL, type ContactStatus, type Note } from '@/lib/contacts';
 import ui from '../../admin-ui.module.css';
@@ -20,7 +21,7 @@ const when = (at: string) => {
   return Number.isFinite(d.getTime()) ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : at;
 };
 
-export default function ContactPanel({ email, status, statusSet, notes, unread, newsletter = false }: { email: string; status: ContactStatus; statusSet: boolean; notes: Note[]; unread: number; newsletter?: boolean }) {
+export default function ContactPanel({ email, status, statusSet, notes, unread, newsletter = false, reviewLink = false }: { email: string; status: ContactStatus; statusSet: boolean; notes: Note[]; unread: number; newsletter?: boolean; reviewLink?: boolean }) {
   const router = useRouter();
   const [current, setCurrent] = useState(status);
   const [draft, setDraft] = useState('');
@@ -66,6 +67,16 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
     } else setMsg({ tone: 'error', text: r.error || 'Could not change the email list.' });
   }
 
+  async function askReview() {
+    if (!window.confirm(`Email ${email} a link to review you on Google? Everyone gets the same email, and they can only be sent one a month.`)) return;
+    setMsg(null);
+    const r = await call('/api/admin/contacts/review-link', 'POST', { email });
+    if (r.ok) {
+      setMsg({ tone: 'ok', text: 'Review link sent.' });
+      router.refresh();
+    } else setMsg({ tone: 'error', text: r.error || 'Could not send the review link.' });
+  }
+
   async function removeNote(id: number) {
     if (!window.confirm('Delete this note?')) return;
     setMsg(null);
@@ -96,6 +107,21 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
           </div>
         </div>
       )}
+
+      <div className={ui.field}>
+        <p className={ui.help}>
+          {reviewLink ? (
+            'Ask for a review on Google: one email with your review link, the same one everybody gets. Ask everyone the same way, not only happy customers.'
+          ) : (
+            <>Add your Google review link on <Link href="/admin/reviews">Reviews</Link> to ask people for a review on Google.</>
+          )}
+        </p>
+        <div>
+          <button type="button" className={ui.secondary} onClick={askReview} disabled={!reviewLink}>
+            Send a review link
+          </button>
+        </div>
+      </div>
 
       <h2 id="notes-title" className={styles.panelTitle}>Notes</h2>
       <p className={ui.help}>Only you see these. They&rsquo;re deleted if this person asks us to delete their data.</p>

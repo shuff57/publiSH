@@ -9,6 +9,9 @@ export const RETENTION_DAYS = {
   // message or restock sign-up left): deleted this long after they were written.
   orphanContactNotes: 90,
   emailLog: 90,
+  // Class bookings paid at the class (or free): name, email and phone go this long after the last date.
+  // Paid bookings keep theirs ORDER_RECORD_YEARS, like orders (decided 2026-12-08).
+  bookingsUnpaid: 90,
   // Data-request log (privacy_requests, migration 0035): a request is deleted this long after it was
   // marked done. Open requests are never purged.
   privacyRequests: 730,
@@ -36,7 +39,7 @@ export const NEWSLETTER_CONFIRM_TTL_DAYS = 7;
 export const RATE_LIMIT_PURGE_SECONDS = 2 * 60 * 60;
 
 export type PurgeResult = Record<
-  'contactMessages' | 'contactNotes' | 'contactPeople' | 'emailLog' | 'resetTokens' | 'stockNotifications' | 'deletedAccountAddresses' | 'oldOrderDetails' | 'rateLimits' | 'privacyRequests' | 'privacyRequestConfirmations' | 'newsletterPending',
+  'contactMessages' | 'contactNotes' | 'contactPeople' | 'emailLog' | 'resetTokens' | 'stockNotifications' | 'deletedAccountAddresses' | 'oldOrderDetails' | 'rateLimits' | 'privacyRequests' | 'privacyRequestConfirmations' | 'newsletterPending' | 'bookings' | 'waitlist',
   number
 >;
 
@@ -44,7 +47,8 @@ export type PurgeResult = Record<
 const GONE = `email NOT IN (SELECT lower(trim(email)) FROM customers WHERE email NOT LIKE 'deleted-%@deleted.invalid')
   AND email NOT IN (SELECT lower(trim(email)) FROM contact_messages)
   AND email NOT IN (SELECT lower(trim(email)) FROM stock_notifications WHERE confirmed_at IS NOT NULL)
-  AND email NOT IN (SELECT email FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL)`;
+  AND email NOT IN (SELECT email FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL)
+  AND email NOT IN (SELECT lower(trim(email)) FROM bookings WHERE scrubbed_at IS NULL)`;
 
 export async function purgeExpiredData(db: D1Database): Promise<PurgeResult> {
   const ago = (days: number) => `-${days} days`;
@@ -121,6 +125,28 @@ export async function purgeExpiredData(db: D1Database): Promise<PurgeResult> {
       ago(NEWSLETTER_CONFIRM_TTL_DAYS)
     ).catch((err) => {
       console.error('[retention] newsletter_subscribers purge failed', err);
+      return 0;
+    }),
+    // Class bookings (migration 0061): personal details go 90 days after the last date, or after
+    // ORDER_RECORD_YEARS when paid online. The waiting list goes once its date (or course) has begun.
+    bookings: await run(
+      `UPDATE bookings SET name = 'Deleted customer', email = 'deleted@deleted.invalid', phone = NULL, note = NULL, scrubbed_at = CURRENT_TIMESTAMP
+        WHERE scrubbed_at IS NULL
+          AND COALESCE((SELECT MAX(d.ends_at) FROM class_dates d WHERE d.id = bookings.date_id OR (bookings.date_id IS NULL AND d.class_id = bookings.class_id)), bookings.created_at)
+              < datetime('now', CASE WHEN pay = 'online' AND amount_cents > 0 AND payment_intent_id IS NOT NULL AND status <> 'pending_payment' THEN ? ELSE ? END)`,
+      `-${ORDER_RECORD_YEARS} years`,
+      ago(RETENTION_DAYS.bookingsUnpaid)
+    ).catch((err) => {
+      console.error('[retention] bookings purge failed', err);
+      return 0;
+    }),
+    waitlist: await run(
+      `DELETE FROM class_waitlist WHERE COALESCE(
+         (SELECT starts_at FROM class_dates d WHERE d.id = class_waitlist.date_id),
+         (SELECT MIN(starts_at) FROM class_dates d WHERE class_waitlist.date_id IS NULL AND d.class_id = class_waitlist.class_id AND d.cancelled_at IS NULL),
+         '0000') < datetime('now')`
+    ).catch((err) => {
+      console.error('[retention] waitlist purge failed', err);
       return 0;
     }),
     oldOrderDetails: await run(

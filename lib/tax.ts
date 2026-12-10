@@ -81,6 +81,8 @@ export interface TaxLine {
   amountCents: number;
   /** Shown in Stripe's tax reports, e.g. the piece id. */
   reference: string;
+  /** Stripe Tax code; missing: PRODUCT_TAX_CODE (goods). */
+  taxCode?: string;
 }
 
 export interface TaxQuote {
@@ -106,11 +108,27 @@ export async function calculateTax(lines: TaxLine[], shippingCents: number, addr
     p[`line_items[${i}][amount]`] = l.amountCents;
     // Stripe wants each reference unique within a calculation.
     p[`line_items[${i}][reference]`] = `${l.reference}-${i}`;
-    p[`line_items[${i}][tax_code]`] = PRODUCT_TAX_CODE;
+    p[`line_items[${i}][tax_code]`] = l.taxCode ?? PRODUCT_TAX_CODE;
     p[`line_items[${i}][tax_behavior]`] = 'exclusive';
   });
   const c = await stripe('/tax/calculations', 'POST', p);
   return { taxCents: Number(c.tax_amount_exclusive ?? 0), calculationId: String(c.id) };
+}
+
+/** Classes (looked up in Stripe's tax codes, 2026-12-08): "Training", and "Training Services - Live Virtual". */
+export const CLASS_TAX_CODE = 'txcd_20060044';
+export const ONLINE_CLASS_TAX_CODE = 'txcd_20060045';
+
+/** Record a paid class booking's calculation as a tax transaction. Idempotent per booking. */
+export async function recordBookingTax(calculationId: string, bookingId: number): Promise<string> {
+  const t = await stripe('/tax/transactions/create_from_calculation', 'POST', { calculation: calculationId, reference: `booking-${bookingId}`, 'metadata[booking_id]': String(bookingId) }, `tax-tx-booking-${bookingId}`);
+  return String(t.id);
+}
+
+/** Reverse a booking's tax transaction in full (it is refunded in full). Idempotent per booking. */
+export async function reverseBookingTax(transactionId: string, bookingId: number): Promise<string> {
+  const r = await stripe('/tax/transactions/create_reversal', 'POST', { original_transaction: transactionId, reference: `booking-${bookingId}-refund`, mode: 'full' }, `tax-rev-booking-${bookingId}`);
+  return String(r.id);
 }
 
 /** Record a paid order's calculation as a tax transaction. Idempotent per order. */

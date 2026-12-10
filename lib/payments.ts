@@ -41,9 +41,9 @@ export async function markOrderPaid(db: D1Database, orderId: number): Promise<bo
   if (details?.customer) {
     const items = toConfirmationItems(details.items);
     const extra = await db
-      .prepare('SELECT fulfillment, shipping_amount, tax_amount FROM orders WHERE id = ?')
+      .prepare('SELECT fulfillment, shipping_amount, tax_amount, discount_amount, discount_code FROM orders WHERE id = ?')
       .bind(orderId)
-      .first<{ fulfillment: 'ship' | 'pickup'; shipping_amount: number; tax_amount: number | null }>()
+      .first<{ fulfillment: 'ship' | 'pickup'; shipping_amount: number; tax_amount: number | null; discount_amount: number | null; discount_code: string | null }>()
       .catch(() => null);
     const order = {
       id: details.order.id,
@@ -53,6 +53,8 @@ export async function markOrderPaid(db: D1Database, orderId: number): Promise<bo
       fulfillment: extra?.fulfillment ?? 'ship',
       shippingAmount: extra?.shipping_amount ?? 0,
       taxAmount: extra?.tax_amount ?? 0,
+      discountAmount: extra?.discount_amount ?? 0,
+      discountCode: extra?.discount_code ?? null,
       notes: details.order.notes,
     };
     try {

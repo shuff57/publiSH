@@ -60,7 +60,7 @@ describe('the publiSH Worker', () => {
     expect(toml).not.toContain('[assets]');
   });
 
-  it('the demo Worker has its own small database, no bucket, mail or route, and staging deploys never reach it', () => {
+  it('the demo Worker has its own small database, no bucket or route, one outgoing-mail binding (the owner is told when someone sends the invite form), and staging deploys never reach it', () => {
     const toml = readFileSync('wrangler.toml', 'utf8');
     // Up to the next env (scripts/new-site.mjs appends sites after it), not to the end of the file.
     const start = toml.indexOf('[env.showcase]');
@@ -70,7 +70,9 @@ describe('the publiSH Worker', () => {
     expect(block).toMatch(/^SITE = "showcase"$/m);
     expect(block).toMatch(/^routes = \[\]$/m);
     expect(block).toMatch(/^database_name = "publish-demo"$/m);
-    expect(block).not.toMatch(/r2_buckets|send_email|database_name = "3d4u/);
+    expect(block).not.toMatch(/r2_buckets|database_name = "3d4u/);
+    // Mail is only for the owner's own notice (lib/email/send.ts sendJoinRequestAlert, to publiSH's support address).
+    expect(block.match(/\[\[env\.showcase\.send_email\]\]/g)).toHaveLength(1);
     // deploy-staging.sh `all` deploys only envs named <key>-staging.
     expect(/^\[env\.([a-z0-9-]+)-staging\]$/m.test('[env.showcase]')).toBe(false);
   });
@@ -86,10 +88,11 @@ describe('the publiSH Worker', () => {
     expect(block).toMatch(/^SHOP_ENV = "staging"$/m);
     expect(block).toMatch(/^routes = \[\]$/m);
     expect(block).toMatch(/^database_name = "publish-staging"$/m);
-    expect(block).not.toMatch(/r2_buckets|send_email|database_name = "(3d4u|publish-demo)/);
+    expect(block).not.toMatch(/r2_buckets|database_name = "(3d4u|publish-demo)/);
+    expect(block.match(/\[\[env\.showcase-stage\.send_email\]\]/g)).toHaveLength(1);
     expect(/^\[env\.([a-z0-9-]+)-staging\]$/m.test('[env.showcase-stage]')).toBe(false);
     expect(readFileSync('scripts/deploy-demo.sh', 'utf8')).toMatch(/--staging.*ENV=showcase-stage/);
     // The worker tags every staging response noindex, publiSH's included.
-    expect(readFileSync('custom-worker.js', 'utf8')).toMatch(/if \(site\(\)\.showcase\) \{[^}]*SHOP_ENV === 'staging' \? noindex/);
+    expect(readFileSync('custom-worker.js', 'utf8')).toMatch(/if \(site\(\)\.showcase\) \{[^}]*hiddenFromSearch\(env\) \? noindex/);
   });
 });

@@ -1,7 +1,8 @@
 // Prices for a cart line and the shipping charge. Pure, so the cart, the checkout page and
 // the server compute the same numbers. The server is the authority: it re-checks every line
 // against the database before charging.
-import type { Piece, ShopSettings } from '@/lib/catalog-types';
+import { optionName, type Piece, type ShopSettings } from '@/lib/catalog-types';
+import { spreadDiscount, type AppliedDiscount } from './discount';
 
 export type Fulfillment = 'ship' | 'pickup';
 
@@ -26,13 +27,14 @@ export function priceLine(
 
   if (piece.finishes.length > 0) {
     const f = piece.finishes.find((x) => x.name === choice.finish);
-    if (!f) return { ok: false, error: `Choose a finish for "${piece.name}".` };
+    if (!f) return { ok: false, error: `Choose a ${optionName(piece.optionNames, 1).toLowerCase()} for "${piece.name}".` };
+    unitCents += cents(f.priceDelta ?? 0);
     parts.push(f.name);
   }
 
   if (piece.sizes.length > 0) {
     const s = piece.sizes.find((x) => x.label === choice.size);
-    if (!s) return { ok: false, error: `Choose a size for "${piece.name}".` };
+    if (!s) return { ok: false, error: `Choose a ${optionName(piece.optionNames, 2).toLowerCase()} for "${piece.name}".` };
     unitCents += cents(s.priceDelta);
     parts.push(s.note ? `${s.label} (${s.note})` : s.label);
   }
@@ -64,3 +66,21 @@ export function shippingFor(subtotal: number, fulfillment: Fulfillment, settings
 
 /** Dollars to Stripe's integer cents. */
 export const toCents = cents;
+
+/**
+ * An order's sums in cents, with a discount code if there is one: the discount comes off the products
+ * (spread over the lines, so each line's taxable amount drops by its share), free shipping makes
+ * shipping 0, and the free-shipping threshold looks at the products after the discount.
+ */
+export function orderSums(
+  lineCents: readonly number[],
+  fulfillment: Fulfillment,
+  settings: ShopSettings,
+  applied: Pick<AppliedDiscount, 'discountCents' | 'freeShipping'> | null
+): { subtotalCents: number; discountCents: number; taxableLines: number[]; shippingCents: number } {
+  const subtotalCents = lineCents.reduce((s, c) => s + c, 0);
+  const discountCents = Math.min(subtotalCents, Math.max(0, applied?.discountCents ?? 0));
+  const shares = spreadDiscount(lineCents, discountCents);
+  const shippingCents = applied?.freeShipping ? 0 : cents(shippingFor((subtotalCents - discountCents) / 100, fulfillment, settings));
+  return { subtotalCents, discountCents, taxableLines: lineCents.map((c, i) => c - shares[i]), shippingCents };
+}

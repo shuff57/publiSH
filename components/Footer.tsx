@@ -1,10 +1,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { Butterfly, FacebookLogo, InstagramLogo, MastodonLogo, TiktokLogo, YoutubeLogo } from '@phosphor-icons/react/dist/ssr';
+import type { Icon } from '@phosphor-icons/react';
+import type { Network, SocialLink } from '@/lib/social-links';
 import { DEFAULT_MENUS, type SiteMenus } from '@/lib/site-menus';
 import styles from './Footer.module.css';
 import { site } from '@/lib/site';
 import { shopWords } from '@/lib/shop-words';
 import { liftPlus } from '@/components/LiftPlus';
+import { ORDER_POLICY_PATHS, hasOrderPolicies, hasShop } from '@/lib/legal';
 
 const shopLinks = (w: ReturnType<typeof shopWords>) => [
   { href: '/', label: w.current },
@@ -13,6 +17,9 @@ const shopLinks = (w: ReturnType<typeof shopWords>) => [
   { href: '/account', label: 'Your account' },
 ];
 
+
+/** Bluesky has no logo in the icon set; its own logo is a butterfly. */
+const SOCIAL_ICONS: Record<Network, Icon> = { instagram: InstagramLogo, facebook: FacebookLogo, tiktok: TiktokLogo, bluesky: Butterfly, mastodon: MastodonLogo, youtube: YoutubeLogo };
 
 const LEGAL_LINKS = [
   { href: '/shipping', label: 'Shipping and pickup' },
@@ -23,18 +30,20 @@ const LEGAL_LINKS = [
 ];
 
 /** `studio`: the middle column and the line under the logo, edited in Admin → Pages → Menus (read in app/layout.tsx). Shop and
- *  Policies stay fixed: the cart, the account and the legal pages must always be reachable. */
-export default function Footer({ studio = DEFAULT_MENUS.footer }: { studio?: SiteMenus['footer'] }) {
+ *  Policies stay fixed: the cart, the account and the legal pages must always be reachable. `social`: the
+ *  site's accounts (Admin → Settings, lib/social-links.ts), as icons under the line. */
+export default function Footer({ studio = DEFAULT_MENUS.footer, social = [] }: { studio?: SiteMenus['footer']; social?: SocialLink[] }) {
   const brand = site();
   const COLUMNS = [
-    { id: 'shop', heading: shopWords(brand).heading, links: shopLinks(shopWords(brand)).filter((l) => !(brand.orderBy && l.href === '/cart')) },
+    // A site with nothing for sale (SiteConfig.noShop) has no Shop column.
+    ...(hasShop(brand) ? [{ id: 'shop', heading: shopWords(brand).heading, links: shopLinks(shopWords(brand)).filter((l) => !(brand.orderBy && l.href === '/cart')) }] : []),
     { id: 'studio', heading: studio.heading, links: studio.items },
-    { id: 'policies', heading: 'Policies', links: LEGAL_LINKS },
+    { id: 'policies', heading: 'Policies', links: hasOrderPolicies(brand) ? LEGAL_LINKS : LEGAL_LINKS.filter((l) => !ORDER_POLICY_PATHS.includes(l.href)) },
   ];
   return (
     <footer className={styles.footer}>
       <div className={`site-container ${styles.inner}`}>
-        <div className={styles.grid}>
+        <div className={hasShop(brand) ? styles.grid : `${styles.grid} ${styles.gridThree}`}>
           <div>
             {brand.wordmark ? (
               <Image className={styles.brand} src={brand.wordmark.src} alt={brand.name} width={brand.wordmark.width} height={brand.wordmark.height} style={brand.wordmark.recolor ? undefined : { filter: 'none' }} />
@@ -42,6 +51,21 @@ export default function Footer({ studio = DEFAULT_MENUS.footer }: { studio?: Sit
               <p className={styles.textMark}>{liftPlus(brand.name)}</p>
             )}
             {studio.tagline && <p className={styles.tagline}>{studio.tagline}</p>}
+            {social.length > 0 && (
+              <ul className={styles.social} aria-label={`${brand.name} elsewhere`}>
+                {social.map((l) => {
+                  const I = SOCIAL_ICONS[l.network];
+                  return (
+                    <li key={l.network}>
+                      {/* rel="me": the account and the site belong to the same people (Mastodon shows it as verified). */}
+                      <a href={l.url} className={styles.socialLink} rel="me noopener noreferrer" target="_blank" aria-label={`${l.label} (opens in a new tab)`}>
+                        <I size={20} aria-hidden="true" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           {COLUMNS.map((col) => (

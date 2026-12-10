@@ -1,0 +1,37 @@
+/* Classes and courses: the list, a class page, and the private booking page. */
+.page { padding-top: 56px; padding-bottom: 96px; }
+.eyebrow { margin: 0 0 10px; font: 600 11px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-hover); }
+.title { margin: 0 0 16px; font-family: var(--font-display); font-weight: 400; font-size: clamp(34px, 4.5vw, 52px); color: var(--text-strong); }
+.lede { max-width: 60ch; margin: 0 0 36px; font-family: var(--font-display); font-size: 20px; line-height: 1.55; color: var(--text-muted); }
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px; }
+.card { display: grid; gap: 10px; color: var(--text); text-decoration: none; }
+.cardImg { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-box, 0); background: var(--bg-secondary); }
+.cardName { font-family: var(--font-display); font-size: 24px; color: var(--text-strong); }
+.card:hover .cardName { color: var(--accent-hover); }
+.meta { margin: 0; font-size: 14px; color: var(--text-muted); }
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; }
+.body { white-space: pre-line; font-family: var(--font-display); font-size: 19px; line-height: 1.6; color: var(--text); }
+.facts { margin: 18px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px; }
+.facts dt { color: var(--text-muted); }
+.facts dd { margin: 0; color: var(--text-strong); }
+.panel { padding: 24px; border: 1px solid var(--border); background: var(--bg-secondary); display: grid; gap: 14px; }
+.dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.date { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; font-size: 15px; }
+.date[data-full] { opacity: 0.55; cursor: not-allowed; }
+.date input { accent-color: var(--accent); }
+.dateWhen { flex: 1; color: var(--text-strong); }
+.dateLeft { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.field { display: grid; gap: 6px; }
+.label { font: 600 11px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.input { padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); background: var(--bg); color: var(--text-strong); font: 16px var(--font-ui); }
+.input:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
+.error { margin: 0; font-size: 14px; color: var(--error-text, #b42318); }
+.note { margin: 0; font-size: 14px; color: var(--text-muted); }
+.done { padding: 20px; border: 1px solid var(--border); background: var(--bg); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.online { padding: 14px 16px; border: 1px solid var(--accent); background: var(--bg); }
+.online a { color: var(--text-strong); word-break: break-all; }
+.cancelled { color: var(--error-text, #b42318); font-weight: 600; }
+@media (max-width: 860px) { .split, .two { grid-template-columns: minmax(0, 1fr); } }

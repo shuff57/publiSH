@@ -1,6 +1,8 @@
 // What the editor's preview shows for a page's own part: a sample piece, a sample past menu, the
 // list of menus, or a note in place of a fixed part (cart, checkout, policy text).
 import { listPublicMenus } from './catalog';
+import { site } from './site';
+import { shopWords } from './shop-words';
 import { samplePastMenu, samplePiece } from './page-context';
 import type { PageCtx } from '@/components/site-sections/context';
 import type { PageInfo } from './site-pages';
@@ -16,7 +18,7 @@ export async function previewCtx(db: D1Database, info: PageInfo): Promise<PageCt
       return pastMenu ? { pastMenu } : {};
     }
     case 'menus':
-      return { menus: await listPublicMenus(db) };
+      return { menus: await listPublicMenus(db), items: shopWords(site()).items };
     case 'fixed':
       return { coreLabel: info.core };
     default:

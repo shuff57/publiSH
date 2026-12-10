@@ -36,3 +36,16 @@
 @container (max-width: 560px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.sketch[data-starter='contact'] { grid-template-rows: 6px 1fr 10px; }
+.sketch[data-starter='contact'] i:nth-child(1) { width: 55%; }
+.sketch[data-starter='contact'] i:nth-child(2) { width: 70%; justify-self: center; background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.sketch[data-starter='services'] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.sketch[data-starter='services'] i:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+.sketch[data-starter='team'] { grid-template-columns: repeat(3, 1fr); align-items: center; justify-items: center; }
+.sketch[data-starter='team'] i { width: 22px; height: 22px; border-radius: 50%; }
+.sketch[data-starter='team'] i:nth-child(2) { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
+.sketch[data-starter='legal'] { grid-template-rows: repeat(3, 4px); align-content: start; justify-items: center; }
+.sketch[data-starter='legal'] i { width: 60%; }
+.sketch[data-starter='links'] { grid-template-rows: repeat(3, 1fr); justify-items: center; }
+.sketch[data-starter='links'] i { width: 70%; border-radius: 3px; }
+.sketch[data-starter='links'] i:nth-child(1) { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }

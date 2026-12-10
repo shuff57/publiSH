@@ -201,9 +201,17 @@ export type EmailKind =
   | 'back_in_stock_confirm'
   | 'privacy_confirm'
   | 'review_request'
+  | 'review_request_class'
+  | 'review_link'
   | 'review_alert'
   | 'newsletter_confirm'
-  | 'intake_done';
+  | 'intake_done'
+  | 'join_request'
+  | 'booking_confirmation'
+  | 'booking_alert'
+  | 'booking_cancelled'
+  | 'booking_reminder'
+  | 'waitlist_seat';
 
 export interface EmailLog {
   id: number;

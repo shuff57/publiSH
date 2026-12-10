@@ -1,9 +1,17 @@
-// The "Get started" checklist in a new site's preview admin (decided 2026-12-08): four steps, worked out
-// from the client's answers (lib/site-profile.ts), the Home page and its Checks. Two ticks the client sets
-// themselves (looked at it on a phone, read the privacy policy) because they cannot be detected.
-import { getPageState } from './builder/store';
+// The "Get started" checklist in a new site's preview admin (decided 2026-12-08): steps worked out from the
+// client's answers (lib/site-profile.ts), the Home page and its Checks. Two ticks the client sets themselves
+// (looked at it on a phone, read the privacy policy) because they cannot be detected. Added 2026-12-09, on
+// the owner's pick: a search step (description, share picture, findable) and a "switching on" step, both
+// ticked from the site's real settings rather than by hand; the owner's board shows how far each client is
+// (app/api/publish/progress).
+import { getPageState, getPageShare } from './builder/store';
 import { pageChecks } from '@/components/site-sections/checks';
 import { profileProgress, type StoredProfile } from './site-profile';
+import { getShopStatus } from './go-live';
+import { isOpenPreview, isTrial } from './preview';
+import { openToSearch } from './sitemap';
+import { site } from './site';
+import { hasStripeKeys } from './stripe';
 
 export interface ChecklistItem {
   label: string;
@@ -15,7 +23,7 @@ export interface ChecklistItem {
 }
 
 export interface ChecklistStep {
-  id: 'about' | 'photos' | 'pages' | 'launch';
+  id: 'about' | 'photos' | 'pages' | 'search' | 'launch' | 'golive';
   title: string;
   items: ChecklistItem[];
   done: boolean;
@@ -27,6 +35,10 @@ export async function getChecklist(db: D1Database, stored: StoredProfile): Promi
   const home = await getPageState(db, 'home').catch(() => null);
   const homeDoc = home?.published ?? null;
   const fixes = homeDoc ? pageChecks(homeDoc).filter((c) => c.level === 'fix').length : null;
+  const share = await getPageShare(db, 'home');
+  const metaChecks = homeDoc ? pageChecks(homeDoc, { description: share.description, shareImage: share.shareImage, openSettings: () => {} }) : [];
+  const findable = await openToSearch(db).catch(() => false);
+  const cfg = site();
   const steps: Omit<ChecklistStep, 'done'>[] = [
     {
       id: 'about',
@@ -58,6 +70,15 @@ export async function getChecklist(db: D1Database, stored: StoredProfile): Promi
       ],
     },
     {
+      id: 'search',
+      title: 'Be found on search',
+      items: [
+        { label: 'A search description on your Home page', done: !!homeDoc && !metaChecks.some((c) => c.id === 'description'), href: '/admin/pages/home' },
+        { label: 'A share picture for Home (shown when the link is shared)', done: !!homeDoc && !metaChecks.some((c) => c.id === 'share'), href: '/admin/pages/home' },
+        { label: 'Search engines can find your site (this starts with your free months or launch)', done: findable },
+      ],
+    },
+    {
       id: 'launch',
       title: 'Ready to launch',
       items: [
@@ -67,5 +88,18 @@ export async function getChecklist(db: D1Database, stored: StoredProfile): Promi
       ],
     },
   ];
+  // What we connect with them. Ticked from the real settings, so it is true the moment it is done.
+  const live = isTrial() || (!isOpenPreview() && (await getShopStatus(db)).live);
+  const shop = cfg.businessKind === 'shops' && !cfg.orderBy && !cfg.noShop;
+  steps.push({
+    id: 'golive',
+    title: 'Switching on',
+    items: [
+      { label: 'Your contact form is connected', done: !!cfg.contactForm },
+      ...(shop ? [{ label: 'Payments are connected (Stripe)', done: hasStripeKeys() }] : []),
+      { label: 'Your own web address is connected', done: !new URL(cfg.legal.siteUrl).hostname.endsWith('.workers.dev') },
+      { label: 'Your site is switched on for visitors', done: live },
+    ],
+  });
   return steps.map((st) => ({ ...st, done: st.items.every((i) => i.done) }));
 }

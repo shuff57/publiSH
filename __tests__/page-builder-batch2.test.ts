@@ -81,7 +81,7 @@ describe('the Map section', () => {
   });
 
   it('the privacy policy names the map service', () => {
-    const p = readFileSync('app/privacy/page.tsx', 'utf8');
+    const p = readFileSync('components/policies/PrivacyBody.tsx', 'utf8');
     expect(p).toContain('OpenFreeMap');
   });
 });

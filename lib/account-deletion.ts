@@ -38,9 +38,34 @@ function emailKeyedStatements(db: D1Database, email: string) {
     db.prepare('DELETE FROM contact_people WHERE email = ?').bind(email),
     // The email list (migration 0058), stored by normalized address.
     db.prepare('DELETE FROM newsletter_subscribers WHERE email = ?').bind(email),
+    // Class bookings (migration 0061): the waiting list goes; bookings lose name, email, phone and note
+    // (the dates, seats and any payment stay, like orders). A booking for a class still to come blocks
+    // deletion first (futureBooking), so none is left here.
+    db.prepare('DELETE FROM class_waitlist WHERE lower(email) = ?').bind(email),
+    db
+      .prepare(`UPDATE bookings SET name = 'Deleted customer', email = '${SCRUBBED_BOOKING}', phone = NULL, note = NULL, scrubbed_at = CURRENT_TIMESTAMP WHERE lower(trim(email)) = ?`)
+      .bind(email),
     db.prepare('DELETE FROM password_reset_tokens WHERE lower(email) = ?').bind(email),
     db.prepare('DELETE FROM email_log WHERE lower(to_email) = ?').bind(email),
   ];
+}
+
+/** A booked class still to come under this address: deleting now would leave a seat nobody can reach. */
+const SCRUBBED_BOOKING = 'deleted@deleted.invalid';
+async function futureBooking(db: D1Database, email: string): Promise<boolean> {
+  try {
+    const r = await db
+      .prepare(
+        `SELECT 1 AS x FROM bookings b WHERE lower(trim(b.email)) = ? AND b.status IN ('booked', 'pending_payment')
+           AND EXISTS (SELECT 1 FROM class_dates d WHERE d.cancelled_at IS NULL AND d.ends_at > datetime('now')
+                         AND (d.id = b.date_id OR (b.date_id IS NULL AND d.class_id = b.class_id))) LIMIT 1`
+      )
+      .bind(email)
+      .first();
+    return !!r;
+  } catch {
+    return false; // a site without classes (migration 0061 not applied)
+  }
 }
 
 /** Why this customer cannot be deleted right now (open orders or an unpaid checkout), or null. */
@@ -85,6 +110,7 @@ export async function deleteCustomerAccount(
 
   const blocked = await deletionBlocker(db, customerId);
   if (blocked) return { ok: false, reason: blocked };
+  if (await futureBooking(db, email)) return { ok: false, reason: 'open_orders' };
 
   await db.batch([
     // Reviews, replies and votes are deleted outright (not just renamed): free text can carry
@@ -201,6 +227,7 @@ export async function deleteDataByEmail(db: D1Database, rawEmail: string): Promi
     }
     return { ok: true, kind: 'customer' };
   }
+  if (await futureBooking(db, email)) return { ok: false, reason: 'open_orders' };
   await db.batch(emailKeyedStatements(db, email));
   await scrubPrivacyRequests(db, email);
   return { ok: true, kind: 'email_only' };

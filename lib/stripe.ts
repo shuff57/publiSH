@@ -125,6 +125,8 @@ export async function createOrderPaymentIntent(params: {
    * Stripe sandbox, and Stripe refuses a reused key with different parameters.
    */
   idempotencyKey: string;
+  /** A discount code the order used, kept with the payment for the dashboard. */
+  discountCode?: string | null;
 }): Promise<PaymentIntent> {
   const f = new URLSearchParams();
   f.set('amount', String(params.amountCents));
@@ -135,6 +137,7 @@ export async function createOrderPaymentIntent(params: {
   f.set('description', params.description);
   f.set('metadata[orderId]', String(params.orderId));
   f.set('metadata[customerId]', String(params.customerId));
+  if (params.discountCode) f.set('metadata[discountCode]', params.discountCode);
   if (params.shipping) {
     const s = params.shipping;
     f.set('shipping[name]', s.name);

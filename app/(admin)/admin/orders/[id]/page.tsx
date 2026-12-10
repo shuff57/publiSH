@@ -29,9 +29,9 @@ export default async function AdminOrderPage({ params }: RouteContext) {
 
   const db = getD1();
   const extra = await db
-    .prepare('SELECT stripe_payment_intent_id AS pi, refunded_amount AS refunded, paid_at, delivered_at, fulfillment, shipping_amount, tax_amount, tax_calculation_id, tax_transaction_id FROM orders WHERE id = ?')
+    .prepare('SELECT stripe_payment_intent_id AS pi, refunded_amount AS refunded, paid_at, delivered_at, fulfillment, shipping_amount, tax_amount, tax_calculation_id, tax_transaction_id, discount_amount, discount_code FROM orders WHERE id = ?')
     .bind(orderId)
-    .first<{ pi: string | null; refunded: number | null; paid_at: string | null; delivered_at: string | null; fulfillment: 'ship' | 'pickup' | null; shipping_amount: number | null; tax_amount: number | null; tax_calculation_id: string | null; tax_transaction_id: string | null }>();
+    .first<{ pi: string | null; refunded: number | null; paid_at: string | null; delivered_at: string | null; fulfillment: 'ship' | 'pickup' | null; shipping_amount: number | null; tax_amount: number | null; tax_calculation_id: string | null; tax_transaction_id: string | null; discount_amount: number | null; discount_code: string | null }>();
   const { results: texts } = await db
     .prepare('SELECT id, personalization FROM order_items WHERE order_id = ? AND personalization IS NOT NULL')
     .bind(orderId)
@@ -78,13 +78,19 @@ export default async function AdminOrderPage({ params }: RouteContext) {
         )}
         <br />
         <strong>Shipping charged:</strong> {extra?.shipping_amount ? formatPrice(extra.shipping_amount) : 'none'}
+        {(extra?.discount_amount ?? 0) > 0 && (
+          <>
+            <br />
+            <strong>Discount code:</strong> {extra!.discount_code} took {formatPrice(extra!.discount_amount!)} off the pieces
+          </>
+        )}
         {extra?.tax_calculation_id && (
           <>
             <br />
             <strong>Sales tax:</strong> {formatPrice(extra.tax_amount ?? 0)}
             {/* Paid orders record the tax in Stripe for the tax reports; say so if that failed. */}
             {extra.paid_at && !extra.tax_transaction_id && (
-              <span style={{ color: 'var(--warn-text)' }}> (not recorded in Stripe Tax: tell Steven)</span>
+              <span style={{ color: 'var(--warn-text)' }}> (not recorded in Stripe Tax: tell your web host)</span>
             )}
           </>
         )}

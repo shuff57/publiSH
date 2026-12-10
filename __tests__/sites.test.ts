@@ -26,6 +26,13 @@ describe('which site this Worker is', () => {
     expect(site().contactCopy).toBe(true);
   });
 
+  it('the terms carry their own date on the shops (2026-12-10 ship date, account wording), never on publiSH', () => {
+    for (const k of ['3d4u', 'example'] as const) {
+      expect(SITES[k].legal.termsUpdated, k).toBe('December 10, 2026');
+    }
+    expect((SITES.showcase.legal as { termsUpdated?: string }).termsUpdated).toBeUndefined();
+  });
+
   it('follows the SITE var the Worker entry passes, on every read', () => {
     setSiteKey('example');
     expect(site().name).toBe('Example Studio');

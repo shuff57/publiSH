@@ -17,46 +17,11 @@ import type { TaxPreview } from '@/app/api/checkout/tax/route';
 import { rateLimitedMessage } from '@/lib/rate-limit-message';
 import { TOTAL_NOTE } from '@/lib/legal';
 import styles from './checkout.module.css';
+import { appearanceFromPage } from '@/components/stripe-appearance';
 import { useSite } from '@/components/SiteProvider';
+import { CodeBox, useDiscount } from './CodeBox';
+import type { AppliedDiscount } from '@/lib/checkout/discount';
 
-/**
- * Stripe's fields styled to sit inside the page: colours and corners come from the site style
- * (lib/site-theme.ts, as CSS variables on <html>), read once in the browser. Before that (on the
- * server) the original dark look is used.
- */
-function appearanceFromPage(): Appearance {
-  const css = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string) => css?.getPropertyValue(name).trim() || fallback;
-  const accent = v('--accent-hover', '#BD8A5F');
-  const border = v('--border-strong', '#3A342E');
-  const muted = v('--text-muted', '#A39C90');
-  const radius = v('--radius-box', '0px');
-  return {
-    theme: v('color-scheme', 'dark') === 'light' ? 'stripe' : 'night',
-    variables: {
-      colorPrimary: accent,
-      colorBackground: v('--bg', '#0D0C0B'),
-      colorText: v('--text', '#ECE6DA'),
-      colorTextSecondary: muted,
-      colorTextPlaceholder: v('--text-subtle', '#8F887C'),
-      colorDanger: v('--form-error-text', '#F08A7E'),
-      colorIcon: muted,
-      // System fonts on purpose: loading the site's fonts inside Stripe's fields would fetch them from
-      // Google and send the buyer's IP there (the privacy page says fonts are self-hosted).
-      fontFamily: '"Helvetica Neue", Arial, sans-serif',
-      fontSizeBase: '15px',
-      borderRadius: radius,
-      spacingUnit: '4px',
-    },
-    rules: {
-      '.Input': { border: `1px solid ${border}`, boxShadow: 'none', padding: '13px 14px' },
-      '.Input:focus': { border: `1px solid ${accent}`, boxShadow: `0 0 0 1px ${accent}` },
-      '.Label': { fontSize: '11px', fontWeight: '500', letterSpacing: '0.14em', textTransform: 'uppercase', color: muted },
-      '.Tab': { border: `1px solid ${border}`, boxShadow: 'none' },
-      '.Tab--selected': { border: `1px solid ${accent}`, boxShadow: `0 0 0 1px ${accent}` },
-    },
-  };
-}
 
 interface Props {
   settings: ShopSettings;
@@ -74,9 +39,15 @@ export default function CheckoutClient({ settings, initialFulfillment, publishab
   const { items, hydrated, subtotal } = useCart();
   const [fulfillment, setFulfillment] = useState<Fulfillment>(initialFulfillment);
   const [stripePromise] = useState<Promise<Stripe | null> | null>(() => (publishableKey ? loadStripe(publishableKey) : null));
-  const shipping = shippingFor(subtotal, fulfillment, settings);
+  const lineItems = useMemo(() => items.map((i) => ({ productId: i.productId, qty: i.qty, ...(i.choice ?? {}) })), [items]);
+  const discount = useDiscount(lineItems);
+  const d = discount.applied;
+  const discountCents = Math.min(toCents(subtotal), d?.discountCents ?? 0);
+  // Same rule as the server (lib/checkout/pricing.ts orderSums): the free-shipping threshold looks at
+  // the pieces after the discount, and a free-shipping code makes it 0.
+  const shipping = d?.freeShipping ? 0 : shippingFor((toCents(subtotal) - discountCents) / 100, fulfillment, settings);
   const [tax, setTax] = useState<TaxState>({ status: taxEnabled ? 'waiting' : 'off', cents: 0 });
-  const totalCents = toCents(subtotal) + toCents(shipping) + (tax.status === 'ready' ? tax.cents : 0);
+  const totalCents = toCents(subtotal) - discountCents + toCents(shipping) + (tax.status === 'ready' ? tax.cents : 0);
 
   if (!hydrated) {
     return (
@@ -115,8 +86,15 @@ export default function CheckoutClient({ settings, initialFulfillment, publishab
           </li>
         ))}
       </ul>
+      <CodeBox d={discount} />
       <dl className={styles.sums}>
         <div><dt>Subtotal</dt><dd>{menuPrice(subtotal)}</dd></div>
+        {discountCents > 0 && (
+          <div>
+            <dt>Discount <span translate="no">({d!.code})</span></dt>
+            <dd>−{menuPrice(discountCents / 100)}</dd>
+          </div>
+        )}
         <div><dt>{fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</dt><dd>{shipping === 0 ? 'Free' : menuPrice(shipping)}</dd></div>
         {tax.status !== 'off' && (
           <div aria-live="polite">
@@ -165,6 +143,7 @@ export default function CheckoutClient({ settings, initialFulfillment, publishab
                 totalCents={totalCents}
                 tax={tax}
                 setTax={setTax}
+                discount={d}
               />
             </Elements>
           ) : (
@@ -184,6 +163,7 @@ function PayForm({
   totalCents,
   tax,
   setTax,
+  discount,
 }: {
   fulfillment: Fulfillment;
   setFulfillment: (f: Fulfillment) => void;
@@ -191,6 +171,8 @@ function PayForm({
   totalCents: number;
   tax: TaxState;
   setTax: (t: TaxState) => void;
+  /** A code the server has checked for this cart (CodeBox.tsx); checked again on Pay. */
+  discount: AppliedDiscount | null;
 }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -221,7 +203,8 @@ function PayForm({
   // Shipped orders are taxed at the delivery address once it is complete; pickup orders at the shop.
   const [taxAddress, setTaxAddress] = useState<Record<string, string | null> | null>(null);
   const taxOn = tax.status !== 'off';
-  const taxKey = taxOn ? JSON.stringify({ lineItems, fulfillment, a: fulfillment === 'ship' ? taxAddress : null }) : '';
+  const code = discount?.code ?? null;
+  const taxKey = taxOn ? JSON.stringify({ lineItems, fulfillment, a: fulfillment === 'ship' ? taxAddress : null, code }) : '';
   useEffect(() => {
     if (!taxOn) return;
     if (fulfillment === 'ship' && !taxAddress) {
@@ -235,7 +218,7 @@ function PayForm({
         const res = await fetch('/api/checkout/tax', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: lineItems, fulfillment, address: fulfillment === 'ship' ? taxAddress : undefined }),
+          body: JSON.stringify({ items: lineItems, fulfillment, address: fulfillment === 'ship' ? taxAddress : undefined, ...(code ? { code } : {}) }),
         });
         if (res.status === 429) {
           if (!cancelled) setTax({ status: 'error', cents: 0 });
@@ -300,6 +283,7 @@ function PayForm({
       customer: { name, email, phone: fulfillment === 'pickup' ? pickupPhone.trim() || undefined : undefined },
       shipping: shippingBody,
       notes: notes.trim() || undefined,
+      ...(code ? { discountCode: code } : {}),
     };
     const key = JSON.stringify(payload);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus } from '@phosphor-icons/react';
 import { slugFromTitle } from '@/lib/page-slugs';
@@ -16,6 +16,7 @@ export default function NewPageForm({ go }: { go?: (href: string) => void } = {}
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
+  const uid = useId();
   const [starter, setStarter] = useState<StarterKey>('blank');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -76,12 +77,13 @@ export default function NewPageForm({ go }: { go?: (href: string) => void } = {}
         <div className={styles.grid}>
           {STARTERS.map((st) => (
             <label key={st.key} className={styles.starter}>
-              <input type="radio" name="np-starter" value={st.key} checked={starter === st.key} onChange={() => setStarter(st.key)} />
+              {/* Named by its title only; the line under it is its description (so "Address" names one box). */}
+              <input type="radio" name="np-starter" value={st.key} checked={starter === st.key} onChange={() => setStarter(st.key)} aria-labelledby={`${uid}-${st.key}`} aria-describedby={`${uid}-${st.key}-d`} />
               <span className={styles.sketch} data-starter={st.key} aria-hidden="true">
                 <i /><i /><i />
               </span>
-              <strong>{st.label}</strong>
-              <span className={styles.desc}>{st.description}</span>
+              <strong id={`${uid}-${st.key}`}>{st.label}</strong>
+              <span id={`${uid}-${st.key}-d`} className={styles.desc}>{st.description}</span>
             </label>
           ))}
         </div>

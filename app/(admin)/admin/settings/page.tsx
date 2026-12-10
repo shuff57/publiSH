@@ -9,12 +9,16 @@ import { getShopStatus, goLiveProblems } from '@/lib/go-live';
 import TaxCard from '@/components/admin-ui/TaxCard';
 import ExportCard from '@/components/admin-ui/ExportCard';
 import { getTaxSettings } from '@/lib/tax';
+import SocialLinksCard from '@/components/admin-ui/SocialLinksCard';
+import { getSocialLinks, resetSocialCache } from '@/lib/social-links';
 import ui from '../admin-ui.module.css';
 
 export const metadata = { title: 'Settings' };
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
+  resetSocialCache();
+  const social = await getSocialLinks(getD1());
   return (
     <>
       <SettingsForm
@@ -25,6 +29,7 @@ export default async function SettingsPage() {
       {/* Below the password form, which pulls itself up under the settings save bar. */}
       <div className={ui.form} style={{ marginTop: 20 }}>
         <TaxCard tax={await getTaxSettings(getD1())} />
+        <SocialLinksCard links={social.links} saved={social.saved} />
         <section className={ui.section} aria-labelledby="st-pages">
           <h2 id="st-pages" className={ui.sectionTitle}>Your pages</h2>
           <ul className={ui.rows}>

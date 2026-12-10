@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, hasOrderPolicies } from '@/lib/legal';
 import { DELAY_FLAG_DAYS } from '@/lib/admin-orders';
 import { DEFAULT_EXPIRY_DAYS } from '@/lib/private-listings';
 import ui from '../admin-ui.module.css';
 import styles from './help.module.css';
+
+
 
 export const metadata = { title: 'Help' };
 
@@ -34,7 +36,7 @@ export default function HelpPage() {
           <li><strong>The piece</strong>: name, price, a one-line description, and the story.</li>
           <li><strong>Menu</strong>: which season&rsquo;s menu and course it sits under.</li>
           <li><strong>Stock</strong>: <em>limited</em> (a fixed run, e.g. only 12 made), <em>made to order</em> (printed after someone buys; set the lead time), or <em>in stock</em> (already made).</li>
-          <li>Optional: finishes (colours), sizes with a price difference, and personalization (e.g. a name, with an extra charge).</li>
+          <li>Optional: two choices the buyer picks, which you can name (Finish and Size, or Scent and Jar), each with its own extra price, and personalization (e.g. a name, with an extra charge). The first choice shows as colour dots or as names.</li>
           <li>Save. Turn <strong>Visible</strong> off to hide a piece without deleting it.</li>
         </ol>
       </details>
@@ -67,6 +69,17 @@ export default function HelpPage() {
           <li>Orders are held {LEGAL.pickupHoldDays} days after that email. If nobody comes, email them before doing anything; you can offer to ship it if they pay shipping.</li>
         </ol>
       </details>
+
+      {hasOrderPolicies() && <details className={styles.topic}>
+        <summary>Discount codes</summary>
+        <ol>
+          <li>In <Link href="/admin/discounts">Discounts</Link>, make a code: a percent or an amount off the pieces, or free shipping. Shipping and sales tax are never discounted by a percent or amount.</li>
+          <li>Every limit is optional: first and last day (the last day counts in full), total uses, once per customer (by email) and a minimum order.</li>
+          <li><strong>Copy share link</strong> gives a link that fills the code in at checkout, for a newsletter or a post.</li>
+          <li>A use counts when the order is paid, and a refund does not give it back. Two buyers paying at the very same moment can both get the last use.</li>
+          <li>Switch a code off to stop it. A code that orders used stays on the list; one nobody used can be deleted.</li>
+        </ol>
+      </details>}
 
       <details className={styles.topic}>
         <summary>Running late</summary>
@@ -174,6 +187,16 @@ export default function HelpPage() {
             and questions. Undo takes it back, and nothing changes for visitors until you publish.
           </li>
           <li>
+            <strong>Classes</strong> (on sites that teach, in the admin menu): make a class people book on one date, or a
+            course booked once for all its dates; add dates, with a Zoom or stream link for online ones. Visitors book at
+            /classes and get an email with a private link: their dates, a calendar file, the online link, and Cancel. Cancelling
+            a date emails everyone on it. Add phone or walk-in bookings by hand, and download the list as a CSV. A
+            <strong> Classes</strong> section shows them on any page. A class can be paid online when booking (with the
+            shop&rsquo;s Stripe account; sales tax is added when the shop&rsquo;s Sales tax switch is on): cancelling before its
+            cut-off refunds the card, and cancelling a date refunds everyone on it. When a date is full, visitors can join a
+            waiting list; the first in line is emailed when seats free up. Everyone booked gets a reminder the day before.
+          </li>
+          <li>
             <strong>Email sign-up</strong> collects addresses for your email list. Each person gets one email and joins only by
             clicking its link, which also lets them leave later. The list is in <strong>Contacts → Email list</strong>: download it as
             a CSV for your mail service, and take people off there when they ask. While the site offers a sign-up, the privacy
@@ -227,13 +250,13 @@ export default function HelpPage() {
         <p>
           Requests through the website show up under <Link href="/admin/privacy-requests">Privacy</Link> already verified. Others
           arrive by email: log them on the same page. You have 45 days. The page has buttons for the common cases; for
-          anything else, forward it to Steven, who has the step-by-step (docs/RUNBOOK.md, section 8).
+          anything else, forward it to your web host, who has the step-by-step (docs/RUNBOOK.md, section 8).
         </p>
       </details>
 
       <details className={styles.topic}>
         <summary>Your password</summary>
-        <p>Change it any time in <Link href="/admin/settings">Settings → Your password</Link>. If you&rsquo;re locked out, ask Steven to reset it.</p>
+        <p>Change it any time in <Link href="/admin/settings">Settings → Your password</Link>. If you&rsquo;re locked out, ask your web host to reset it.</p>
       </details>
     </div>
   );

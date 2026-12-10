@@ -123,7 +123,7 @@ describe('address hold on deleted accounts', () => {
 });
 
 describe('privacy page matches the code', () => {
-  const page = readFileSync(path.join(process.cwd(), 'app/privacy/page.tsx'), 'utf8').replace(/\s+/g, ' ');
+  const page = readFileSync(path.join(process.cwd(), 'components/policies/PrivacyBody.tsx'), 'utf8').replace(/\s+/g, ' ');
   const form = readFileSync(path.join(process.cwd(), 'components/DeleteAccountForm.tsx'), 'utf8').replace(/\s+/g, ' ');
 
   it('discloses the retained address, Resend and the unpaid-checkout block', () => {

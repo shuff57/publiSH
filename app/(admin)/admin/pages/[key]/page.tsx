@@ -4,8 +4,10 @@ import { getPageState, listCustomPages, listPageStatus } from '@/lib/builder/sto
 import { getPageInfo, originalDoc } from '@/lib/site-pages';
 import { getSiteMenus, resetMenusCache } from '@/lib/site-menus';
 import PageEditor, { type PageList } from '@/components/site-sections/PageEditor';
-import { PAGE_GROUPS, PAGE_INFO, PAGE_KEYS } from '@/components/site-sections/defaults';
-import { SITE_LINKS } from '@/components/site-sections/links';
+import { PAGE_INFO, PAGE_KEYS, pageGroups, pageInfo } from '@/components/site-sections/defaults';
+import { shopWords } from '@/lib/shop-words';
+import { ORDER_POLICY_PATHS, hasOrderPolicies } from '@/lib/legal';
+import { siteLinks } from '@/components/site-sections/links';
 import { DEFAULT_THEME, getSiteTheme, resetThemeCache } from '@/lib/site-theme';
 import { previewCtx, viewPath } from '@/lib/preview-context';
 import { TEMPLATES, TEMPLATE_CATEGORIES, templateDoc } from '@/components/site-sections/templates';
@@ -47,12 +49,12 @@ export default async function EditPage({ params, searchParams }: { params: Promi
   ]);
   // Every page, for the editor's Pages panel (as Admin → Pages lists them).
   const pageList: PageList = {
-    groups: PAGE_GROUPS.map((g) => ({
+    groups: pageGroups(shopWords(site())).map((g) => ({
       id: g.id,
       title: g.title,
-      pages: PAGE_KEYS.filter((k) => PAGE_INFO[k].group === g.id).map((k) => {
+      pages: PAGE_KEYS.filter((k) => PAGE_INFO[k].group === g.id && (hasOrderPolicies() || !ORDER_POLICY_PATHS.includes(PAGE_INFO[k].path))).map((k) => {
         const s = statuses.get(k);
-        return { key: k, name: PAGE_INFO[k].name, meta: `${PAGE_INFO[k].path}, ${s?.hasDraft ? 'unpublished changes' : s?.isPublished ? 'published' : 'original layout'}` };
+        return { key: k, name: pageInfo(k, shopWords(site())).name, meta: `${PAGE_INFO[k].path}, ${s?.hasDraft ? 'unpublished changes' : s?.isPublished ? 'published' : 'original layout'}` };
       }),
     })),
     own: own.map((p) => ({ key: p.key, name: p.title, meta: `/${p.slug}, ${!p.isPublished ? 'not on the site yet' : p.hasDraft ? 'unpublished changes' : 'published'}` })),
@@ -72,13 +74,14 @@ export default async function EditPage({ params, searchParams }: { params: Promi
     <PageEditor
       // A fresh editor for each page, and when the page is taken off the site or put back (Page settings → Unpublish).
       key={`${info.key}:${state.publishedAt ?? 'off'}`}
-      info={{ key: info.key, name: info.name, path: viewPath(info, ctx), custom: info.custom, description: info.description, shareable: info.shareable, shareImage: info.shareImage, inHeader: menus.header.some((l) => l.href === info.path) }}
+      info={{ key: info.key, name: info.name, path: viewPath(info, ctx), custom: info.custom, description: info.description, shareable: info.shareable, shareImage: info.shareImage, inHeader: menus.header.some((l) => l.href === info.path), ...(info.key === 'home' && !site().showcase ? { business: { profile: { hours: answers.profile.hours, address: answers.profile.address } } } : {}) }}
       pageKind={info.kind}
       ownPages={own.map((p) => ({ href: `/${p.slug}`, label: p.title }))}
       pageList={pageList}
       siteTheme={theme ?? DEFAULT_THEME}
       menus={menus}
-      menuPages={[...SITE_LINKS, ...ownLinks]}
+      siteLinks={siteLinks(site())}
+      menuPages={[...siteLinks(site()), ...ownLinks]}
       answers={profileProgress(answers.profile).answered > 0 ? answers.profile : null}
       initialPanel={panel}
       api={`/api/admin/pages/${info.key}`}

@@ -44,6 +44,7 @@ const basePiece: Piece = {
   price: 32, images: [], visible: true, position: 0,
   finishes: [{ name: 'Garnet', hex: '#7A2632' }],
   sizes: [{ label: 'Small', priceDelta: 0 }, { label: 'Large', note: '11 cm', priceDelta: 10 }],
+  optionNames: { first: '', second: '' },
   personalization: { label: 'Name on the band', maxLength: 12, price: 4, required: true },
   stock: { kind: 'made-to-order', leadDays: 7 },
 };

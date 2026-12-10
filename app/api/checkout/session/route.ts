@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
 import { getPiecesForCheckout, getSettings } from '@/lib/catalog';
-import { priceLine, shippingFor, toCents, type Fulfillment } from '@/lib/checkout/pricing';
+import { orderSums, priceLine, toCents, type Fulfillment } from '@/lib/checkout/pricing';
+import { MIN_CHARGE_CENTS } from '@/lib/checkout/discount';
+import { evaluateCode } from '@/lib/discounts';
 import { aggregateQtyByProduct, buildCheckoutRollback } from '@/lib/checkout/stock';
 import { isValidLineQty, MAX_LINE_QTY } from '@/lib/checkout/line-qty';
 import { createOrderPaymentIntent, hasStripeKeys, type ShippingDetails } from '@/lib/stripe';
@@ -46,6 +48,8 @@ interface Body {
   notes?: string;
   /** An earlier unpaid order from this page that this one replaces. */
   replaces?: { orderId: number; viewToken: string };
+  /** A discount code (lib/discounts.ts), checked again here. */
+  discountCode?: string;
 }
 
 export interface CheckoutSession {
@@ -159,8 +163,19 @@ export async function POST(req: Request) {
     }
   }
 
-  const subtotalCents = lines.reduce((sum, l) => sum + toCents(l.unitPrice) * l.qty, 0);
-  const shippingAmount = shippingFor(subtotalCents / 100, fulfillment, settings);
+  const lineCents = lines.map((l) => toCents(l.unitPrice) * l.qty);
+  // ── Discount code: checked again here, with the buyer's email ──────
+  let code: { code: string; discountCents: number; freeShipping: boolean } | null = null;
+  if (body.discountCode) {
+    const r = await evaluateCode(db, body.discountCode, { subtotalCents: lineCents.reduce((s, c) => s + c, 0), email });
+    if (!r.ok) return bad(r.error, 422);
+    code = r.applied;
+  }
+  const sums = orderSums(lineCents, fulfillment, settings, code);
+  const shippingAmount = sums.shippingCents / 100;
+  if (code && sums.subtotalCents - sums.discountCents + sums.shippingCents < MIN_CHARGE_CENTS) {
+    return bad('That code would bring this order under $0.50, the smallest card payment. Add something to the order, or remove the code.', 422);
+  }
   // ── Sales tax (Stripe Tax; off unless turned on in Settings) ──────
   let taxCents = 0;
   let taxCalculationId: string | null = null;
@@ -172,7 +187,7 @@ export async function POST(req: Request) {
     if (!address) return bad('Local pickup is not available right now.', 503);
     try {
       const q = await calculateTax(
-        lines.map((l) => ({ amountCents: toCents(l.unitPrice) * l.qty, reference: `piece-${l.productId}` })),
+        lines.map((l, i) => ({ amountCents: sums.taxableLines[i], reference: `piece-${l.productId}` })),
         toCents(shippingAmount),
         address
       );
@@ -183,7 +198,7 @@ export async function POST(req: Request) {
       return bad('We could not work out the sales tax right now. Please try again in a minute.', 503);
     }
   }
-  const totalCents = subtotalCents + toCents(shippingAmount) + taxCents;
+  const totalCents = sums.subtotalCents - sums.discountCents + sums.shippingCents + taxCents;
 
   // ── Customer and order ─────────────────────────────────────────────
   const addressText = shipping
@@ -203,10 +218,10 @@ export async function POST(req: Request) {
   const order = await db
     .prepare(
       `INSERT INTO orders (customer_id, status, shipping_address, total_amount, notes, view_token, fulfillment, shipping_amount,
-         tax_amount, tax_calculation_id)
-       VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+         tax_amount, tax_calculation_id, discount_code, discount_amount)
+       VALUES (?, 'pending_payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
     )
-    .bind(customer.id, addressText ?? ['Local pickup', name, phone].filter(Boolean).join('\n'), totalCents / 100, str(body.notes, 1000) || null, viewToken, fulfillment, shippingAmount, taxCents / 100, taxCalculationId)
+    .bind(customer.id, addressText ?? ['Local pickup', name, phone].filter(Boolean).join('\n'), totalCents / 100, str(body.notes, 1000) || null, viewToken, fulfillment, shippingAmount, taxCents / 100, taxCalculationId, code?.code ?? null, sums.discountCents / 100)
     .first<{ id: number }>();
   if (!order) return bad('Could not create the order. Please try again.', 500);
   const orderId = order.id;
@@ -257,6 +272,7 @@ export async function POST(req: Request) {
       email,
       description: `${site().name} order #${orderId}`,
       idempotencyKey: `order-${orderId}-${viewToken.slice(0, 24)}`,
+      discountCode: code?.code ?? null,
       // Stripe's Address Element attaches the shipping address when the browser confirms; setting it
       // here too (with the secret key) would make that confirm fail. The order row keeps its own copy.
       shipping: null,

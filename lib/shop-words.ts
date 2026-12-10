@@ -24,6 +24,12 @@ export interface ShopWords {
   custom: string;
   /** The line at the foot of the current menu card; empty for none. */
   sign: string;
+  /** One thing for sale, and several: "3 dishes". */
+  items: [string, string];
+  /** /menus: the line under its title, while the owner has not written one. */
+  pastIntro: string;
+  /** /maker: its name in the tab, Admin → Pages and the link picker. */
+  about: string;
 }
 
 const MENU: ShopWords = {
@@ -37,6 +43,9 @@ const MENU: ShopWords = {
   ask: 'Ask about a bespoke piece',
   custom: 'Bespoke pieces & repairs',
   sign: 'Chosen and finished by hand.',
+  items: ['piece', 'pieces'],
+  pastIntro: 'Every season gets a new menu, and the old one is retired. Pieces from past menus can still be made again as a bespoke order.',
+  about: 'The maker',
 };
 
 const PLAIN: ShopWords = {
@@ -50,6 +59,9 @@ const PLAIN: ShopWords = {
   ask: 'Get in touch',
   custom: 'Contact',
   sign: '',
+  items: ['product', 'products'],
+  pastIntro: 'What has been made before. Earlier collections stay here to browse.',
+  about: 'Our story',
 };
 
 const FOOD: ShopWords = {
@@ -63,6 +75,9 @@ const FOOD: ShopWords = {
   ask: 'Get in touch',
   custom: 'Contact',
   sign: '',
+  items: ['dish', 'dishes'],
+  pastIntro: 'Earlier menus stay here to browse.',
+  about: 'Our story',
 };
 
 export function shopWords(s: Pick<SiteConfig, 'shopWords'> | { shopWords?: 'menu' | 'food' }): ShopWords {

@@ -1,7 +1,7 @@
 // Admin → Contacts: one list of everyone the business has heard from, one row per email address.
 //
 // Nothing is copied into the list: it is worked out each time from what the site already keeps
-// (customers and their orders, the Guest Book, confirmed restock sign-ups, the email list, and contact-form messages
+// (customers and their orders, the Guest Book, confirmed restock sign-ups, the email list, class bookings, and contact-form messages
 // that the shared contact service copies in, app/api/contact/copy). The owner's own additions, a
 // status and private notes, live in contact_people and contact_notes (migration 0056), keyed by the
 // normalized address. Account deletion and the daily cleanup remove them (lib/account-deletion.ts,
@@ -63,12 +63,14 @@ export interface Person {
   notes: number;
   /** On the email list (confirmed, lib/newsletter.ts). */
   newsletter: boolean;
+  /** Class bookings (lib/classes.ts), cancelled ones included. */
+  bookings: number;
 }
 
 type Acc = Omit<Person, 'key' | 'status' | 'statusSet'> & { nameAt: string };
 
 function blank(email: string): Acc {
-  return { email, name: '', nameAt: '', firstAt: '', lastAt: '', orders: 0, spent: 0, messages: 0, unread: 0, reviews: 0, restocks: 0, notes: 0, newsletter: false };
+  return { email, name: '', nameAt: '', firstAt: '', lastAt: '', orders: 0, spent: 0, messages: 0, unread: 0, reviews: 0, restocks: 0, notes: 0, newsletter: false, bookings: 0 };
 }
 
 function touch(a: Acc, at: string | null | undefined, name?: string | null) {
@@ -93,7 +95,7 @@ export async function listPeople(db: D1Database, opts: { q?: string; status?: st
   };
   const all = async <T>(sql: string) => (await db.prepare(sql).all<T>()).results ?? [];
 
-  const [customers, orders, reviews, restocks, messages, statuses, notes, joined] = await Promise.all([
+  const [customers, orders, reviews, restocks, messages, statuses, notes, joined, booked] = await Promise.all([
     all<{ email: string; name: string; created_at: string }>(
       `SELECT email, name, created_at FROM customers WHERE email NOT LIKE '${DELETED}'`
     ),
@@ -121,6 +123,11 @@ export async function listPeople(db: D1Database, opts: { q?: string; status?: st
     all<{ email: string; n: number; last: string }>(`SELECT email, COUNT(*) AS n, MAX(created_at) AS last FROM contact_notes GROUP BY email`),
     // The email list (migration 0058); a database without it has nobody on it.
     all<{ email: string; confirmed_at: string }>(`SELECT email, confirmed_at FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL`).catch(() => []),
+    // Class bookings (migration 0061); a database without them has none.
+    all<{ email: string; name: string; n: number; first: string; last: string }>(
+      `SELECT email, MAX(name) AS name, COUNT(*) AS n, MIN(created_at) AS first, MAX(created_at) AS last FROM bookings
+        WHERE scrubbed_at IS NULL AND status <> 'pending_payment' GROUP BY lower(trim(email))`
+    ).catch(() => []),
   ]);
 
   for (const c of customers) touch(get(c.email), c.created_at, c.name);
@@ -147,6 +154,12 @@ export async function listPeople(db: D1Database, opts: { q?: string; status?: st
     a.messages += 1;
     if (!m.read_at) a.unread += 1;
     touch(a, m.created_at, m.name);
+  }
+  for (const b of booked) {
+    const a = get(b.email);
+    a.bookings += b.n;
+    touch(a, b.first, b.name);
+    touch(a, b.last);
   }
   for (const l of joined) {
     const a = get(l.email);
@@ -179,7 +192,10 @@ export type TimelineItem =
   | { kind: 'message'; at: string; id: number; message: string; answers: { label: string; value: string }[]; page: string | null; unread: boolean }
   | { kind: 'review'; at: string; orderId: number; rating: number; comment: string; hidden: boolean }
   | { kind: 'restock'; at: string; product: string; notified: boolean }
-  | { kind: 'newsletter'; at: string; page: string | null };
+  | { kind: 'newsletter'; at: string; page: string | null }
+  | { kind: 'booking'; at: string; classId: number; className: string; seats: number; status: string }
+  /** A review request went out (email_log, kept 90 days): after an order, after a class, or "Send a review link". */
+  | { kind: 'reviewAsked'; at: string; how: 'order' | 'class' | 'link' };
 
 export interface Note {
   id: number;
@@ -209,7 +225,7 @@ export async function getPerson(db: D1Database, rawEmail: string): Promise<Perso
   const person = (await listPeople(db, { q: email })).find((p) => p.email === email);
   if (!person) return null;
   const all = async <T>(sql: string, ...binds: unknown[]) => (await db.prepare(sql).bind(...binds).all<T>()).results ?? [];
-  const [orders, messages, reviews, restocks, notes, joined] = await Promise.all([
+  const [orders, messages, reviews, restocks, notes, joined, bookings, asked] = await Promise.all([
     all<{ id: number; created_at: string; status: string; total_amount: number }>(
       `SELECT o.id, o.created_at, o.status, o.total_amount FROM orders o JOIN customers c ON c.id = o.customer_id
         WHERE lower(trim(c.email)) = ? AND o.status <> 'pending_payment' ORDER BY o.created_at DESC LIMIT 200`,
@@ -233,6 +249,15 @@ export async function getPerson(db: D1Database, rawEmail: string): Promise<Perso
     ),
     all<{ id: number; body: string; created_at: string }>(`SELECT id, body, created_at FROM contact_notes WHERE email = ? ORDER BY created_at DESC, id DESC`, email),
     all<{ confirmed_at: string; page: string | null }>(`SELECT confirmed_at, page FROM newsletter_subscribers WHERE email = ? AND confirmed_at IS NOT NULL`, email).catch(() => []),
+    all<{ created_at: string; class_id: number; name: string; seats: number; status: string }>(
+      `SELECT b.created_at, b.class_id, c.name, b.seats, b.status FROM bookings b JOIN classes c ON c.id = b.class_id
+        WHERE lower(trim(b.email)) = ? AND b.scrubbed_at IS NULL AND b.status <> 'pending_payment' ORDER BY b.created_at DESC LIMIT 200`,
+      email
+    ).catch(() => []),
+    all<{ created_at: string; kind: string }>(
+      `SELECT created_at, kind FROM email_log WHERE lower(trim(to_email)) = ? AND success = 1 AND kind IN ('review_request', 'review_request_class', 'review_link') ORDER BY created_at DESC LIMIT 50`,
+      email
+    ).catch(() => []),
   ]);
   const timeline: TimelineItem[] = [
     ...orders.map((o) => ({ kind: 'order' as const, at: o.created_at, id: o.id, status: o.status, total: o.total_amount })),
@@ -240,6 +265,8 @@ export async function getPerson(db: D1Database, rawEmail: string): Promise<Perso
     ...reviews.map((r) => ({ kind: 'review' as const, at: r.created_at, orderId: r.order_id, rating: r.rating, comment: r.comment, hidden: !!r.hidden })),
     ...restocks.map((s) => ({ kind: 'restock' as const, at: s.at, product: s.name ?? 'A piece no longer listed', notified: !!s.notified_at })),
     ...joined.map((l) => ({ kind: 'newsletter' as const, at: l.confirmed_at, page: l.page })),
+    ...bookings.map((b) => ({ kind: 'booking' as const, at: b.created_at, classId: b.class_id, className: b.name, seats: b.seats, status: b.status })),
+    ...asked.map((a) => ({ kind: 'reviewAsked' as const, at: a.created_at, how: a.kind === 'review_request' ? ('order' as const) : a.kind === 'review_request_class' ? ('class' as const) : ('link' as const) })),
   ].sort((x, y) => (y.at > x.at ? 1 : y.at < x.at ? -1 : 0));
   return { person, timeline, notes: notes.map((n) => ({ id: n.id, body: n.body, createdAt: n.created_at })) };
 }

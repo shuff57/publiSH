@@ -29,10 +29,14 @@ export const RATE_POLICIES = {
   privacyConfirm: { limit: 20, windowSec: 60 * 60 },
   newsletter: { limit: 5, windowSec: 60 * 60 },
   newsletterLink: { limit: 20, windowSec: 60 * 60 },
+  booking: { limit: 10, windowSec: 60 * 60 },
+  bookingLink: { limit: 30, windowSec: 60 * 60 },
   reviewReport: { limit: 20, windowSec: 60 * 60 },
   checkout: { limit: 20, windowSec: 60 * 60 },
   // Sales tax previews while the buyer fills in their address at checkout.
   taxQuote: { limit: 60, windowSec: 60 * 60 },
+  // Discount codes typed at checkout: enough for typos, too few to guess codes.
+  discountCode: { limit: 20, windowSec: 60 * 60 },
   reviewCreate: { limit: 10, windowSec: 60 * 60 },
   reviewReply: { limit: 20, windowSec: 60 * 60 },
   reviewVote: { limit: 60, windowSec: 60 * 60 },
@@ -46,6 +50,8 @@ export const RATE_POLICIES = {
   sandboxAiAll: { limit: 300, windowSec: 24 * 60 * 60 },
   // publiSH's one login page (app/api/publish/login): every attempt counts, per visitor.
   publishLogin: { limit: 10, windowSec: 15 * 60 },
+  // publiSH's invite-only intake (app/api/publish/join): every call counts, the link check and the submit.
+  join: { limit: 20, windowSec: 60 * 60 },
 } as const satisfies Record<string, RatePolicy>;
 
 export type RatePolicyName = keyof typeof RATE_POLICIES;
