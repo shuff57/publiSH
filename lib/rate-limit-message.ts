@@ -1,5 +1,11 @@
 // Client-safe (no server imports): text shown when an endpoint answers 429.
 
+/**
+ * Pay's answer when a typed code arrives past the code check's own limit (app/api/checkout/session): the code isn't looked
+ * at, and the checkout page takes it off the order and says this under the code box.
+ */
+export const CODE_TRIES_MESSAGE = 'Too many codes tried from here. Try again in an hour.';
+
 /** User-facing text for a 429 from any rate-limited endpoint (shared school/office networks included). */
 export function rateLimitedMessage(retryAfterHeader: string | null): string {
   const sec = Number(retryAfterHeader);

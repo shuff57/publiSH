@@ -31,8 +31,8 @@
 .currentText { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 
 .badge {
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.24em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.24em);
   text-transform: uppercase;
   color: var(--season-text);
 }

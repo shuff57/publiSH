@@ -5,6 +5,8 @@
 // Ctrl/Cmd+Enter in its box copies too, as "send" does in other apps. The board remembers, on this browser,
 // when this exact text was last copied ("Copied Dec 9"), so the owner can tell which messages went out;
 // a new message (other words) starts fresh. Browser storage is a convenience: without it nothing breaks.
+// A message that still has a blank to fill in (`blanks`, like [password]) asks once, in place, before it copies:
+// "It still has [password]. Copy anyway?" The button and Ctrl/Cmd+Enter both go through that question.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const key = (targetId: string, text: string) => {
@@ -30,12 +32,12 @@ const subscribe = (onChange: () => void) => {
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-export default function CopyButton({ text, targetId, className, children, remember = false }: { text: string; targetId: string; className?: string; children: React.ReactNode; remember?: boolean }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'select'>('idle');
+export default function CopyButton({ text, targetId, className, children, remember = false, blanks = [], confirmClass }: { text: string; targetId: string; className?: string; children: React.ReactNode; remember?: boolean; /** Placeholders still in the text: pressing asks once before copying. */ blanks?: string[]; /** The look of the question's two buttons (outlined). */ confirmClass?: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'select' | 'confirm'>('idle');
   const storeKey = key(targetId, text);
   // Read from the browser only (the server renders no date), so nothing differs at hydration.
   const last = useSyncExternalStore(subscribe, () => (remember ? readCopied(storeKey) : null), () => null);
-  const copyRef = useRef<() => void>(() => {});
+  const pressRef = useRef<() => void>(() => {});
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -56,9 +58,14 @@ export default function CopyButton({ text, targetId, className, children, rememb
     }
     setTimeout(() => setState('idle'), 2500);
   }
-  // The key handler below always calls the latest copy (its text can change), set after each render.
+  // Only the confirmation button copies a message that still contains blanks.
+  function press() {
+    if (blanks.length > 0) setState('confirm');
+    else void copy();
+  }
+  // The key handler below always calls the latest press (its text can change), set after each render.
   useEffect(() => {
-    copyRef.current = copy;
+    pressRef.current = press;
   });
   useEffect(() => {
     const box = document.getElementById(targetId);
@@ -66,7 +73,7 @@ export default function CopyButton({ text, targetId, className, children, rememb
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        copyRef.current();
+        pressRef.current();
       }
     };
     box.addEventListener('keydown', onKey);
@@ -74,10 +81,17 @@ export default function CopyButton({ text, targetId, className, children, rememb
   }, [targetId]);
   return (
     <span>
-      <button type="button" className={className} onClick={copy} title="Or press Ctrl+Enter (⌘+Enter) in the box">
+      <button type="button" className={className} onClick={press} title="Or press Ctrl+Enter (⌘+Enter) in the box" data-blanks={blanks.length > 0 ? blanks.join(' ') : undefined} aria-expanded={blanks.length > 0 ? state === 'confirm' : undefined}>
         {state === 'copied' ? 'Copied' : state === 'select' ? 'Selected: press Ctrl+C' : children}
       </button>
-      {remember && last && state === 'idle' && <span style={{ fontSize: '0.8125rem', marginLeft: 10, opacity: 0.75 }}>✓ Copied {day(last)}</span>}
+      {state === 'confirm' && (
+        <span role="alert" data-part="copy-confirm" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: '0.875rem' }}>
+          It still has {blanks.join(', ')}. Copy anyway?
+          <button type="button" className={confirmClass ?? className} onClick={() => void copy()}>Copy anyway</button>
+          <button type="button" className={confirmClass ?? className} onClick={() => setState('idle')}>Not yet</button>
+        </span>
+      )}
+      {remember && last && state === 'idle' && <span data-part="copied" style={{ fontSize: '0.8125rem', opacity: 0.75 }}>✓ Copied {day(last)}</span>}
     </span>
   );
 }

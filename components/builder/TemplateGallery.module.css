@@ -1,23 +1,15 @@
 /* The Templates gallery, in the admin's own look (Editor.module.css). */
 .gallery, .preview { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+/* The picker, the cards and the pager scroll together: the open picker is taller than a small phone. */
+.gallery { overflow-y: auto; }
+.gallery > * { flex: none; }
 
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .title { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 400; color: var(--text-strong); }
-.help { margin: 6px 0 0; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--text-subtle); }
-
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
-.chips button {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
-  font: 600 11px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
-}
-.chips button span { font-weight: 500; letter-spacing: 0; color: var(--text-subtle); }
-.chips button:hover { color: var(--text-strong); border-color: var(--border-strong); }
-.chips button[aria-pressed='true'] { color: var(--bg); background: var(--text-strong); border-color: var(--text-strong); }
-.chips button[aria-pressed='true'] span { color: var(--bg); opacity: 0.7; }
+.help { margin: 6px 0 14px; max-width: 78ch; font-size: 13px; line-height: 1.5; color: var(--text-subtle); }
 
 .grid {
-  list-style: none; margin: 14px 0 0; padding: 4px 4px 8px; flex: 1; min-height: 0; overflow-y: auto;
+  list-style: none; margin: 14px 0 0; padding: 4px 4px 8px;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 26px 20px; align-content: start;
 }
 .card { display: grid; gap: 8px; align-content: start; }
@@ -40,13 +32,13 @@
   transition: background 0.2s var(--ease-out), border-color 0.2s var(--ease-out), color 0.2s var(--ease-out);
 }
 .primary { background: var(--accent); color: var(--bg); }
-.primary:hover { background: var(--accent-hover); }
+.primary:hover { background: var(--accent-hover); color: var(--bg); }
 .secondary { border-color: var(--border-strong); color: var(--text); background: transparent; }
 .secondary:hover { border-color: var(--accent-hover); color: var(--text-strong); }
 .ghost { padding: 0 8px; color: var(--text-muted); background: transparent; }
 .ghost:hover { color: var(--text-strong); }
 .primary:active, .secondary:active { transform: translateY(1px); }
-:is(.primary, .secondary, .ghost, .iconBtn, .switch button, .chips button):focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+:is(.primary, .secondary, .ghost, .iconBtn, .switch button):focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 .iconBtn { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--text-muted); border: 1px solid var(--border); background: transparent; cursor: pointer; }
 .iconBtn:hover { color: var(--text-strong); border-color: var(--border-strong); }
 
@@ -64,9 +56,6 @@
 @media (max-width: 767px) {
   .switch { display: none; }
   .grid { grid-template-columns: 1fr; }
-  /* One row of chips that scrolls sideways, so the templates start higher up. */
-  .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -4px; padding: 2px 4px 6px; scrollbar-width: none; }
-  .chips button { flex: none; }
   .help { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) {

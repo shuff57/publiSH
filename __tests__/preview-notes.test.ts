@@ -194,14 +194,14 @@ describe('only on a preview by the board’s stored word', () => {
   });
 
   it('never on 4U3D (even marked as the board’s), nor a site the board doesn’t set the stage of', async () => {
-    const fourU3D = SITES['3d4u'] as { stageFromBoard?: true };
+    const fourU3D = SITES['4u3d'] as { stageFromBoard?: true };
     fourU3D.stageFromBoard = true;
     try {
-      setSiteKey('3d4u');
-      process.env.PREVIEW_PASSWORD_KEY = await sitePasswordKey(MASTER, '3d4u');
+      setSiteKey('4u3d');
+      process.env.PREVIEW_PASSWORD_KEY = await sitePasswordKey(MASTER, '4u3d');
       expect(store.notesOnHere()).toBe(false);
       expect((await fromClient(NOTE)).status).toBe(403);
-      expect((await signed('GET', '', { key: await notesKey('3d4u'), site: '3d4u' })).res.status).toBe(403);
+      expect((await signed('GET', '', { key: await notesKey('4u3d'), site: '4u3d' })).res.status).toBe(403);
     } finally {
       delete fourU3D.stageFromBoard;
     }
@@ -286,11 +286,25 @@ describe('the board’s signed requests, on the site', () => {
   });
 
   it('a stale or future time (more than 60 seconds off)', async () => {
-    const now = Math.floor(Date.now() / 1000);
+    // The clock is frozen (Date only; promises and crypto run as usual), so the site reads the same second the test
+    // signed with, however slow the machine (as #51 did for the other signed routes). Checked just before and
+    // exactly at a second boundary.
     const key = await notesKey();
-    expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now - 61) })).res.status).toBe(401);
-    expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now + 61) })).res.status).toBe(401);
-    expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now - 55) })).res.status).toBe(200);
+    try {
+      for (const at of ['2026-12-11T10:00:59.999Z', '2026-12-11T10:01:00.000Z']) {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(at));
+        const now = Math.floor(Date.now() / 1000);
+        expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now - 61) })).res.status, at).toBe(401);
+        expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now + 61) })).res.status, at).toBe(401);
+        // Exactly 60 seconds off is still inside the window, both ways.
+        expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now - 60) })).res.status, at).toBe(200);
+        expect((await signed('GET', '', { headers: await signNotesRequest(key, 'GET', KEY, '', now + 60) })).res.status, at).toBe(200);
+        vi.useRealTimers();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a replayed nonce, and more than the hour’s number', async () => {

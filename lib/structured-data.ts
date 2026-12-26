@@ -190,6 +190,8 @@ export interface ProfileFacts {
   hours: HoursLine[];
   logo: string;
   photos: string[];
+  /** The town or area served (Get started). Given as areaServed only when there is no street address. Optional for older callers. */
+  area?: string;
 }
 
 interface DocLike {
@@ -247,6 +249,9 @@ export function businessJsonLd(b: BusinessInput): Json {
   if (image) out.image = image;
   if (phone && phone.replace(/\D/g, '').length >= 7) out.telephone = phone;
   if (address) out.address = address;
+  // A business without a street address still says where it works (schema.org areaServed, as written).
+  const area = clean(p?.area, 120);
+  if (!address && area) out.areaServed = area;
   if (address && b.section?.pin) out.geo = { '@type': 'GeoCoordinates', latitude: b.section.pin.lat, longitude: b.section.pin.lng };
   if (hours) out.openingHoursSpecification = hours;
   if (b.sameAs.length) out.sameAs = b.sameAs;
@@ -258,6 +263,8 @@ export function businessJsonLd(b: BusinessInput): Json {
 export interface ProductInput {
   name: string;
   slug: string;
+  /** The piece's own address on this site (lib/storefront.ts piecePath). Missing: /piece/<slug>. */
+  path?: string;
   short: string;
   story: string;
   price: number;
@@ -272,7 +279,7 @@ export interface ProductInput {
 }
 
 export function productJsonLd(p: ProductInput): Json {
-  const url = `${p.origin}/piece/${encodeURIComponent(p.slug)}`;
+  const url = `${p.origin}${p.path ?? `/piece/${encodeURIComponent(p.slug)}`}`;
   const images = p.images.map((i) => absUrl(i, p.origin)).filter((x): x is string => !!x).slice(0, 6);
   const out: Json = { '@context': 'https://schema.org', '@type': 'Product', name: clean(p.name, 150), url };
   const description = clean(p.short || p.story, 500);

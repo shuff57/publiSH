@@ -149,6 +149,28 @@ describe('drafts, publishing and history', () => {
     expect(home.sections.find((s) => s.id === 'home-maker')!.content.body).toBe('Made by the owner.');
   });
 
+  it('4U3D\u2019s built-in Home opens with the workbench picture, then the menu', async () => {
+    const db = d1(sqlite);
+    const home = await getPageDoc(db, 'home');
+    expect(home.sections.slice(0, 3).map((s) => s.type)).toEqual(['scene', 'menuHero', 'menuCard']);
+    expect(home.sections[0].content.image).toBe('/templates/scenes/printer-workbench-photo.webp');
+    expect(home.sections[1].anchor).toBe('this-season');
+    const spots = home.sections[0].content.spots as { link: { href: string } }[];
+    expect(spots.map((sp) => sp.link.href)).toEqual(['#this-season', '/custom', '/maker', '/menus', '/custom#form']);
+    expect(validateDoc(home, SECTION_DEFS, strict)).toMatchObject({ ok: true });
+  });
+
+  it('leaves a Home its owner saved as it was, and other sites without the workbench', async () => {
+    const db = d1(sqlite);
+    const own = defaultDoc('home', SAMPLE_MAKER);
+    await store.saveDraft(db, 'home', own);
+    expect((await store.getPageState(db, 'home')).draft).toEqual(own);
+    await store.publishDoc(db, 'home', own);
+    expect(await getPageDoc(db, 'home')).toEqual(own);
+    expect(own.sections[0].type).toBe('menuHero');
+    expect(own.sections[0].anchor).toBeUndefined();
+  });
+
   it('a draft does not change the live page; publishing does, and keeps the last 20 versions', async () => {
     const db = d1(sqlite);
     const doc = defaultDoc('maker', SAMPLE_MAKER);
@@ -181,11 +203,13 @@ describe('the admin API', () => {
   it('saves a loose draft, refuses to publish it unfinished, then publishes the fixed page', async () => {
     const doc = makerDefault(SAMPLE_MAKER);
     const unfinished = { ...doc, sections: [{ ...doc.sections[0], content: { ...doc.sections[0].content, title: '' } }] };
-    expect((await route.PUT(req('PUT', { doc: unfinished }), ctx('maker'))).status).toBe(200);
-    const bad = await route.POST(req('POST', { doc: unfinished }), ctx('maker'));
+    const saved = await route.PUT(req('PUT', { doc: unfinished, revision: null }), ctx('maker'));
+    expect(saved.status).toBe(200);
+    const revision = ((await saved.json()) as { data: { revision: string } }).data.revision;
+    const bad = await route.POST(req('POST', { doc: unfinished, revision }), ctx('maker'));
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { error: string }).error).toMatch(/heading is empty/);
-    expect((await route.POST(req('POST', { doc }), ctx('maker'))).status).toBe(200);
+    expect((await route.POST(req('POST', { doc, revision }), ctx('maker'))).status).toBe(200);
     const got = (await (await route.GET(req('GET'), ctx('maker'))).json()) as { data: { published: unknown; draft: unknown; builtIn: unknown; versions: { id: number }[] } };
     expect(got.data.published).toEqual(doc);
     expect(got.data.draft).toBeNull();

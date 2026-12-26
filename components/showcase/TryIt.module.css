@@ -4,21 +4,10 @@
 .selected { display: block; position: relative; }
 .selected::after { content: ""; position: absolute; inset: 0; pointer-events: none; outline: 3px solid #b48ef0; outline-offset: -3px; z-index: 5; }
 
-.fab {
-  position: fixed; right: 20px; bottom: 20px; z-index: 70;
-  display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px;
-  border: 0; border-radius: 999px; cursor: pointer;
-  background: #1c1f24; color: #e8eaee; box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(232, 234, 238, 0.14);
-  font: 650 15px/1 var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  transition: transform 0.2s cubic-bezier(.16, 1, .3, 1);
-}
-.fab:hover { transform: translateY(-1px); }
-.fab[aria-expanded='true'] { background: #b48ef0; color: #1b1e23; }
-
 .panel {
   position: fixed; top: 0; right: 0; bottom: 0; z-index: 80;
   width: min(360px, 100%); overflow-y: auto; overscroll-behavior: contain;
-  padding: 20px 20px 96px; background: #1c1f24; color: #e8eaee;
+  padding: 20px 20px 32px; background: #1c1f24; color: #e8eaee;
   box-shadow: -24px 0 48px -24px rgba(0, 0, 0, 0.6);
   font: 400 14px/1.45 var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
@@ -53,16 +42,7 @@
 .reset { margin-top: 22px; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(232, 234, 238, 0.3); background: transparent; color: #e8eaee; font: inherit; font-weight: 650; cursor: pointer; }
 .reset:disabled { opacity: 0.45; cursor: default; }
 
-.fab:focus-visible, .icon:focus-visible, .panel button:focus-visible { outline: 2px solid #b48ef0; outline-offset: 2px; }
-
-/* Bottom right: the page's layouts (publiSH's pages) and the Try it button. */
-.dock { position: fixed; right: 20px; bottom: 20px; z-index: 70; display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: calc(100% - 40px); }
-.dock .fab { position: static; flex: none; }
-.layouts { display: flex; gap: 4px; padding: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-radius: 999px; background: #1c1f24; box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(232, 234, 238, 0.14); }
-.layouts button { flex: none; min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #e8eaee; font: 600 14px/1 var(--font-bricolage), ui-sans-serif, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
-.layouts button:hover { background: rgba(232, 234, 238, 0.1); }
-.layouts button[aria-pressed='true'] { background: #b48ef0; color: #1b1e23; }
-.layouts button:focus-visible { outline: 2px solid #b48ef0; outline-offset: 1px; }
+.icon:focus-visible, .panel button:focus-visible { outline: 2px solid #b48ef0; outline-offset: 2px; }
 
 .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .looks button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid rgba(232, 234, 238, 0.24); background: transparent; color: #e8eaee; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -73,11 +53,5 @@
 /* Phones (and the phone-size viewer): the panel is a sheet from the bottom. */
 @media (max-width: 640px) {
   .panel { top: auto; width: 100%; max-height: 72vh; border-radius: 18px 18px 0 0; padding-bottom: 32px; box-shadow: 0 -24px 48px -24px rgba(0, 0, 0, 0.6); }
-  .fab { right: 16px; bottom: 16px; }
-  .dock { right: 12px; bottom: 12px; max-width: calc(100% - 24px); }
-  .layouts button { padding: 0 11px; font-size: 13px; }
   .swatches { grid-template-columns: repeat(8, 1fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fab { transition: none; }
 }

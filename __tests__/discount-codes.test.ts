@@ -164,9 +164,12 @@ describe('checkout with a code', () => {
     const b = (await (await checkout(req('/api/checkout/session', { items: [{ productId: mugId, qty: 1 }], fulfillment: 'ship', customer: { name: 'Ann', email: 'b@x.co' }, shipping: ship, discountCode: 'SHIPFREE' }))).json()) as { data: { amountCents: number } };
     expect(tax.calls.at(-1)!.shipping).toBe(0);
     expect(b.data.amountCents).toBe(4000 + 400);
-    // The preview says the same.
-    const preview = (await (await taxRoute(req('/api/checkout/tax', { items: two, fulfillment: 'ship', address: ship.address, code: 'TEN' }))).json()) as { data: { taxCents: number } };
+    // The preview says the same, given the code check's pass for the code (lib/checkout/code-token.ts; never the code).
+    vi.stubEnv('AUTH_SECRET', `test-secret-${'x'.repeat(40)}`);
+    const checked = (await (await codeRoute(req('/api/checkout/code', { code: 'TEN', items: two }))).json()) as { data: { pass: string } };
+    const preview = (await (await taxRoute(req('/api/checkout/tax', { items: two, fulfillment: 'ship', address: ship.address, codePass: checked.data.pass }))).json()) as { data: { taxCents: number } };
     expect(preview.data.taxCents).toBe(780);
+    vi.unstubAllEnvs();
   });
 
   it('refuses a code that would bring the order under $0.50', async () => {
@@ -179,8 +182,10 @@ describe('checkout with a code', () => {
 
   it('the code box asks the server, which prices the cart itself', async () => {
     await make({ code: 'SPRING15' });
+    vi.stubEnv('AUTH_SECRET', '');
     const r = await codeRoute(req('/api/checkout/code', { code: 'Spring15', items: [{ productId: mugId, qty: 2 }] }));
-    expect(((await r.json()) as { data: unknown }).data).toEqual({ code: 'SPRING15', kind: 'percent', discountCents: 1200, freeShipping: false, label: '15% off' });
+    // With a pass for the previews (null here: this test site has no AUTH_SECRET; lib/checkout/code-token.ts).
+    expect(((await r.json()) as { data: unknown }).data).toEqual({ code: 'SPRING15', kind: 'percent', discountCents: 1200, freeShipping: false, label: '15% off', pass: null });
     expect((await codeRoute(req('/api/checkout/code', { code: 'NOPE', items: [{ productId: mugId, qty: 1 }] }))).status).toBe(422);
   });
 });

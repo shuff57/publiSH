@@ -11,6 +11,8 @@ cd "$(dirname "$0")/.."
 export CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID
 ENV=showcase URL=https://publish-demo.your-account.workers.dev
 [ "${1:-}" = --staging ] && ENV=showcase-stage URL=https://publish-staging.your-account.workers.dev
+# Its D1 must have every migration before this build reaches it (read-only check).
+node scripts/check-migrations.mjs --env "$ENV"
 
 if [ -z "${NO_BUILD:-}" ]; then
   restore() { [ -f .env.local.deploying ] && mv .env.local.deploying .env.local || true; }
@@ -19,6 +21,7 @@ if [ -z "${NO_BUILD:-}" ]; then
   NEXT_PUBLIC_CONTACT_ORIGIN="https://contact.lefthanddev.com" npx opennextjs-cloudflare build
   restore
 fi
+node scripts/check-cloudflare-build.mjs
 npx opennextjs-cloudflare deploy -- --env "$ENV"
 # publiSH's pages and every demo must answer (wait-live.mjs checks a shop's home page instead).
 KEYS=$(npx --silent tsx scripts/publish-site-shots.ts --keys)

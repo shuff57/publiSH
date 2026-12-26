@@ -1,0 +1,27 @@
+{
+  "key": "juniper",
+  "name": "Juniper Candle Studio",
+  "description": "Candles made by hand, and candle-making classes, in Alder Creek.",
+  "logo": null,
+  "wordmark": null,
+  "emailFrom": { "email": "orders@junipercandles.example", "name": "Juniper Candle Studio" },
+  "emailTagline": "Candles we make by hand",
+  "contactForm": "juniper",
+  "contactFields": [],
+  "businessKind": "shops",
+  "orderBy": { "label": "Message us to order", "href": "https://messages.example/junipercandles", "note": "Tell us what you would like." },
+  "classes": true,
+  "homeTemplate": "candles",
+  "timeZone": "America/Los_Angeles",
+  "footerTagline": "Candles we make by hand",
+  "legal": {
+    "businessName": "Juniper Candle Studio",
+    "supportEmail": "hello@junipercandles.example",
+    "mailingAddress": "214 Orchard Street, Alder Creek, CA 95000",
+    "damageReportDays": 14,
+    "inStockShipDays": 3,
+    "pickupHoldDays": 30,
+    "siteUrl": "https://juniper.example",
+    "updated": "December 8, 2026"
+  }
+}

@@ -1,7 +1,9 @@
 // The rows on publiSH's own /admin (lib/publish-owner.ts): every hosted site in lib/sites.ts, live and
 // staging. A live site with `publishLogin` opens its admin through the owner handoff (the platform owner
-// group, app/api/publish/owner/open); a staging copy has no handoff secret, so its row is a plain link to
-// its /admin, where its own LeftHandDev sign-in takes over. Kept out of lib/sites.ts on purpose.
+// group, app/api/publish/owner/open), with that site's own secret (lib/handoff-secret.ts). A staging COPY (a second
+// Worker beside a live one, e.g. 4u3d-staging) is never given a handoff secret, so its row is a plain link to its
+// /admin and its own sign-in. A site whose one Worker is named -staging but serves its live address is a live
+// row, not a copy. Kept out of lib/sites.ts on purpose.
 import { SITES, type SiteKey } from '@/lib/sites';
 import { isSafeSiteKey } from '@/lib/site-config';
 import { readLedger, type Db } from '@/lib/trials';
@@ -17,9 +19,8 @@ export interface OwnerSiteRow {
   provisioned?: true;
 }
 
-/** The wrangler env and workers.dev address of a site's staging copy (scripts/deploy-staging.sh). */
-export const stagingEnv = (key: string) => (key === '3d4u' ? 'staging' : `${key}-staging`);
-export const stagingUrl = (key: string) => `https://${key === '3d4u' ? '4u3d-staging' : `${key}-staging`}.your-account.workers.dev`;
+import { stagingUrl } from './hosted-stage';
+export { stagingEnv, stagingUrl } from './hosted-stage';
 
 export function ownerSiteRows(): OwnerSiteRow[] {
   const rows: OwnerSiteRow[] = [];
@@ -47,7 +48,9 @@ export function provisionedRows(ledger: ReadonlyMap<string, { client: string }>)
   const rows: OwnerSiteRow[] = [];
   for (const [key, s] of ledger) {
     if (Object.prototype.hasOwnProperty.call(SITES, key) || !isSafeSiteKey(key)) continue;
-    rows.push({ key, name: s.client || key, url: stagingUrl(key), open: 'link', staging: false, provisioned: true });
+    // Opened through the owner handoff, like a built-in site with publishLogin: its own secret is set at setup
+    // (scripts/provision-site.ts), and the board's line says if it's missing (lib/sign-in-status.ts).
+    rows.push({ key, name: s.client || key, url: stagingUrl(key), open: 'handoff', staging: false, provisioned: true });
   }
   return rows.sort((a, b) => a.key.localeCompare(b.key));
 }
@@ -57,27 +60,33 @@ export async function boardRows(db: Db): Promise<OwnerSiteRow[]> {
   return [...ownerSiteRows(), ...provisionedRows(await readLedger(db))];
 }
 
-export type Reach = 'up' | 'down' | 'unknown';
+export type Reach = 'up' | 'down' | 'unknown' | 'skipped';
 
 /**
  * A cheap look at whether each row answers (its home page, 2.5 seconds). A Worker fetching another
  * workers.dev Worker can fail for platform reasons, so anything but an answer is 'unknown', never 'down'
  * unless the site itself answered with a server error.
  */
-export async function reachability(rows: OwnerSiteRow[], fetchImpl: typeof fetch = fetch): Promise<Reach[]> {
+export async function reachability(rows: OwnerSiteRow[], fetchImpl: typeof fetch = fetch, scope?: { base(key: string, normal: string): string | null }): Promise<Reach[]> {
   const out = await Promise.allSettled(
-    rows.map((r) => fetchImpl(`${r.url}/`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(2500) }))
+    rows.map(async (r): Promise<Reach> => {
+      const url = scope ? scope.base(r.key, r.url) : r.url;
+      if (!url) return 'skipped';
+      const res = await fetchImpl(`${url}/`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(2500) });
+      return res.status >= 500 ? 'down' : 'up';
+    })
   );
-  return out.map((o) => (o.status === 'fulfilled' ? (o.value.status >= 500 ? 'down' : 'up') : 'unknown'));
+  return out.map((o) => (o.status === 'fulfilled' ? o.value : 'unknown'));
 }
 
 /**
  * The last 30 days of visits for each address (a free-trial site's /api/publish/views, one number), or
  * null where it can't be read: not a trial, not answering, or an odd answer. 2.5 seconds, never throws.
  */
-export async function visitTotals(urls: string[], fetchImpl: typeof fetch = fetch): Promise<(number | null)[]> {
+export async function visitTotals(urls: (string | null)[], fetchImpl: typeof fetch = fetch): Promise<(number | null)[]> {
   const out = await Promise.allSettled(
     urls.map(async (u) => {
+      if (!u) return null;
       const res = await fetchImpl(`${u}/api/publish/views`, { redirect: 'manual', signal: AbortSignal.timeout(2500) });
       if (!res.ok) return null;
       const total = ((await res.json()) as { total?: unknown }).total;
@@ -101,10 +110,11 @@ export interface SetupProgress {
  * How far each address's client is with Get started (a preview's /api/publish/progress, four numbers), or null
  * where it can't be read: not a preview, not answering, or an odd answer. 2.5 seconds, never throws.
  */
-export async function setupProgress(urls: string[], fetchImpl: typeof fetch = fetch): Promise<(SetupProgress | null)[]> {
+export async function setupProgress(urls: (string | null)[], fetchImpl: typeof fetch = fetch): Promise<(SetupProgress | null)[]> {
   const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
   const out = await Promise.allSettled(
     urls.map(async (u) => {
+      if (!u) return null;
       const res = await fetchImpl(`${u}/api/publish/progress`, { redirect: 'manual', signal: AbortSignal.timeout(2500) });
       if (!res.ok) return null;
       const b = (await res.json()) as Record<string, unknown>;

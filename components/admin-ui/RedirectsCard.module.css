@@ -1,0 +1,8 @@
+.grow { flex: 1; }
+.path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+.wide { grid-column: 1 / -1; }
+
+@media (max-width: 767px) {
+  .add { grid-template-columns: 1fr; }
+}

@@ -157,8 +157,12 @@ const b64 = (s: string) => {
  * The command the owner pastes in the publiSH folder, after a build. The only variable part is the base64
  * blob: letters, digits, + / and =, which a shell never treats as special, inside single quotes anyway.
  */
-export function provisionCommand(file: RequestFile): string {
+export function provisionCommand(file: RequestFile, stagingBoard = false): string {
   const blob = b64(JSON.stringify(file));
   if (!/^[A-Za-z0-9+/=]+$/.test(blob)) throw new Error('base64 produced an unexpected character');
-  return `f=$(mktemp) && echo '${blob}' | base64 -d > "$f" && npx tsx scripts/provision-site.ts --request "$f" --apply; rm -f "$f"`;
+  const boardFlag = stagingBoard ? ' --staging-board' : '';
+  return '( if [ -z "${PUBLISH_PREVIEW_PASSWORD_MASTER_FILE-}" ]; then echo "Set the preview password master file path for this board." >&2; exit 1; fi' +
+    `; f=$(mktemp) && trap 'rm -f "$f"' EXIT` +
+    ` && echo '${blob}' | base64 -d > "$f"` +
+    ` && npx tsx scripts/provision-site.ts --request "$f" --preview-password-master-file "$PUBLISH_PREVIEW_PASSWORD_MASTER_FILE"${boardFlag} --apply )`;
 }

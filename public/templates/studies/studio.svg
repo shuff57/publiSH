@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <defs>
+    <radialGradient id="enamel" cx=".47" cy=".35" r=".76">
+      <stop stop-color="#fffef9"/>
+      <stop offset="1" stop-color="#eff2f4"/>
+    </radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1" fill="#6e83b1" opacity=".26"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#enamel)"/>
+  <rect width="1600" height="900" fill="url(#dots)"/>
+  <path d="M-40 0h89l430 900h-92z" fill="#fff" opacity=".21"/>
+</svg>

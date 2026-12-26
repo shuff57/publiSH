@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth/config';
-import { getR2Bucket, uploadImage, generateImageKey } from '@/lib/r2';
+import { getR2Bucket, uploadImage, generateImageKey, MAX_SIZE_BYTES } from '@/lib/r2';
+import { bodyTooBig } from '@/lib/body-size';
 import type { ApiResponse } from '@/lib/types';
-import { isSameOrigin } from '@/lib/same-origin';
+import { isSessionOrigin } from '@/lib/same-origin';
 
 
 export async function POST(req: Request) {
@@ -14,9 +15,13 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!isSameOrigin(req)) {
+  if (!isSessionOrigin(req)) {
     return NextResponse.json<ApiResponse<never>>({ success: false, error: 'Forbidden' }, { status: 403 });
   }
+
+  // Before reading the body: a photo plus its form fields, never more (and never an unsized body).
+  const big = bodyTooBig(req, MAX_SIZE_BYTES + 64 * 1024);
+  if (big) return big;
 
   const formData = await req.formData();
   const file = formData.get('file') as File | null;

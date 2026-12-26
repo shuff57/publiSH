@@ -52,6 +52,9 @@ const cardOf = (html: string, key = 'testcandles') => {
 };
 /** The "N sites need a look: …" notice, or '' when there is none. */
 const needsALook = (html: string) => /needs? a look: [\s\S]*?<\/p>/.exec(html)?.[0] ?? '';
+// The strip names the site and why. This fixture's trial can't read its launch checks, so it stays listed for that: Mark as sent
+// only takes away the reason that was its message ("reminder not sent", "note not sent").
+const messageWaiting = (html: string) => /Test Candle Co<\/a> \([^)]*(reminder|note) not sent/.test(needsALook(html));
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
 
 let stripeCalls: { path: string; form: Record<string, string> }[] = [];
@@ -82,7 +85,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 
 describe('the Saved line where the page lands', () => {
@@ -157,6 +160,9 @@ describe('the setup invoice where its blank is', () => {
     const job = card.indexOf('<button type="submit" form="setup-testcandles"');
     expect(note).toBeGreaterThan(0);
     expect(job).toBeGreaterThan(note);
+    // The note suggests the Pricing page's setup fee for the plan; the amount is still the owner's to type.
+    const { SETUP_FEE } = await import('@/lib/hosting-plans');
+    expect(card).toContain(`[amount] is the setup fee you agreed: $${SETUP_FEE.site} for a Site plan, plus any add-on setup.`);
     // Before Client and billing (where the same form lives), and that form is still there, once.
     expect(job).toBeLessThan(card.indexOf('Client and billing'));
     expect(card.match(/id="setup-testcandles"/g)).toHaveLength(1);
@@ -219,7 +225,7 @@ describe('Mark as sent', () => {
   it('saves which message was sent and when, comes back to the card, and takes the site off needs-a-look', async () => {
     remindAt(12);
     const before = await render();
-    expect(needsALook(before)).toContain('Test Candle Co');
+    expect(messageWaiting(before)).toBe(true);
     expect(cardOf(before)).toContain('Reminder to send');
 
     expect(await markSent()).toBe(`${ORIGIN}/admin?saved=testcandles&site=testcandles&did=sent#site-testcandles`);
@@ -228,7 +234,7 @@ describe('Mark as sent', () => {
     expect(String(r.message_sent_kind)).toMatch(/^reminder:first:/);
 
     const after = await render({ saved: 'testcandles', site: 'testcandles', did: 'sent' });
-    expect(needsALook(after)).not.toContain('Test Candle Co');
+    expect(messageWaiting(after)).toBe(false);
     const card = cardOf(after);
     const today = trials.longDate(String(r.message_sent_at));
     expect(card).toContain(`✓ Sent ${today}`);
@@ -242,11 +248,11 @@ describe('Mark as sent', () => {
   it('a new message (the last reminder after the first) brings needs-a-look back', async () => {
     remindAt(12);
     await markSent();
-    expect(needsALook(await render())).not.toContain('Test Candle Co');
+    expect(messageWaiting(await render())).toBe(false);
     // Days pass: the 5-day reminder is a different message, so the card needs a look again.
     remindAt(4);
     const html = await render();
-    expect(needsALook(html)).toContain('Test Candle Co');
+    expect(messageWaiting(html)).toBe(true);
     expect(cardOf(html)).toContain('>Mark as sent</button>');
     expect(cardOf(html)).not.toContain('✓ Sent');
   });
@@ -254,11 +260,11 @@ describe('Mark as sent', () => {
   it('a stage change (the trial runs out, the site goes live) brings it back too', async () => {
     remindAt(4);
     await markSent();
-    expect(needsALook(await render())).not.toContain('Test Candle Co');
+    expect(messageWaiting(await render())).toBe(false);
     sqlite.exec(`UPDATE hosted_sites SET trial_ends_at = '${iso(-2 * DAY)}' WHERE site_key = 'testcandles'`);
-    expect(needsALook(await render())).toContain('Test Candle Co');
+    expect(messageWaiting(await render())).toBe(true);
     await markSent();
-    expect(needsALook(await render())).not.toContain('Test Candle Co');
+    expect(messageWaiting(await render())).toBe(false);
     sqlite.exec("UPDATE hosted_sites SET status = 'customer', plan = 'site', setup_paid = 0 WHERE site_key = 'testcandles'");
     expect(needsALook(await render())).toContain('Test Candle Co');
   });

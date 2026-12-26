@@ -33,9 +33,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: min(var(--track-max), 0.1em);
   text-transform: uppercase;
   color: var(--text);
   border-bottom: 1px solid var(--border);
@@ -56,9 +56,9 @@
 .socialLink:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
 .colHeading {
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: min(var(--track-max), 0.2em);
   text-transform: uppercase;
   color: var(--accent-hover);
   margin-bottom: 20px;
@@ -89,7 +89,7 @@
 
 .copyright,
 .poweredBy {
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   color: var(--text-muted);
   letter-spacing: 0.04em;
   margin: 0;
@@ -109,6 +109,8 @@
 
 @media (max-width: 767px) {
   .inner { padding: 48px 20px 32px; }
+  /* In line with the page over it. */
+  :global(html:not([data-own-css])) .inner { padding-inline: 16px; }
   .grid {
     grid-template-columns: 1fr 1fr;
     gap: clamp(24px, 5vw, 48px);
@@ -137,3 +139,13 @@
 
 /* A site without a wordmark file shows its name (lib/sites.ts). */
 .textMark { margin: 0 0 14px; font-family: var(--font-display); font-size: 22px; letter-spacing: 0.12em; color: var(--text); }
+
+/* The owner's short footer note (Admin → Menus), in the handwriting voice when the site has one. */
+.note { margin: 10px 0 0; font-family: var(--font-hand); font-size: 18px; color: var(--accent-hover); }
+
+/* The one-row footer (Admin → Menus → layout "line"). */
+.lineFooter { padding: 28px 0; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.line .note { margin: 0; }
+.line .copyright { margin: 0; font-family: var(--font-mono); }
+.lineLinks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-left: auto; }

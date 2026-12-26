@@ -42,9 +42,19 @@ export function fillTokens(text: string, values: TokenValues): string {
   return src.replace(TOKEN_RE, (all, name: string) => (isToken(name) ? values[name] : all));
 }
 
+/** The shipping rate sentence of a shop that quotes shipping after the order and charges no flat rate. */
+export const QUOTED_RATE = 'Shipping is not part of the total charged at checkout; if it applies, we email you the amount for your approval before your order ships.';
+/** What follows a rate that checkout does charge. Never true after QUOTED_RATE. */
+export const CHARGE_SHOWN = 'The shipping charge is shown in your cart and at checkout, and it is part of the total you pay.';
+
 export function fillBlocks(blocks: Block[], values: TokenValues): Block[] {
+  // A copy made while the shop charged a flat rate keeps CHARGE_SHOWN as words; drop it once shipping is quoted.
+  const fill = (text: string) => {
+    const out = fillTokens(text, values);
+    return out.includes(QUOTED_RATE) ? out.replace(` ${CHARGE_SHOWN}`, '') : out;
+  };
   return blocks.map((b) =>
-    b.t === 'ul' ? { t: 'ul', items: b.items.map((i) => fillTokens(i, values)) } : b.t === 'h2' ? { ...b, text: fillTokens(b.text, values) } : { t: 'p', text: fillTokens(b.text, values) }
+    b.t === 'ul' ? { t: 'ul', items: b.items.map(fill) } : b.t === 'h2' ? { ...b, text: fill(b.text) } : { t: 'p', text: fill(b.text) }
   );
 }
 
@@ -56,7 +66,7 @@ const LINK_RE = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 function walk(list: Inline[], visit: (n: Inline) => void) {
   for (const n of list) {
     visit(n);
-    if (n.t === 'b' || n.t === 'i' || n.t === 'a') walk(n.c, visit);
+    if (n.t === 'b' || n.t === 'i' || n.t === 'a' || n.t === 'm') walk(n.c, visit);
   }
 }
 

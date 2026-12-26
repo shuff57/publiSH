@@ -1,0 +1,70 @@
+/* The editor's Try it panel (TryPanel.tsx): the same quiet look as the other side panels (PageEditor.module.css). */
+.panel { display: grid; gap: 14px; min-width: 0; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.title { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 400; color: var(--text-strong); }
+.help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
+.note { margin: 0; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); background: var(--bg-secondary); border: 1px solid var(--border); }
+.note[data-tone='ok'] { color: var(--text-strong); border-left: 3px solid var(--accent-hover); }
+.note[data-tone='error'] { color: var(--form-error-text, #f08a7e); border-color: rgba(240, 138, 126, 0.4); }
+.groupTitle { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-hover); }
+.kicker { margin: 0; font: 500 10.5px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); }
+.section { margin: 0; font-size: 15px; color: var(--text-strong); overflow-wrap: anywhere; }
+/* "Version B of" and the section's name: one heading, the same two lines as before. */
+.bHead { display: grid; gap: 14px; margin: 0; font: inherit; font-weight: 400; }
+.bHead > span { display: block; }
+.title:focus, .bHead:focus, .note:focus { outline: none; }
+.title:focus-visible, .bHead:focus-visible, .note:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+
+.card { display: grid; gap: 10px; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border); }
+.numbers { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--border); color: var(--text); }
+.numbers thead th { font: 500 10.5px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+.numbers th:first-child { text-align: left; font-weight: 400; }
+.numbers tbody tr:last-child th, .numbers tbody tr:last-child td { border-bottom: 0; }
+.badge { display: inline-grid; place-items: center; width: 20px; height: 20px; font: 600 11px var(--font-ui); color: var(--text-strong); border: 1px solid var(--border-strong); }
+.badge[data-v='b'] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.verdict { display: grid; gap: 4px; padding-top: 4px; }
+.headline { margin: 0; font-size: 15px; line-height: 1.4; color: var(--text-strong); }
+
+.check { display: flex; align-items: center; gap: 10px; min-height: 36px; font: 14px var(--font-ui); color: var(--text); cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent-hover); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.primary, .secondary, .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.primary { background: var(--accent); color: var(--bg); }
+.primary:hover { background: var(--accent-hover); color: var(--bg); }
+.secondary { border-color: var(--border-strong); color: var(--text); background: transparent; }
+.quiet { color: var(--text-muted); background: transparent; border-color: var(--border); }
+.primary:disabled, .secondary:disabled, .quiet:disabled { opacity: 0.5; cursor: wait; }
+:is(.primary, .secondary, .quiet, .rowBtn):focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+
+.fields { display: grid; gap: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; border-top: 1px solid var(--border); }
+.row { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.rowName { font-size: 14px; color: var(--text-strong); overflow-wrap: anywhere; }
+.rowWhy { font-size: 12px; color: var(--text-subtle); }
+.rowBtn { justify-self: start; min-height: 32px; padding: 0 12px; font: 600 10.5px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); background: transparent; border: 1px solid var(--border-strong); cursor: pointer; }
+.rowBtn:hover { border-color: var(--accent-hover); color: var(--text-strong); }
+
+.ideas { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.ideas ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.45; color: var(--text); }
+.ideas strong { color: var(--text-strong); font-weight: 600; }
+
+.how { font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
+.how summary { padding: 6px 0; cursor: pointer; color: var(--text-muted); }
+.how summary:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.how p { margin: 6px 0 0; }
+
+.ended { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }

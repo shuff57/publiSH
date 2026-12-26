@@ -1,12 +1,16 @@
 import { LEGAL } from '@/lib/legal';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import { getOrderWithDetails } from '@/lib/orders';
 import { getD1 } from '@/lib/db';
+import { site } from '@/lib/site';
+import { orderShipping } from '@/lib/order-shipping';
+import { isDropStore } from '@/lib/storefront';
 import { formatPrice, withSize } from '@/lib/utils';
 import { auth } from '@/lib/auth/config';
 import { constantTimeEqual } from '@/lib/auth/hex';
-import type { OrderStatus } from '@/lib/types';
+import { buyerStatusLabel, buyerSteps, isPickupOrder } from '@/lib/order-labels';
 import styles from './orders.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -16,26 +20,8 @@ interface PageProps {
   searchParams: Promise<{ view?: string }>;
 }
 
-// Fulfillment progression shown in the timeline. 'cancelled' is handled
-// separately — a cancelled order shows a single terminal state, not a step.
-const TIMELINE: OrderStatus[] = [
-  'pending',
-  'processing',
-  'shipped',
-  'out_for_delivery',
-  'delivered',
-];
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending: 'Order Placed',
-  processing: 'Being made',
-  ready_for_pickup: 'Ready for pickup',
-  shipped: 'Shipped',
-  out_for_delivery: 'Out for Delivery',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-  refunded: 'Refunded',
-};
+// The timeline's steps and words (shipped or pickup) come from lib/order-labels.ts. A cancelled or refunded
+// order shows a single final state, not a step.
 
 export default async function OrderTrackingPage({ params, searchParams }: PageProps) {
   const [{ id }, { view }] = await Promise.all([params, searchParams]);
@@ -45,7 +31,7 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
   const [details, session] = await Promise.all([getOrderWithDetails(orderId), auth()]);
   if (!details) notFound();
 
-  const { order, items } = details;
+  const { order, items, artistPick } = details;
   const hasFinalSale = items.some((it) => it.finalSale);
 
   // Gate identical to the checkout success page: sequential order IDs would
@@ -61,16 +47,29 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
   if (!authorized) notFound();
 
   const charges = await getD1()
-    .prepare('SELECT fulfillment, shipping_amount, tax_amount, discount_amount, discount_code FROM orders WHERE id = ?')
+    .prepare('SELECT fulfillment, shipping_amount, tax_amount, discount_amount, COALESCE(discount_code, auto_discount_label) AS discount_code FROM orders WHERE id = ?')
     .bind(orderId)
     .first<{ fulfillment: 'ship' | 'pickup' | null; shipping_amount: number | null; tax_amount: number | null; discount_amount: number | null; discount_code: string | null }>()
     .catch(() => null);
 
   const cancelled = order.status === 'cancelled' || order.status === 'refunded';
-  const currentStep = TIMELINE.indexOf(order.status);
+  // A pickup order also saves "Local pickup" (and the buyer's name and phone) where a shipped one keeps its address
+  // (app/api/checkout/session/route.ts, lib/quote-pay.ts), so the heading is right even if the charges lookup fails.
+  const pickup = isPickupOrder(charges?.fulfillment, order.shippingAddress);
+  // A shop that quotes shipping afterwards says so where "Free" would be.
+  const { quoted, included } = await orderShipping(getD1(), order.id, { shippingAmount: charges?.shipping_amount, taxAmount: charges?.tax_amount, pickup });
+  // A drop shop prints nothing to order: its orders are "Processing", as its status email says.
+  const drop = isDropStore(site());
+  const words = (label: string) => (drop && label === 'Being made' ? 'Processing' : label);
+  const steps = cancelled ? null : buyerSteps(order.status, pickup);
 
   return (
     <div className={`site-container ${styles.page}`}>
+      {session?.user?.role === 'customer' && (
+        <Link href="/account" className={styles.back}>
+          <ArrowLeft size={14} weight="light" aria-hidden="true" /> Account
+        </Link>
+      )}
       <p className={styles.label}>Order Status</p>
       <h1 className={styles.heading}>
         Order <span className={styles.orderNum}>#{order.id}</span>
@@ -80,28 +79,32 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
           ? order.status === 'refunded'
             ? 'This order has been refunded.'
             : 'This order has been cancelled.'
-          : `Status: ${STATUS_LABEL[order.status]}.`}
+          : `Status: ${words(buyerStatusLabel(order.status, pickup))}.`}
       </p>
 
       <p className={styles.intro}>
-        We update this page when we change your order&rsquo;s status, and we email you when we move it to processing, shipped, out for delivery, delivered or refunded (with the carrier and tracking number when it ships; no email if the order was only edited or the customer record was deleted). Nothing here follows the carrier, so it may not reflect every change right away. For questions about your order, email{' '}
+        We email you each time your order moves. Questions? Email{' '}
         {LEGAL.supportEmail}.
       </p>
+      <details className={styles.how}>
+        <summary>How updates work</summary>
+        <p className={styles.intro}>
+          {pickup
+            ? 'We update this page when we change your order’s status, and we email you when it is being made, ready for pickup, picked up or refunded (no email if the order was only edited or the customer record was deleted).'
+            : 'We update this page when we change your order’s status, and we email you when we move it to processing, shipped, out for delivery, delivered or refunded (with the carrier and tracking number when it ships; no email if the order was only edited or the customer record was deleted). Nothing here follows the carrier, so it may not reflect every change right away.'}
+        </p>
+      </details>
 
       {cancelled ? (
-        <div className={styles.cancelledBox}>{STATUS_LABEL[order.status]}</div>
-      ) : currentStep > 0 ? (
+        <div className={styles.cancelledBox}>{words(buyerStatusLabel(order.status, pickup))}</div>
+      ) : steps ? (
         <ol className={styles.timeline}>
-          {TIMELINE.map((step, i) => {
-            const state =
-              i < currentStep ? 'done' : i === currentStep ? 'current' : 'upcoming';
-            return (
-              <li key={step} className={styles.step} data-state={state}>
-                <span className={styles.dot} aria-hidden="true" />
-                <span className={styles.stepLabel}>{STATUS_LABEL[step]}</span>
-              </li>
-            );
-          })}
+          {steps.map((step) => (
+            <li key={step.status} className={styles.step} data-state={step.state}>
+              <span className={styles.dot} aria-hidden="true" />
+              <span className={styles.stepLabel}>{words(step.label)}</span>
+            </li>
+          ))}
         </ol>
       ) : null}
 
@@ -129,6 +132,9 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
             </li>
           ))}
         </ul>
+        {Boolean(artistPick?.extraCents) && (
+          <div className={styles.item}><span>Proud to Pay <span className={styles.note}>(your extra for the artist)</span></span><span>{formatPrice(artistPick!.extraCents / 100)}</span></div>
+        )}
         {charges && (
           <>
             {(charges.discount_amount ?? 0) > 0 && (
@@ -137,10 +143,12 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
                 <span>−{formatPrice(charges.discount_amount!)}</span>
               </div>
             )}
-            <div className={styles.item}>
-              <span>{charges.fulfillment === 'pickup' ? 'Local pickup' : 'Shipping'}</span>
-              <span>{charges.shipping_amount ? formatPrice(charges.shipping_amount) : 'Free'}</span>
-            </div>
+            {quoted ? <p>{quoted}</p> : (
+              <div className={styles.item}>
+                <span>{pickup ? 'Local pickup' : 'Shipping'}</span>
+                <span>{charges.shipping_amount ? formatPrice(charges.shipping_amount) : included ? 'Included' : 'Free'}</span>
+              </div>
+            )}
             {(charges.tax_amount ?? 0) > 0 && (
               <div className={styles.item}>
                 <span>Sales tax</span>
@@ -164,16 +172,28 @@ export default async function OrderTrackingPage({ params, searchParams }: PagePr
 
       {order.shippingAddress && (
         <div className={styles.shipping}>
-          <p className={`form-label ${styles.shipLabel}`}>Ship to</p>
+          <p className={`form-label ${styles.shipLabel}`}>{pickup ? 'Pickup' : 'Ship to'}</p>
           <p className={styles.shipAddr}>{order.shippingAddress}</p>
         </div>
       )}
 
       <div className={styles.actions}>
         {session?.user?.role === 'customer' ? (
-          <Link href="/account" className="btn">
-            Back to Account
-          </Link>
+          // An Artist's Pick order leads to the shelf where the piece will appear; going back is the quieter choice.
+          artistPick ? (
+            <>
+              <Link href="/account/collection" className="btn">
+                My collection
+              </Link>
+              <Link href="/account" className="btn-outline">
+                Back to account
+              </Link>
+            </>
+          ) : (
+            <Link href="/account" className="btn">
+              Back to Account
+            </Link>
+          )
         ) : (
           <Link href="/products" className="btn">
             Keep Browsing

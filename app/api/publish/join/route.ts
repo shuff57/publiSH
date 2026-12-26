@@ -5,6 +5,8 @@ import { limitByIp } from '@/lib/rate-limit';
 import { sameOrigin } from '@/lib/publish-owner';
 import { site } from '@/lib/site';
 import { sendJoinRequestAlert } from '@/lib/email/send';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 // POST /api/publish/join  (publiSH's own site only: the invite-only intake, app/join)
 //   { code, check: true }                 -> { state: 'ok' | 'used' | 'expired' | 'unknown' }
@@ -16,7 +18,7 @@ import { sendJoinRequestAlert } from '@/lib/email/send';
 const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export async function POST(req: Request) {
-  if (!site().showcase) return new Response('Not found', { status: 404 });
+  if (!site().showcase || siteContactScope(publishLoginEnv()).active) return new Response('Not found', { status: 404 });
   if (!sameOrigin(req)) return json({ success: false, error: 'Not allowed' }, 403);
   const limited = await limitByIp(req, 'join');
   if (limited) return limited;

@@ -106,6 +106,7 @@ interface Props {
   templateKey: string;
   label: string;
   name: string;
+  art: boolean;
   /** The template's page, without its look. */
   doc: PageDoc;
   templates: GalleryTemplate[];
@@ -115,16 +116,20 @@ interface Props {
   ai: boolean;
 }
 
-export default function SandboxEditor({ templateKey, label, name, doc, templates, categories, photos, ai }: Props) {
+export default function SandboxEditor({ templateKey, label, name, art, doc, templates, categories, photos, ai }: Props) {
   // What this tab already did here: drawn after loading, so the server's first paint never differs.
+  const storageKey = art ? `${templateKey}:art` : templateKey;
+  const route = `/demo/${templateKey}`;
+  const query = art ? '?art=1' : '';
+  const view = `${route}/view${query}`;
   const [saved, setSaved] = useState<{ draft: PageDoc | null; published: PageDoc } | null>(null);
   useEffect(() => {
-    const k = sandboxKeys(templateKey);
+    const k = sandboxKeys(storageKey);
     // Reading this tab's earlier work once, after load, is the point of this effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaved({ draft: read<PageDoc>(k.draft), published: read<PageDoc>(k.published) ?? doc });
-  }, [templateKey, doc]);
-  const store = useMemo(() => sandboxStore(templateKey), [templateKey]);
+  }, [storageKey, doc]);
+  const store = useMemo(() => sandboxStore(storageKey), [storageKey]);
   const ImageField = useMemo(() => photoField(photos), [photos]);
   const lookCss = (look: Record<string, unknown>) => {
     const v = validateTheme(look);
@@ -138,16 +143,16 @@ export default function SandboxEditor({ templateKey, label, name, doc, templates
         <p className={styles.what}>
           <strong>The real editor</strong>, on the {label} sample. Nothing you change is saved: close the tab and it is gone.
         </p>
-        <Link href={`/demo/${templateKey}/view`} className={styles.ghost}>Back</Link>
-        <Link href={`/start?template=${encodeURIComponent(templateKey)}`} className={styles.cta}>Start with this one</Link>
+        <Link href={view} className={styles.ghost}>Back</Link>
+        {!art && <Link href={`/start?template=${encodeURIComponent(templateKey)}`} className={styles.cta}>Start with this one</Link>}
       </div>
       {saved && (
         <Editor
           pageName={`${name}, home page`}
-          pagePath={`/demo/${templateKey}`}
+          pagePath={`${route}${query}`}
           api="/sandbox"
-          canvasUrl={`/demo/${templateKey}/canvas`}
-          backHref={`/demo/${templateKey}/view`}
+          canvasUrl={`${route}/canvas${query}`}
+          backHref={view}
           defs={SECTION_DEFS}
           checks={(d) => pageChecks(d)}
           initial={{ draft: saved.draft, published: saved.published, builtIn: doc, publishedAt: null, versions: [] }}

@@ -7,6 +7,8 @@
 // - Only entries whose buyer ticked "You may quote me" are featured as testimonials.
 // - Sales counts are real: paid orders that were not cancelled or refunded.
 
+import { photosForEntries, reviewPhotoUrl, type EntryPhoto } from './review-photos';
+
 export const REVIEW_WINDOW_DAYS = 90;
 /** Reasons the maker may hide an entry's words; matches the review rules in /terms. */
 export const HIDE_REASONS = [
@@ -74,7 +76,9 @@ function reviewWindowOpen(deliveredAt: string | null, now: number): boolean {
 
 async function contextForOrder(db: D1Database, order: Row, now: number): Promise<ReviewContext> {
   const orderId = order.id as number;
-  const { results: items } = await db
+  const pick = typeof order.artist_pick_extra_cents === 'number' ? await db
+    .prepare('SELECT revealed_at FROM artist_pick_orders WHERE order_id = ?').bind(orderId).first<{ revealed_at: string | null }>() : null;
+  const { results: items } = pick && !pick.revealed_at ? { results: [] as Row[] } : await db
     .prepare(
       `SELECT DISTINCT p.id AS product_id, p.name, p.images FROM order_items oi JOIN products p ON p.id = oi.product_id
         WHERE oi.order_id = ? ORDER BY oi.id`
@@ -113,7 +117,7 @@ async function contextForOrder(db: D1Database, order: Row, now: number): Promise
   };
 }
 
-const ORDER_COLS = `o.id, o.status, o.delivered_at, o.customer_id, c.name AS customer_name`;
+const ORDER_COLS = `o.*, c.name AS customer_name`;
 
 /** The review form behind a private link; null for an unknown token. */
 export async function getReviewContext(db: D1Database, token: string, now = Date.now()): Promise<ReviewContext | null> {
@@ -130,7 +134,9 @@ export async function reviewableOrderFor(db: D1Database, customerId: number, pro
   const { results } = await db
     .prepare(
       `SELECT o.id, o.delivered_at FROM orders o JOIN order_items oi ON oi.order_id = o.id
-        WHERE o.customer_id = ? AND oi.product_id = ? AND o.status = 'delivered' ORDER BY o.delivered_at DESC LIMIT 5`
+        WHERE o.customer_id = ? AND oi.product_id = ? AND o.status = 'delivered'
+          AND NOT EXISTS (SELECT 1 FROM artist_pick_orders a WHERE a.order_id = o.id AND a.revealed_at IS NULL)
+        ORDER BY o.delivered_at DESC LIMIT 5`
     )
     .bind(customerId, productId)
     .all<Row>();
@@ -204,14 +210,17 @@ export interface PublicReview {
   date: string;
   hiddenReason: string | null;
   makerReply: string | null;
+  /** The buyer's photo of this piece, once the shop approved it, and never on a hidden review (lib/review-photos.ts). */
+  photo: string | null;
 }
 
 /** A piece's reviews, newest first. Hidden entries keep their stars but lose their words and name. */
 export async function pieceReviews(db: D1Database, productId: number, limit = 20): Promise<PublicReview[]> {
   const { results } = await db
     .prepare(
-      `SELECT g.id, g.display_name, g.hidden, g.hidden_reason, g.maker_reply, g.created_at, pr.rating, pr.comment
+      `SELECT g.id, g.display_name, g.hidden, g.hidden_reason, g.maker_reply, g.created_at, pr.rating, pr.comment, rp.id AS photo_id
          FROM piece_ratings pr JOIN guest_book g ON g.id = pr.entry_id
+         LEFT JOIN review_photos rp ON rp.entry_id = pr.entry_id AND rp.product_id = pr.product_id AND rp.status = 'approved'
         WHERE pr.product_id = ? ORDER BY g.created_at DESC, g.id DESC LIMIT ?`
     )
     .bind(productId, limit)
@@ -224,6 +233,7 @@ export async function pieceReviews(db: D1Database, productId: number, limit = 20
     date: (r.created_at as string) ?? '',
     hiddenReason: r.hidden ? ((r.hidden_reason as string | null) ?? 'Removed for breaking the review rules') : null,
     makerReply: (r.maker_reply as string | null) ?? null,
+    photo: !r.hidden && r.photo_id != null ? reviewPhotoUrl(r.photo_id as number) : null,
   }));
 }
 
@@ -246,6 +256,7 @@ export async function testimonials(db: D1Database, limit = 3): Promise<PublicRev
     date: (r.created_at as string) ?? '',
     hiddenReason: null,
     makerReply: (r.maker_reply as string | null) ?? null,
+    photo: null,
   }));
 }
 
@@ -289,7 +300,7 @@ export interface AdminEntry {
   hiddenReason: string | null;
   makerReply: string | null;
   createdAt: string;
-  pieces: { productId: number; name: string; rating: number; comment: string }[];
+  pieces: { productId: number; name: string; rating: number; comment: string; photo: EntryPhoto | null }[];
 }
 
 export async function listEntries(db: D1Database, limit = 200): Promise<AdminEntry[]> {
@@ -303,6 +314,7 @@ export async function listEntries(db: D1Database, limit = 200): Promise<AdminEnt
     )
     .bind(...ids)
     .all<Row>();
+  const photos = await photosForEntries(db, ids).catch(() => new Map<number, EntryPhoto[]>());
   return results.map((r) => ({
     id: r.id as number,
     orderId: r.order_id as number,
@@ -316,7 +328,13 @@ export async function listEntries(db: D1Database, limit = 200): Promise<AdminEnt
     createdAt: (r.created_at as string) ?? '',
     pieces: pr
       .filter((p) => p.entry_id === r.id)
-      .map((p) => ({ productId: p.product_id as number, name: p.name as string, rating: p.rating as number, comment: p.comment as string })),
+      .map((p) => ({
+        productId: p.product_id as number,
+        name: p.name as string,
+        rating: p.rating as number,
+        comment: p.comment as string,
+        photo: photos.get(r.id as number)?.find((ph) => ph.productId === p.product_id) ?? null,
+      })),
   }));
 }
 

@@ -1,16 +1,17 @@
 // Templates (Admin → Pages → Templates, and a new site's first Home) must publish exactly as they
 // are, work on any site, and never carry 4U3D's words or another site's photos.
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { validateDoc } from '@/lib/builder/validate';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
-import { TEMPLATES, TEMPLATE_CATEGORIES, isTemplateKey, templateDoc } from '@/components/site-sections/templates';
+import { EDITOR_TEMPLATES, TEMPLATES, TEMPLATE_CATEGORIES, isTemplateKey, templateDoc } from '@/components/site-sections/templates';
 import { checkLook } from '@/lib/site-theme';
 import { IMAGE_URL } from '@/lib/catalog-validate';
 import { SITES } from '@/lib/sites';
 import { hasSampleMenu } from '@/components/site-sections/sample-shop';
 import { setSiteKey } from '@/lib/site';
+import { parseArea } from '@/lib/builder/area';
 
 afterEach(() => setSiteKey(undefined));
 
@@ -42,6 +43,44 @@ describe('templates', () => {
     });
   }
 
+  it('every art study has a usable preview and publishes through the editor', () => {
+    const studies = EDITOR_TEMPLATES.filter((t) => t.art);
+    expect(studies.map((t) => t.baseKey)).toEqual(TEMPLATES.map((t) => t.key));
+    for (const t of studies) {
+      const doc = templateDoc(t.baseKey, 'Example Business', true);
+      const v = validateDoc(doc, SECTION_DEFS, { strict: true, isImageUrl: (u) => IMAGE_URL.test(u), kind: 'page', look: checkLook });
+      expect(v.ok, v.ok ? t.key : `${t.key}: ${v.error}`).toBe(true);
+      for (const src of [...images(doc), t.preview!]) expect(statSync(join('public', src)).isFile(), src).toBe(true);
+      // The photographed miniature uses a raster still with an independent SVG motion layer.
+      const format = t.baseKey === 'workbench' ? /\.webp$/ : /\.svg$/;
+      for (const src of images(doc.sections[0].content)) {
+        expect(src, t.key).toMatch(format);
+        if (src.endsWith('.svg')) {
+          const artwork = readFileSync(join('public', src), 'utf8');
+          expect(artwork, src).toContain('<svg');
+          expect(artwork, src).not.toMatch(/<(?:image|foreignObject)\b|data:image\//i);
+        }
+      }
+      expect(doc.sections[0].content.image, t.key).toMatch(format);
+      expect(doc.sections[0].type, t.key).toBe(
+        ['workshop', 'studio', 'portfolio'].includes(t.baseKey) ? 'movableBoard' : 'scene',
+      );
+      for (const section of doc.sections.filter((sec) => sec.type === 'scene')) {
+        const { spots } = section.content;
+        if (!Array.isArray(spots)) throw new Error(`Missing hotspots for ${t.key}`);
+        expect(spots.length, t.key).toBeGreaterThan(0);
+        for (const spot of spots) {
+          expect(parseArea(spot.area), t.key).not.toBeNull();
+          const link = spot.link;
+          if (!link || typeof link !== 'object' || !('href' in link)) throw new Error(`Missing hotspot link for ${t.key}`);
+          if (!link.href.startsWith('#')) continue;
+          const target = link.href.slice(1);
+          expect(doc.sections.some((sec) => sec.anchor === target || sec.type === 'products' && target === 'products' || sec.type === 'menuCard' && target === 'menu'), `${t.key} ${link.href}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('at least four designed templates in each kind of business, each with a different look', () => {
     for (const c of TEMPLATE_CATEGORIES.filter((c) => c.key !== 'simple')) {
       expect(TEMPLATES.filter((t) => t.category === c.key).length, c.key).toBeGreaterThanOrEqual(4);
@@ -52,7 +91,7 @@ describe('templates', () => {
 
   it('every site starts from a template that exists, or 4U3D’s own Home', () => {
     for (const s of Object.values(SITES)) expect(s.homeTemplate === null || isTemplateKey(s.homeTemplate), s.key).toBe(true);
-    expect(SITES['3d4u'].homeTemplate).toBeNull();
+    expect(SITES['4u3d'].homeTemplate).toBeNull();
   });
 
   it('a site’s footer line is its own', async () => {

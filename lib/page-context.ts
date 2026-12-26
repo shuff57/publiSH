@@ -6,19 +6,35 @@ import { ensureReviewToken, pieceRatings, pieceReviews, piecesSold, reviewableOr
 import type { PieceCtx } from '@/components/site-sections/context';
 import { site } from './site';
 import { shopWords } from './shop-words';
+import { pageCredits } from './credits-site';
+import { firstOrderRule, publicOffers } from './auto-discounts';
+import { offersForPiece } from './checkout/offers';
+import { firstOrderLine } from './checkout/first-order';
 
 type Found = NonNullable<Awaited<ReturnType<typeof getPublicPiece>>>;
 
 /** `customerId`: a signed-in customer, who gets a review link if they bought this piece. */
 export async function loadPieceCtx(db: D1Database, found: Found, customerId: number | null): Promise<PieceCtx> {
   const { piece, menu, others } = found;
-  const [ratings, reviews, sold, soldMin] = await Promise.all([pieceRatings(db, [piece.id]), pieceReviews(db, piece.id), piecesSold(db, [piece.id]), salesCountMin(db)]);
+  const available = isAvailable(piece, menu);
+  const [ratings, reviews, sold, soldMin, credits, offers, firstOrder] = await Promise.all([
+    pieceRatings(db, [piece.id]),
+    pieceReviews(db, piece.id),
+    piecesSold(db, [piece.id]),
+    salesCountMin(db),
+    // The shop's own copy of its "Made together" credits: never waits on publiSH, never throws.
+    pageCredits(db),
+    // Its automatic discounts, only for a piece that can be bought now (a past menu's can't).
+    available ? publicOffers(db).catch(() => []) : Promise.resolve([]),
+    // The first-order discount, the same line for everyone (owner, 2026-12-13): never says who has bought before.
+    available ? firstOrderRule(db).catch(() => null) : Promise.resolve(null),
+  ]);
   const reviewOrder = customerId ? await reviewableOrderFor(db, customerId, piece.id) : null;
   return {
     piece,
     menu,
     others,
-    available: isAvailable(piece, menu),
+    available,
     stock: stockLine(piece, menu, shopWords(site())),
     rating: ratings.get(piece.id) ?? null,
     reviews,
@@ -26,7 +42,11 @@ export async function loadPieceCtx(db: D1Database, found: Found, customerId: num
     soldMin,
     reviewHref: reviewOrder ? `/review/${await ensureReviewToken(db, reviewOrder)}` : null,
     menuHref: menu.status === 'current' ? shopWords(site()).backHref : `/menus/${menu.slug}`,
+    ...(menu.status === 'current' && site().shopWords !== 'menu' ? { menuLabel: shopWords(site()).backHome } : {}),
     plain: site().shopWords !== 'menu',
+    madeWith: credits.sold.filter((c) => c.slug === piece.slug).map((c) => c.partner),
+    offers: offersForPiece(offers, piece.id),
+    firstOrder: firstOrder ? firstOrderLine(firstOrder) : null,
   };
 }
 

@@ -26,6 +26,9 @@
   --link-hover: var(--accent-hover);
   --font-display: var(--font-cormorant-garamond), 'Cormorant Garamond', Georgia, serif;
   --font-ui: var(--font-montserrat), 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
+  /* Two more voices for a site's custom CSS; a site's own fonts can fill them (lib/site-theme.ts fontFiles). */
+  --font-hand: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* Site style (Admin → Pages → Site style, lib/site-theme.ts) overrides these on :root. */
   --radius-btn: 0px;
@@ -41,7 +44,12 @@
   --season-lmin: 0.66;
   --season-lmax: 1;
   --season-text: var(--season);
+  /* The smallest size words are shown at, and the widest their letters are set apart, whatever a rule asks for: small
+     labels stay readable for everyone. A site with its own CSS (html[data-own-css]) keeps the sizes it was built on. */
+  --read-min: 13px;
+  --track-max: 0.08em;
 }
+html[data-own-css] { --read-min: 0px; --track-max: 1em; }
 
 /* --season is also set inline per menu, so the readable text shade is worked out wherever it is set. */
 @supports (color: oklch(from red l c h)) {
@@ -50,6 +58,57 @@
 
 /* ─── Reset ────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
+/* A link to a place on the page stops below the fixed bar, so its heading shows. Rules of their own win over this. */
+:where(html:not([data-own-css]) main [id]) { scroll-margin-top: 96px; }
+
+/* The shared contact form (components/ContactEmbed.tsx) arrives after the page. Its place is kept, so the page doesn't
+   jump when it does, and its labels and errors read as plain words. */
+html:not([data-own-css]) [data-lhd-contact]:empty { min-height: 560px; }
+/* The boxes to write in read as boxes: their edge is about 3:1 on the page, as on the sign-in form. */
+html:not([data-own-css]) .lhd-cf :is(input, select, textarea) { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+html:not([data-own-css]) .lhd-cf :is(input, textarea)[aria-invalid='true'] { border-color: var(--form-error-text); box-shadow: 0 0 0 1px var(--form-error-text); }
+html:not([data-own-css]) .lhd-cf label { font: 600 15px/1.4 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-strong); }
+/* Sent: a check mark over the thank-you, as after a booking, clear of the fixed bar when the page moves to it. */
+html:not([data-own-css]) .lhd-cf-done { scroll-margin-top: 120px; }
+html:not([data-own-css]) .lhd-cf-done p { margin: 0; }
+html:not([data-own-css]) .lhd-cf-done .contact-when { font: 400 16px/1.5 var(--font-ui); color: var(--text); }
+html:not([data-own-css]) .lhd-cf-done .contact-wrote { padding-left: 14px; border-left: 3px solid var(--border-strong); font: 400 16px/1.5 var(--font-ui); color: var(--text-muted); overflow-wrap: anywhere; }
+/* The button is as wide as the boxes over it, as on the booking form; no empty strip is kept under it for a message that is
+   not there. The thank-you fills the panel the same way. */
+html:not([data-own-css]) .lhd-cf > button[type='submit'], html:not([data-own-css]) .lhd-cf-done .btn { width: 100%; }
+html:not([data-own-css]) .lhd-cf-done { max-width: none; }
+html:not([data-own-css]) .lhd-cf .lhd-cf-status:empty { min-height: 0; margin-top: calc(-1 * var(--lhd-cf-gap, 1rem)); }
+/* The check beside the words, as on a booking, and the rest close under it. */
+html:not([data-own-css]) .lhd-cf-done { grid-template-columns: 48px minmax(0, 1fr); gap: 12px 14px; }
+html:not([data-own-css]) .lhd-cf-done > * { grid-column: 1 / -1; }
+html:not([data-own-css]) .lhd-cf-done > p:first-of-type { grid-column: 2; align-self: center; }
+html:not([data-own-css]) .lhd-cf-done::before {
+  /* Drawn, not a letter: not every font has a tick. A disc with the tick cut out of it. */
+  content: '';
+  grid-column: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent-hover);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 25l6.4 6.4L33.5 17.5'/%3E%3C/svg%3E"), linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+html:not([data-own-css]) .lhd-cf-done .btn { margin-top: 12px; }
+.contact-why { margin: -10px 0 0; font: 15px/1.4 var(--font-ui); color: var(--text-muted); }
+/* Over the button of a form that could not be sent: what is left to fix, each a link to its box (lib/contact-help.ts, BookForm.tsx). */
+.form-problems { display: grid; gap: 2px; padding: 14px 16px; border: 2px solid var(--form-error-text); border-radius: var(--radius-box, 0); background: var(--bg); font: 16px/1.4 var(--font-ui); color: var(--text-strong); }
+.form-problems p { margin: 0; font-weight: 600; }
+.form-problems ul { list-style: none; margin: 0; padding: 0; }
+/* One thing: one line, so the button under it is still on the screen. */
+.form-problems[data-one] { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 14px; }
+.form-problems a { display: inline-flex; align-items: center; min-height: 44px; color: var(--form-error-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.contact-problem { margin: -8px 0 0; font: 600 14px/1.45 var(--font-ui); color: var(--form-error-text); }
+.contact-problem button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; background: none; border: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* The fix is one press: a button that looks like one. Its color is said here: the form service makes the text of every button in the form white, and some looks put it in capitals. */
+html:not([data-own-css]) .contact-problem button { margin: 4px 0 6px; padding: 0 14px; color: var(--accent-hover); letter-spacing: normal; text-transform: none; border: 1px solid currentColor; border-radius: var(--radius-btn); background: var(--bg); text-decoration: none; overflow-wrap: anywhere; }
+html[data-own-css] .plain-only { display: none !important; }
+/* The other way round: what a site with its own CSS keeps showing. */
+html:not([data-own-css]) .own-css-only { display: none !important; }
 /* Set on every element (not just inherited) because the `font:` shorthand resets it. */
 * { font-variant-numeric: lining-nums; }
 
@@ -68,8 +127,17 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* A drop shop keeps its typefaces' own figures, as its old site drew them. */
+body:where([data-storefront='drop']), :where(body[data-storefront='drop']) * { font-variant-numeric: normal; }
+
 a { color: inherit; text-decoration: none; }
 a:hover { color: var(--link-hover); }
+
+/* The owner's own bar (components/OwnerLook.tsx) is along the bottom: the end of the page can be scrolled clear of it. */
+html[data-owner-look] { scroll-padding-bottom: var(--owner-look, 96px); }
+html[data-owner-look] body { padding-bottom: calc(var(--owner-look, 96px) + 8px); }
+/* On a site still being made, its corner tags stand on that bar (components/PreviewGuard.tsx). */
+html[data-owner-look]:has([data-preview-tags]) body { padding-bottom: calc(var(--owner-look, 96px) + 64px); }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
@@ -83,6 +151,9 @@ img { display: block; }
 input, select, textarea { font-family: var(--font-ui); }
 
 /* ─── Utilities ────────────────────────────────────────────────────────────── */
+/* A product's crossed-out "was" price (components/Price.tsx): quieter than the price beside it. */
+.was-price { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -106,6 +177,10 @@ input, select, textarea { font-family: var(--font-ui); }
   .site-container { padding: 0 20px; }
 }
 
+/* ==words== set apart in headings and text (lib/builder/rich-text.ts): the accent's readable shade, no highlighter.
+   A site's custom CSS can draw more (a hand-drawn circle) on [data-part="mark"]. */
+mark[data-part='mark'] { background: none; color: var(--accent-hover); }
+
 /* ─── Buttons ──────────────────────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
@@ -115,18 +190,37 @@ input, select, textarea { font-family: var(--font-ui); }
   background: var(--btn-bg);
   color: var(--btn-text);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: max(calc(var(--read-min) + 1px), 11px);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: min(var(--track-max), 0.14em);
   text-transform: uppercase;
   padding: 14px 32px;
   border: none;
   border-radius: var(--radius-btn);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
+  /* Offset buttons (SiteTheme.buttonStyle, lib/site-theme.ts) set a hard shadow that lifts on hover; none by default. */
+  box-shadow: var(--btn-shadow, none);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
 }
 
-.btn:hover { background: var(--btn-hover); color: var(--btn-text); }
+/* Work under way (saving, sending, booking, publishing, a photo on its way): the button says so, stays easy to read,
+   and a ring turns beside its words. The contact form marks its own button only as disabled. */
+html:not([data-own-css]) :is([data-working], .lhd-cf > button[disabled]) { opacity: 1; cursor: progress; }
+html:not([data-own-css]) :is([data-working], .lhd-cf > button[disabled])::before {
+  content: ''; flex: none; display: inline-block; vertical-align: -3px; width: 18px; height: 18px; margin-right: 2px;
+  border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
+}
+html:not([data-own-css]) .lhd-cf > button[disabled]::before { margin-right: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-own-css]) :is([data-working], .lhd-cf > button[disabled])::before { animation: turn 0.9s linear infinite; }
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.btn:hover { background: var(--btn-hover); color: var(--btn-text); transform: var(--btn-lift, none); box-shadow: var(--btn-shadow-hover, var(--btn-shadow, none)); }
+.btn:active { transform: var(--btn-press, none); box-shadow: var(--btn-shadow-active, var(--btn-shadow, none)); }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn:hover, .btn:active { transform: none; transition: background 0.2s ease, color 0.2s ease; }
+}
 
 .btn-outline {
   display: inline-flex;
@@ -136,9 +230,9 @@ input, select, textarea { font-family: var(--font-ui); }
   border: 1px solid var(--text);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: max(calc(var(--read-min) + 1px), 11px);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: min(var(--track-max), 0.14em);
   text-transform: uppercase;
   padding: 13px 32px;
   border-radius: var(--radius-btn);
@@ -146,7 +240,12 @@ input, select, textarea { font-family: var(--font-ui); }
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-.btn-outline:hover { background: var(--text); color: var(--bg); }
+/* A finger leaves no pointer behind: after a tap the filled look would stay. */
+@media (hover: hover) { .btn-outline:hover { background: var(--text); color: var(--bg); } }
+/* On a phone a link that was tapped stays "hovered": it must not keep the color text links get. */
+@media (hover: none) { :where(html:not([data-own-css]) a).btn-outline:hover { color: var(--text); } }
+/* A short thing, like the hours of a class, that would read badly in two halves. */
+html:not([data-own-css]) .on-one-line { white-space: nowrap; }
 
 /* ─── Announcement marquee ─────────────────────────────────────────────────── */
 @keyframes jt-marquee {
@@ -200,9 +299,9 @@ input, select, textarea { font-family: var(--font-ui); }
 
 .jt-card-ov-txt {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: min(var(--track-max), 0.18em);
   text-transform: uppercase;
   color: #fff;
   border-bottom: 1px solid rgba(255,255,255,0.45);
@@ -216,11 +315,11 @@ input, select, textarea { font-family: var(--font-ui); }
   background: rgba(10,10,10,0.82);
   color: #fff;
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: max(var(--read-min), 9px);
   font-weight: 600;
   padding: 4px 10px;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: min(var(--track-max), 0.12em);
 }
 
 /* ─── Nav hover underline ──────────────────────────────────────────────────── */
@@ -242,9 +341,9 @@ input, select, textarea { font-family: var(--font-ui); }
 /* ─── Nav link (header) ────────────────────────────────────────────────────── */
 .nav-link {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: min(var(--track-max), 0.12em);
   text-transform: uppercase;
   color: var(--text);
   padding: 6px 14px;
@@ -254,9 +353,9 @@ input, select, textarea { font-family: var(--font-ui); }
 /* ─── Section label ────────────────────────────────────────────────────────── */
 .section-label {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-weight: 600;
-  letter-spacing: 0.22em;
+  letter-spacing: min(var(--track-max), 0.22em);
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -278,6 +377,15 @@ input, select, textarea { font-family: var(--font-ui); }
 }
 
 .form-input:focus { border-color: var(--text); }
+
+/* appearance:none above also removes the browser's arrow; a dropdown has to look like one. */
+select.form-input {
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+}
 
 /* Keyboard focus ring for everything focusable (the .form-input outline is otherwise off). */
 :focus-visible {
@@ -303,14 +411,14 @@ input, select, textarea { font-family: var(--font-ui); }
   font-size: 13px;
 }
 .skip-link:focus { top: 8px; color: var(--btn-text); outline: 2px solid var(--btn-text); outline-offset: -5px; }
-main:focus { outline: none; }
+main:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
 
 .form-label {
   display: block;
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-family: var(--font-ui);
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: min(var(--track-max), 0.14em);
   text-transform: uppercase;
   color: var(--text-muted);
   margin-bottom: 8px;
@@ -341,9 +449,9 @@ main:focus { outline: none; }
 
 .jt-hero-sub {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-weight: 600;
-  letter-spacing: 0.28em;
+  letter-spacing: min(var(--track-max), 0.28em);
   text-transform: uppercase;
   color: rgba(255,255,255,0.65);
   margin: 0;
@@ -384,9 +492,9 @@ main:focus { outline: none; }
 
 .jt-section-head p {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
   font-weight: 400;
-  letter-spacing: 0.22em;
+  letter-spacing: min(var(--track-max), 0.22em);
   text-transform: uppercase;
   color: var(--text-muted);
   margin: 0;
@@ -533,8 +641,8 @@ main:focus { outline: none; }
   gap: 12px;
   margin: 20px 0;
   color: var(--text-muted);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: max(var(--read-min), 11px);
+  letter-spacing: min(var(--track-max), 0.12em);
   text-transform: uppercase;
 }
 
@@ -550,7 +658,7 @@ main:focus { outline: none; }
   margin-top: 24px;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: max(var(--read-min), 12px);
 }
 
 .auth-foot a { color: var(--text-muted); }
@@ -573,6 +681,79 @@ main:focus { outline: none; }
 }
 
 .btn-full { width: 100%; }
+/* A label that wraps on a drop shop's phone screen stays centred, as its old buttons did. */
+body[data-storefront='drop'] .btn-full { text-align: center; }
+
+.auth-terms { margin: 20px 0 0; text-align: center; }
+
+/* Sign-in in everyday type: words as people write them, and the other ways forward big enough to press, one above the
+   other and clear of the small print. Sites with their own CSS keep their look. */
+html:not([data-own-css]) .auth-card-title { text-wrap: balance; font-size: 34px; letter-spacing: normal; text-transform: none; }
+html:not([data-own-css]) .auth-card .form-label { font-size: 16px; letter-spacing: normal; text-transform: none; color: var(--text); }
+html:not([data-own-css]) .auth-card .form-input { min-height: 50px; font-size: 17px; }
+html:not([data-own-css]) .auth-foot { flex-wrap: wrap; justify-content: center; gap: 0 28px; margin-top: 14px; font: 500 16px/1.3 var(--font-ui); }
+html:not([data-own-css]) .auth-foot > span:empty { display: none; }
+html:not([data-own-css]) .auth-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+html:not([data-own-css]) :is(.auth-terms, .auth-go + .muted-text) { margin: 12px 0 0; text-align: center; padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px; }
+html:not([data-own-css]) :is(.auth-terms, .auth-go + .muted-text) a { text-decoration: underline; text-underline-offset: 3px; }
+html:not([data-own-css]) :is(.auth-message, .auth-intro, .auth-still) { font-size: 15px; }
+
+html:not([data-own-css]) .auth-for { margin: 8px 0 0; font: 16px/1.5 var(--font-ui); color: var(--text); }
+html:not([data-own-css]) .auth-for a { display: inline-block; padding-block: 8px; color: var(--text-strong); text-decoration: underline; text-underline-offset: 4px; }
+html:not([data-own-css]) .auth-card { border-radius: var(--radius-box, 0); }
+/* Boxes to write in are a little lighter than what they stand on, so they read as boxes before their edge does. */
+html:not([data-own-css]) { --field-bg: light-dark(color-mix(in srgb, #fff 65%, var(--bg)), color-mix(in srgb, #fff 6%, var(--bg))); }
+html:not([data-own-css]) :is(.auth-card .form-input, .lhd-cf :is(input:not([type='checkbox'], [type='radio']), select, textarea)) { background-color: var(--field-bg); }
+/* Show the password, from inside its box. */
+html:not([data-own-css]) .auth-password { position: relative; }
+html:not([data-own-css]) .auth-password .form-input { padding-right: 92px; }
+.auth-show { position: absolute; inset: 1px 1px 1px auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; font: 500 15px var(--font-ui); color: var(--text); background: none; border: 0; cursor: pointer; }
+.auth-show--tick { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 400 15px/1.3 var(--font-ui); color: var(--text); cursor: pointer; }
+.auth-show--tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.auth-show:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
+
+/* Sign-in: the fields are the thing to find, so their borders read clearly (about 3:1) rather than as a faint rule. */
+.auth-card .form-input { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+.auth-card .form-input:focus { border-color: var(--text); }
+.auth-intro--after { margin: 12px 0 10px; text-align: center; }
+.auth-card .btn-outline { padding-top: 14px; padding-bottom: 14px; }
+
+/* A refused sign-in: a notice across the card, with the ways forward as links inside it. */
+.auth-notice {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--form-error-text);
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--form-error-text) 8%, var(--bg));
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.auth-notice-text { margin: 0; color: var(--text-strong); font-weight: 500; }
+.auth-notice-next { margin: 6px 0 0; color: var(--text-muted); }
+.auth-notice-next a,
+.auth-notice-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.auth-notice-next a:hover,
+.auth-notice-link:hover { color: var(--text-strong); }
+.auth-notice-link:focus-visible,
+.auth-notice-next a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* "Still signing in…" under the button once a sign-in has taken three seconds. The line is always there (empty) so
+   screen readers announce the change. */
+.auth-still { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+.auth-still:empty { margin: 0; }
 
 /* ─── Admin / form primitives ──────────────────────────────────────────────── */
 .admin-page-narrow { max-width: 680px; }
@@ -597,19 +778,19 @@ main:focus { outline: none; }
 }
 
 .admin-subtitle {
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   color: var(--text-muted);
   margin: 0;
 }
 
 .admin-saving,
 .muted-text {
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   color: var(--text-muted);
   margin: 0;
 }
 
-.muted-text--12 { font-size: 12px; }
+.muted-text--12 { font-size: max(var(--read-min), 12px); }
 
 /* Form layout */
 .form-row { margin-bottom: 24px; }
@@ -618,14 +799,14 @@ main:focus { outline: none; }
 
 
 .form-help {
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   color: var(--text-muted);
   margin: 6px 0 0;
 }
 
 .form-error {
   color: var(--form-error-text);
-  font-size: 12px;
+  font-size: max(var(--read-min), 12px);
   margin: 0 0 16px;
 }
 
@@ -665,9 +846,9 @@ main:focus { outline: none; }
 .form-textarea--resize-y { resize: vertical; }
 
 /* Button size variants */
-.btn-xs { padding: 6px 12px; font-size: 11px; }
-.btn-sm { padding: 6px 14px; font-size: 11px; }
-.btn-md { padding: 10px 20px; font-size: 11px; }
+.btn-xs { padding: 6px 12px; font-size: max(var(--read-min), 11px); }
+.btn-sm { padding: 6px 14px; font-size: max(var(--read-min), 11px); }
+.btn-md { padding: 10px 20px; font-size: max(var(--read-min), 11px); }
 
 .btn-danger {
   display: inline-flex;
@@ -677,9 +858,9 @@ main:focus { outline: none; }
   border: 1px solid var(--form-error-text);
   color: var(--form-error-text);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: max(calc(var(--read-min) + 1px), 11px);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: min(var(--track-max), 0.08em);
   text-transform: uppercase;
   padding: 6px 12px;
   cursor: pointer;
@@ -694,8 +875,8 @@ main:focus { outline: none; }
   display: inline-flex;
   align-items: center;
   font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: max(var(--read-min), 11px);
+  letter-spacing: min(var(--track-max), 0.12em);
   text-transform: uppercase;
   color: var(--text-muted);
   background: none;
@@ -742,7 +923,7 @@ main:focus { outline: none; }
   align-items: center;
   justify-content: center;
   color: var(--text-subtle);
-  font-size: 10px;
+  font-size: max(var(--read-min), 10px);
 }
 
 .row-info { flex: 1; min-width: 0; }
@@ -758,7 +939,7 @@ main:focus { outline: none; }
 }
 
 .row-meta {
-  font-size: 11px;
+  font-size: max(var(--read-min), 11px);
   color: var(--text-muted);
   margin: 0;
   display: flex;
@@ -775,8 +956,8 @@ main:focus { outline: none; }
 .tag-warn,
 .tag-danger,
 .tag-meta {
-  font-size: 9px;
-  letter-spacing: 0.1em;
+  font-size: max(var(--read-min), 9px);
+  letter-spacing: min(var(--track-max), 0.1em);
   text-transform: uppercase;
 }
 
@@ -803,7 +984,7 @@ main:focus { outline: none; }
 .empty-dashed-sm {
   padding: 20px;
   border: 1px dashed var(--border);
-  font-size: 12px;
+  font-size: max(var(--read-min), 12px);
   color: var(--text-muted);
   font-style: italic;
   text-align: center;
@@ -857,7 +1038,7 @@ main:focus { outline: none; }
   color: #fff;
   border: none;
   cursor: pointer;
-  font-size: 12px;
+  font-size: max(var(--read-min), 12px);
   line-height: 20px;
   text-align: center;
   border-radius: 2px;

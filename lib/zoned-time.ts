@@ -2,6 +2,8 @@
 // them, so they compare with datetime('now')), entered and shown in the site's own time zone
 // (lib/sites.ts timeZone). Plain Intl, no library: Workers and browsers both have the zone data.
 
+import { timeWords } from './day-time-words';
+
 export const DEFAULT_TIME_ZONE = 'America/Los_Angeles';
 
 function parts(utcMs: number, tz: string): Record<string, number> {
@@ -53,20 +55,56 @@ export function utcToLocalInput(sql: string, tz: string): string {
   return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour === 24 ? 0 : p.hour)}:${two(p.minute)}`;
 }
 
-/** "Saturday, January 9, 10:00 AM" on the site's clock. */
+/** "Saturday, January 9 at 10 AM" on the site's clock. */
 export function formatWhen(sql: string, tz: string, opts: { year?: boolean } = {}): string {
-  return fromSql(sql).toLocaleString('en-US', {
-    timeZone: tz,
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    ...(opts.year ? { year: 'numeric' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const day = opts.year ? fromSql(sql).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : formatDay(sql, tz);
+  return `${day} at ${formatTime(sql, tz)}`;
 }
 
-/** "10:00 AM" on the site's clock. */
+/** "Sunday, December 27" on the site's clock. */
+export function formatDay(sql: string, tz: string): string {
+  return fromSql(sql).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+/** "10 AM to noon", "9:30 AM to 11 AM"; a date that ends on another day says which. */
+export function formatSpan(startSql: string, endSql: string, tz: string): string {
+  const end = formatTime(endSql, tz);
+  return `${formatTime(startSql, tz)} to ${formatDay(startSql, tz) === formatDay(endSql, tz) ? end : `${formatDay(endSql, tz)}, ${end}`}`;
+}
+
+/** How a person says it: "Today, 3:12 PM", "Yesterday, 3:12 PM", "Dec 18, 3:12 PM", with the year once it is another one. */
+export function formatRecent(sql: string, tz: string, now = new Date()): string {
+  const day = (d: Date) => d.toLocaleDateString('en-US', { timeZone: tz });
+  const at = fromSql(sql);
+  const time = formatTime(sql, tz);
+  if (day(at) === day(now)) return `Today, ${time}`;
+  // The day before on the site's calendar: a day is 23 or 25 hours when the clocks change.
+  const [m, d, y] = day(now).split('/').map(Number);
+  if (day(at) === new Date(Date.UTC(y, m - 1, d - 1)).toLocaleDateString('en-US', { timeZone: 'UTC' })) return `Yesterday, ${time}`;
+  const year = (d: Date) => d.toLocaleDateString('en-US', { timeZone: tz, year: 'numeric' });
+  return `${at.toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric', ...(year(at) === year(now) ? {} : { year: 'numeric' }) })}, ${time}`;
+}
+
+/** "10 AM", "3:12 PM", "noon" on the site's clock: the one way a time is written, for visitors and the owner. */
 export function formatTime(sql: string, tz: string): string {
-  return fromSql(sql).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  return timeWords(utcToLocalInput(sql, tz).slice(11));
+}
+
+/**
+ * Like localToUtc, but exact: null for a time that doesn't exist on that day (the hour skipped when clocks go forward),
+ * and the EARLIER moment for one that happens twice (the hour repeated when clocks go back). For scheduled email, where
+ * a silently moved hour would surprise the client.
+ */
+export function exactLocalToUtc(local: string, tz: string): Date | null {
+  const m = LOCAL.exec(local.trim());
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  // The two offsets around a clock change are the ones half a day either side.
+  const found = [wall - zoneOffsetMinutes(wall - 43_200_000, tz) * 60000, wall - zoneOffsetMinutes(wall + 43_200_000, tz) * 60000].filter((utc) => {
+    const p = parts(utc, tz);
+    return p.year === y && p.month === mo && p.day === d && (p.hour === 24 ? 0 : p.hour) === h && p.minute === mi;
+  });
+  return found.length ? new Date(Math.min(...found)) : null;
 }

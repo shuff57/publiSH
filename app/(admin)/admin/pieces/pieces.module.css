@@ -1,0 +1,18 @@
+/* Admin → Pieces. The page head carries both actions at every width: on a phone they take their own line under
+   the title, Add a piece first, so nothing floats over the menu headings or stacks against the tab bar. */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Whether customers can see it, on a line of its own under the price. */
+.state { display: block; color: var(--text); overflow-wrap: anywhere; }
+.state[data-on] { color: var(--ok-text); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .head { flex-wrap: wrap; align-items: flex-start; }
+  .actions { flex-basis: 100%; }
+  .actions > * { flex: 1 1 auto; }
+  .add { order: -1; }
+}
+
+/* Rarely needed, so quiet and last. */
+.other { display: grid; justify-items: start; gap: 4px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border); }
+.other a { display: inline-flex; align-items: center; min-height: 44px; font: 500 16px var(--font-ui); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }

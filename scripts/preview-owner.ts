@@ -13,8 +13,9 @@
  * Signs in with the password form while passwords last (lib/auth/grace.ts); LeftHandDev replaces it.
  */
 import { execFileSync } from 'node:child_process';
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { hashPassword } from '../lib/auth/password';
+import { servingEnv } from './forwarder-config';
 import { siteTarget } from './site-target';
 import { namesFor } from './new-site.mjs';
 import { previewEmail } from '../lib/preview';
@@ -54,10 +55,16 @@ export function upsertOwnerSql(email: string, creds: { hash: string; salt: strin
   return `INSERT INTO admin_users (email, password_hash, salt) VALUES ('${e}', '${creds.hash}', '${creds.salt}') ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, salt = excluded.salt;`;
 }
 
+/** Reserve the preview editor login without an initial password anyone can use. Repeats preserve the existing login. */
+export function seedPreviewOwnerSql(key: string): string {
+  const email = previewEmail(key).replace(/'/g, "''");
+  return `INSERT OR IGNORE INTO admin_users (email, password_hash, salt) VALUES ('${email}', '${randomBytes(32).toString('hex')}', '${randomBytes(16).toString('hex')}');`;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const key = argv[0];
-  if (!key || key.startsWith('--') || key === '3d4u') {
+  if (!key || key.startsWith('--') || key === '4u3d' || key === '3d4u' || key.endsWith('-staging')) {
     console.error('Usage: npx tsx scripts/preview-owner.ts <key> [--email owner@example.com]  (a site made by new-site, not 4U3D)');
     process.exit(1);
   }
@@ -67,7 +74,9 @@ async function main() {
     console.error('--email must be an email address.');
     process.exit(1);
   }
-  const target = siteTarget(['--site', key])!;
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  // A site with its own production Worker ([env.<key>], D1 <key>) keeps its owner sign-in there, not on its test copy.
+  const target = servingEnv(toml, key) === key ? [key, '--remote', '--env', key] : siteTarget(['--site', key])!;
   const password = tempPassword();
   const creds = await hashPassword(password);
   // Output dropped: wrangler echoes the command, which holds the hash.
@@ -76,7 +85,6 @@ async function main() {
     env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' },
   });
   // Kept on every board that has a key, so the owner can see it again and resend it (lib/preview-login.ts).
-  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   const kept: string[] = [];
   for (const b of BOARDS) {
     const pub = boardPublicKey(toml, b.env);

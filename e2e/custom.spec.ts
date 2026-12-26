@@ -23,6 +23,7 @@ test('the admin makes a private listing and gets a link to send', async ({ brows
   await page.locator('#cf-name').fill(`E2E custom print ${Date.now()}`);
   await page.locator('#cf-price').fill('2');
   await page.locator('#cf-story').fill('Made by the e2e tests.');
+  await page.getByRole('button', { name: 'Buyer' }).click();
   await page.locator('#cf-for').fill('E2E buyer');
   await expect(page.locator('#cf-exp')).not.toHaveValue(''); // 30 days by default
   await page.getByRole('button', { name: 'Create link' }).click();

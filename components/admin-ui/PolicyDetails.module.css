@@ -1,0 +1,7 @@
+/* Admin → Policies → Your details (PolicyDetails.tsx). */
+.form { display: grid; gap: 16px; max-width: 560px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.status { font-size: 13px; color: var(--text-muted); }
+.row { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.term { min-width: 220px; color: var(--text-muted); }
+.def { margin: 0; overflow-wrap: anywhere; min-width: 0; }

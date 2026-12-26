@@ -60,8 +60,8 @@ describe('the small helpers', () => {
   });
 
   it('prices hosting from one place: the yearly price is ten months', () => {
-    expect(HOSTING_MONTHLY).toEqual({ site: 19, shop: 39 });
-    expect([hostingPrice('site', 'month'), hostingPrice('site', 'year'), hostingPrice('shop', 'month'), hostingPrice('shop', 'year')]).toEqual([19, 190, 39, 390]);
+    expect(HOSTING_MONTHLY).toEqual({ site: 19, shop: 19 });
+    expect([hostingPrice('site', 'month'), hostingPrice('site', 'year'), hostingPrice('shop', 'month'), hostingPrice('shop', 'year')]).toEqual([19, 190, 19, 190]);
   });
 });
 
@@ -139,7 +139,7 @@ describe('the subscription link', () => {
       mode: 'subscription',
       customer: 'cus_1',
       client_reference_id: 'testcandles',
-      'line_items[0][price_data][unit_amount]': '39000',
+      'line_items[0][price_data][unit_amount]': '19000',
       'line_items[0][price_data][recurring][interval]': 'year',
       'line_items[0][price_data][currency]': 'usd',
       // The webhook (lib/billing-events.ts) finds the site and plan by exactly these.

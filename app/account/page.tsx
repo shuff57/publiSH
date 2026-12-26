@@ -11,6 +11,8 @@ import { orderItemDisplayName } from '@/lib/orders';
 import DeleteAccountForm from '@/components/DeleteAccountForm';
 import { LEGAL } from '@/lib/legal';
 import styles from './account.module.css';
+import { quoteLineName, quoteLines } from '@/lib/quotes';
+import { isPickupOrder } from '@/lib/order-labels';
 
 interface ReceiptItem extends OrderItem {
   displayName: string;
@@ -19,6 +21,8 @@ interface ReceiptItem extends OrderItem {
 interface Receipt {
   order: Order;
   items: ReceiptItem[];
+  /** A local-pickup order (isPickupOrder): its "delivered" reads Picked up, as on its order page. */
+  pickup: boolean;
 }
 
 async function getCustomerReceipts(customerId: number): Promise<Receipt[]> {
@@ -45,9 +49,12 @@ async function getCustomerReceipts(customerId: number): Promise<Receipt[]> {
   const { results: itemRows } = await db
     .prepare(
       `SELECT order_items.*,
-              products.name AS product_name
+              CASE WHEN artist_pick_orders.order_id IS NULL THEN products.name
+                ELSE 'Artist’s Pick · ' || menus.title END AS product_name
        FROM order_items
        LEFT JOIN products ON products.id = order_items.product_id
+       LEFT JOIN artist_pick_orders ON artist_pick_orders.order_id = order_items.order_id
+       LEFT JOIN menus ON menus.id = artist_pick_orders.menu_id
        WHERE order_items.order_id IN (${placeholders})`
     )
     .bind(...orderIds)
@@ -65,9 +72,16 @@ async function getCustomerReceipts(customerId: number): Promise<Receipt[]> {
     itemsByOrderId.set(base.orderId, list);
   }
 
+  // An order made from a quote has no lines of its own (lib/quotes.ts): it shows the quote as one.
+  const quotes = await quoteLines(db, orderRows.filter((r) => r.quote_id && !itemsByOrderId.has(r.id as number)).map((r) => r.id as number));
+  for (const [orderId, q] of quotes) {
+    itemsByOrderId.set(orderId, [{ id: 0, orderId, productId: 0, quantity: 1, unitPrice: q.amount, size: null, displayName: quoteLineName(q.description) }]);
+  }
+
   return orderRows.map((row) => ({
     order: dbOrderToOrder(row),
     items: itemsByOrderId.get(row.id as number) ?? [],
+    pickup: isPickupOrder(row.fulfillment as string | null, row.shipping_address as string | null),
   }));
 }
 
@@ -105,7 +119,10 @@ export default async function AccountPage() {
           Signed in as <strong>{session?.user?.email}</strong>.
         </p>
 
-        <SignOutButton className="btn" />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <Link href="/account/collection" className="btn">My collection</Link>
+          <SignOutButton className="btn-outline" />
+        </div>
 
         <section className={styles.receiptsSection}>
           <h2 className={styles.subtitle}>Past Orders</h2>
@@ -113,13 +130,13 @@ export default async function AccountPage() {
             <p className={styles.empty}>You haven&apos;t placed any orders yet.</p>
           ) : (
             <ul className={styles.receiptList}>
-              {receipts.map(({ order, items }) => (
+              {receipts.map(({ order, items, pickup }) => (
                 <li key={order.id} className={styles.receipt}>
                   <header className={styles.receiptHeader}>
                     <div>
-                      <p className={styles.orderNum}>Order #{order.id}</p>
+                      <p className={styles.orderNum}><Link href={`/orders/${order.id}`} className={styles.orderLink}>Order #{order.id}</Link></p>
                       <p className={styles.orderMeta}>
-                        {formatOrderDate(order.createdAt)} · {formatStatus(order.status)}
+                        {formatOrderDate(order.createdAt)} · {pickup && order.status === 'delivered' ? 'Picked up' : formatStatus(order.status)}
                       </p>
                     </div>
                     <p className={styles.orderTotal}>{formatPrice(order.totalAmount)}</p>
@@ -136,6 +153,7 @@ export default async function AccountPage() {
                       ))}
                     </ul>
                   )}
+                  <p className={styles.viewOrder}><Link href={`/orders/${order.id}`}>View order and its status</Link></p>
                 </li>
               ))}
             </ul>

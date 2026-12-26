@@ -52,7 +52,7 @@ beforeEach(() => {
     sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   }
   // The site key decides the admin group; pin it so a SITE set elsewhere can't change these tests.
-  vi.stubEnv('SITE', '3d4u');
+  vi.stubEnv('SITE', '4u3d');
   vi.stubEnv('AUTH_LHD_ADMIN_GROUP', '');
   vi.stubEnv('PASSWORD_LOGIN', '');
   sqlite.exec("INSERT INTO admin_users (email, password_hash, salt) VALUES ('owner@example.com', 'h', 's')");
@@ -79,7 +79,7 @@ describe('LeftHandDev sign-in: provider', () => {
   });
 
   it("names each site's admin group after the site, unless overridden", () => {
-    expect(lhdAdminGroup({ SITE: '3d4u' })).toBe('3d4u-admin');
+    expect(lhdAdminGroup({ SITE: '4u3d' })).toBe('3d4u-admin');
     expect(lhdAdminGroup({ SITE: 'example' })).toBe('example-admin');
     expect(lhdAdminGroup({})).toBe('3d4u-admin');
     expect(lhdAdminGroup({ SITE: 'example', AUTH_LHD_ADMIN_GROUP: 'shop-staff' })).toBe('shop-staff');

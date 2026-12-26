@@ -136,12 +136,18 @@ describe('the deploy config', () => {
     expect(out).not.toMatch(/^\s*routes?\s*=/m);
     for (const k of keys) {
       const worker = workerName(root, k);
-      // The Worker is the one the site's wrangler env deploys.
-      expect(root, k).toContain(`[env.${k}-staging]\nname = "${worker}"`);
+      // The Worker is the one the site's wrangler env deploys: its production env where it has one, else its one env.
+      const env = root.includes(`\n[env.${k}]\n`) ? k : `${k}-staging`;
+      expect(root, k).toContain(`[env.${env}]\nname = "${worker}"`);
       expect(out, k).toContain(`[[services]]\nbinding = "${bindingName(k)}"\nservice = "${worker}"`);
     }
     // A site made without a build: named on the command line, Worker <key>-staging.
     expect(out).toContain(`binding = "${bindingName(KEY)}"\nservice = "${KEY}-staging"`);
+  });
+
+  it('a site with a production Worker beside its test copy is bound to production, never the copy', () => {
+    const toml = '\n[env.shop]\nname = "shop"\n\n[env.shop-staging]\nname = "shop-staging"\n';
+    expect(workerName(toml, 'shop')).toBe('shop');
   });
 
   it('refuses routes and odd keys', () => {

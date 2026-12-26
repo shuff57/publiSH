@@ -1,9 +1,20 @@
-import { notFound } from 'next/navigation';
+import { reportRuntimeEnv } from '@/lib/report-runtime';
+import listStyles from '@/components/admin-ui/Choices.module.css';
+import Choices from '@/components/admin-ui/Choices';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import PolicyLocksBoard, { type PolicyLockCard } from '@/components/owner/PolicyLocksBoard';
+import { currentOwner } from '@/lib/publish-owner';
+import { ownerSiteRows } from '@/lib/publish-owner-sites';
+import { askSite, ASK_WHY } from '@/lib/policy-lock';
+import { reportMaster } from '@/lib/report-client';
 import { getD1 } from '@/lib/db';
-import { LEGAL, hasOrderPolicies } from '@/lib/legal';
+import { hasOrderPolicies } from '@/lib/legal';
+import { DETAIL_LABEL, readStoredDetails } from '@/lib/site-details';
+import PolicyDetails, { type DetailField } from '@/components/admin-ui/PolicyDetails';
 import { POLICY_PACKS } from '@/lib/policy-packs';
 import { getSitePolicy } from '@/lib/privacy-policy';
-import { policyDate, policyUpdated, policyWording } from '@/lib/privacy-kinds';
+import { TRY_PART_UPDATED, policyDate, policyUpdated, policyWording } from '@/lib/privacy-kinds';
 import { site } from '@/lib/site';
 import PolicyPicker from '@/components/admin-ui/PolicyPicker';
 import PolicyCopyButton from '@/components/admin-ui/PolicyCopyButton';
@@ -12,18 +23,18 @@ import { listPolicyDocs } from '@/lib/policy-docs';
 import { hasPolicyPage } from '@/lib/policy-ready-made';
 import { PAGE_PATH, PAGE_TITLE, POLICY_PAGES } from '@/lib/policy-blocks';
 import ui from '../admin-ui.module.css';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Policies' };
 
-const NOT_SET = 'Not set yet. Ask Left Hand Dev.';
-const set = (v: string) => (v && !v.startsWith('[') ? v : NOT_SET);
 
 // Admin → Policies (docs/policy-picker-design.md): the ready-made wording a site owner can pick for the
-// policy pages. Read-only details underneath; the platform owner can lock the choice (lib/sites.ts policyLock).
-export default async function AdminPoliciesPage() {
+// policy pages. Its business details underneath; the platform owner can lock the choice (lib/sites.ts policyLock).
+export default async function AdminPoliciesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = site();
-  if (s.showcase) notFound();
+  if (s.showcase) return OwnerPolicies(await searchParams);
   const [policy, docs] = await Promise.all([getSitePolicy(getD1()), listPolicyDocs(getD1())]);
   const pack = POLICY_PACKS.find((p) => p.kind === policy.kind) ?? POLICY_PACKS[0];
   const template = POLICY_PACKS.find((p) => p.kind === (policy.templateKind ?? s.businessKind)) ?? pack;
@@ -32,15 +43,20 @@ export default async function AdminPoliciesPage() {
     policy.by === 'lock' ? 'Chosen by Left Hand Dev.' : policy.by === 'pick' ? 'Chosen by you.' : 'Following your Home template (the kind of business it was made for).';
   // The terms' sentences that differ by kind are not on a maker site's terms (4U3D's own, written once).
   const readable = [{ path: '/privacy', label: 'privacy page' }, ...(s.shopWords === 'menu' ? [] : [{ path: '/terms', label: 'terms' }])];
-  const details: [string, string][] = [
-    ['Business name', LEGAL.businessName],
-    ['Support email', LEGAL.supportEmail],
-    ['Mailing address', set(LEGAL.mailingAddress)],
-    ...(hasOrderPolicies() ? ([
-      ['Report a damaged item within', `${LEGAL.damageReportDays} days`],
-      ['Pickup orders held for', `${LEGAL.pickupHoldDays} days`],
-      ['In-stock items leave within', `${LEGAL.inStockShipDays} business days`],
-    ] as [string, string][]) : []),
+  const stored = (await readStoredDetails(getD1())) ?? {};
+  const std = site().legal;
+  const days = hasOrderPolicies();
+  const fields: DetailField[] = [
+    { key: 'businessName', label: DETAIL_LABEL.businessName, standard: std.businessName, value: stored.businessName ?? '', kind: 'text', identity: true },
+    { key: 'supportEmail', label: DETAIL_LABEL.supportEmail, standard: std.supportEmail, value: stored.supportEmail ?? '', kind: 'email', identity: true },
+    { key: 'mailingAddress', label: DETAIL_LABEL.mailingAddress, standard: std.mailingAddress, value: stored.mailingAddress ?? '', kind: 'text' },
+    ...(days
+      ? ([
+          { key: 'damageReportDays', label: DETAIL_LABEL.damageReportDays, standard: String(std.damageReportDays), value: String(stored.damageReportDays ?? ''), kind: 'days' },
+          { key: 'pickupHoldDays', label: DETAIL_LABEL.pickupHoldDays, standard: String(std.pickupHoldDays), value: String(stored.pickupHoldDays ?? ''), kind: 'days' },
+          { key: 'inStockShipDays', label: DETAIL_LABEL.inStockShipDays, standard: String(std.inStockShipDays), value: String(stored.inStockShipDays ?? ''), kind: 'days' },
+        ] as DetailField[])
+      : []),
   ];
   return (
     <div>
@@ -57,7 +73,7 @@ export default async function AdminPoliciesPage() {
       <section className={ui.section} aria-labelledby="in-use">
         <h2 id="in-use" className={ui.sectionTitle}>In use now</h2>
         <p className={ui.help}>
-          <strong>{pack.title}.</strong> {who} Your privacy page shows “Last updated {policyUpdated(w, policy.switchedAt)}”.
+          <strong>{pack.title}.</strong> {who} Your privacy page shows “Last updated {policyUpdated(w, policy.switchedAt, TRY_PART_UPDATED)}”.
         </p>
         {policy.lock && (
           <p className={ui.help}>Left Hand Dev locked this for your site, so it cannot be changed here. Ask them if you want a different one.</p>
@@ -83,7 +99,7 @@ export default async function AdminPoliciesPage() {
         <p className={ui.sectionHelp}>
           Want to change the words? Make your own copy of a page and edit it. From then on that page is yours: we stop updating it, and a pick above no longer changes it.
         </p>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
+        <Choices as="ul" noun="policies" labels={POLICY_PAGES.filter(hasPolicyPage).map(pg => PAGE_TITLE[pg])} className={listStyles.list}>
           {POLICY_PAGES.filter(hasPolicyPage).map((pg) => {
             const doc = docs.find((d) => d.page === pg);
             return (
@@ -103,22 +119,34 @@ export default async function AdminPoliciesPage() {
               </li>
             );
           })}
-        </ul>
+        </Choices>
       </section>
 
       <section className={ui.section} aria-labelledby="details">
         <h2 id="details" className={ui.sectionTitle}>Your details</h2>
-        <p className={ui.sectionHelp}>The policies fill these in for you. Ask Left Hand Dev to change them.</p>
-        <dl>
-          {details.map(([k, v]) => (
-            <div key={k} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', marginBottom: 6 }}>
-              <dt style={{ minWidth: 220, color: 'var(--text-muted)' }}>{k}</dt>
-              <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <p className={ui.sectionHelp}>Your policies and every email footer print these. They follow whichever wording you pick, and your own copies pick up a change at once.</p>
+        <PolicyDetails fields={fields} locked={!!policy.lock} />
         <p className={ui.help}>The privacy wording was last changed {policyDate(w.updated)}.</p>
       </section>
     </div>
   );
+}
+
+// On publiSH's own site this is the owner board's Policies tab (the lock buttons), not a site's picker.
+async function OwnerPolicies(q: Record<string, string | string[] | undefined>) {
+  const owner = await currentOwner((await headers()).get('cookie'));
+  if (!owner) redirect('/admin');
+  const master = reportMaster(reportRuntimeEnv(process.env as Record<string, unknown>));
+  const scope = siteContactScope(publishLoginEnv());
+  const rows = ownerSiteRows().filter((r, i, all) => !r.staging && all.findIndex((x) => x.key === r.key) === i && (!scope.active || scope.base(r.key, r.url) !== null));
+  const cards: PolicyLockCard[] = await Promise.all(
+    rows.map(async (r) => {
+      const base = scope.base(r.key, r.url);
+      if (!base) return { key: r.key, name: r.name, url: r.url.replace(/\/$/, ''), state: { ok: false as const, why: 'Not checked: this site is outside the configured test scope.' } };
+      const got = await askSite(base, r.key, { op: 'read' }, master);
+      return { key: r.key, name: r.name, url: (scope.active ? base : r.url).replace(/\/$/, ''), state: got.ok ? got : { ok: false as const, why: got.error ?? ASK_WHY[got.why] } };
+    })
+  );
+  const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : '');
+  return <>{scope.active && <p role="status">Test scope is on. Only configured test sites are shown.</p>}<PolicyLocksBoard owner={owner} cards={cards} saved={one(q.site) || undefined} did={one(q.did).slice(0, 16) || undefined} error={one(q.error) ? one(q.error).slice(0, 300) : null} locksOff={!master} /></>;
 }

@@ -1,10 +1,13 @@
 'use client';
+import Choices from '@/components/admin-ui/Choices';
+import { Picker } from '@/components/admin-ui/Tasks';
 
-// A person's status and private notes in Admin → Contacts. Opening the page marks their messages read.
+// A person's status, tags and private notes in Admin → Contacts. Opening the page marks their messages read.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CONTACT_STATUSES, NOTE_MAX, STATUS_LABEL, type ContactStatus, type Note } from '@/lib/contacts';
+import PersonTags from './PersonTags';
 import ui from '../../admin-ui.module.css';
 import styles from '../contacts.module.css';
 
@@ -21,9 +24,32 @@ const when = (at: string) => {
   return Number.isFinite(d.getTime()) ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : at;
 };
 
-export default function ContactPanel({ email, status, statusSet, notes, unread, newsletter = false, reviewLink = false }: { email: string; status: ContactStatus; statusSet: boolean; notes: Note[]; unread: number; newsletter?: boolean; reviewLink?: boolean }) {
+export default function ContactPanel({
+  email,
+  status,
+  statusSet,
+  notes,
+  unread,
+  newsletter = false,
+  reviewLink = false,
+  tags = [],
+  allTags = [],
+}: {
+  email: string;
+  status: ContactStatus;
+  statusSet: boolean;
+  notes: Note[];
+  unread: number;
+  newsletter?: boolean;
+  reviewLink?: boolean;
+  tags?: { id: number; name: string }[];
+  allTags?: { id: number; name: string }[];
+}) {
   const router = useRouter();
   const [current, setCurrent] = useState(status);
+  // Changed from outside this box ("No answer needed"): follow it.
+  const [was, setWas] = useState(status);
+  if (was !== status) { setWas(status); setCurrent(status); }
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
@@ -88,14 +114,12 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
   return (
     <section className={styles.panel} aria-labelledby="notes-title">
       <div className={ui.field}>
-        <label htmlFor="contact-status" className={ui.label}>Status</label>
-        <select id="contact-status" className={ui.select} value={current} onChange={(e) => changeStatus(e.target.value as ContactStatus)}>
-          {CONTACT_STATUSES.map((s) => (
-            <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-          ))}
-        </select>
+        <Picker label="Status" value={current} onChange={s => changeStatus(s as ContactStatus)}
+          options={CONTACT_STATUSES.map(s => ({ value: s, label: STATUS_LABEL[s] }))} />
         {!statusSet && <p className={ui.help}>Worked out from their orders until you pick one.</p>}
       </div>
+
+      <PersonTags email={email} tags={tags} allTags={allTags} />
 
       {newsletter && (
         <div className={ui.field}>
@@ -123,7 +147,7 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
         </div>
       </div>
 
-      <h2 id="notes-title" className={styles.panelTitle}>Notes</h2>
+      <h2 id="notes-title" className={styles.restTitle}>Notes to yourself</h2>
       <p className={ui.help}>Only you see these. They&rsquo;re deleted if this person asks us to delete their data.</p>
       <div className={ui.field}>
         <label htmlFor="contact-note" className="sr-only">New note</label>
@@ -136,7 +160,7 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
       </div>
       {msg && <p className={styles.msg} data-tone={msg.tone} role={msg.tone === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
       {notes.length > 0 && (
-        <ul className={styles.notes}>
+        <Choices as="ul" noun="notes" className={styles.notes} labels={notes.map(n => n.body)}>
           {notes.map((n) => (
             <li key={n.id} className={styles.note}>
               <p>{n.body}</p>
@@ -148,7 +172,7 @@ export default function ContactPanel({ email, status, statusSet, notes, unread, 
               </span>
             </li>
           ))}
-        </ul>
+        </Choices>
       )}
     </section>
   );

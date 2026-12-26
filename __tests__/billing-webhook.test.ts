@@ -3,20 +3,33 @@
 // docs show (the older invoice.subscription field and the newer invoice.parent.subscription_details), not
 // recorded from a live account: no Stripe account is connected to this yet.
 import { createHmac } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
 import { TEST_LEDGER_SQL } from './helpers/test-sites';
 
 let sqlite: DatabaseSync;
-vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: vi.fn(() => d1(sqlite)) }));
+let beforeBillingWrite: (() => void) | undefined;
+vi.mock('@/lib/db', async (orig) => ({
+  ...(await orig<typeof import('@/lib/db')>()),
+  getD1: vi.fn(() => {
+    const db = d1(sqlite);
+    const prepare = db.prepare;
+    db.prepare = (sql: string) => {
+      if (sql.startsWith('INSERT OR IGNORE INTO hosted_sites')) beforeBillingWrite?.();
+      return prepare(sql);
+    };
+    return db;
+  }),
+}));
 
 const { setSiteKey } = await import('@/lib/site');
 const { POST } = await import('@/app/api/publish/billing/webhook/route');
 const { showcaseGate } = await import('@/lib/showcase');
 const { toBillingEvent } = await import('@/lib/billing-events');
-const { blankSite } = await import('@/lib/trials');
+const { blankSite, readLedger, stageOf } = await import('@/lib/trials');
+const { lapseChange } = await import('@/lib/billing');
 
 const SECRET = 'whsec_test_publish_billing';
 const URL_ = 'https://publish.lefthanddev.com/api/publish/billing/webhook';
@@ -31,6 +44,8 @@ const send = (evt: unknown, opts: { secret?: string; header?: string | null } = 
   const header = opts.header === undefined ? sign(body, opts.secret ?? SECRET) : opts.header;
   return POST(new Request(URL_, { method: 'POST', headers: header ? { 'stripe-signature': header } : {}, body }));
 };
+const d1Key = () => sqlite.prepare("SELECT name FROM sqlite_schema WHERE name = 'site_key_4u3d_migrated'").all().length ? '4u3d' : '3d4u';
+const renameFile = path.join(process.cwd(), 'migrations', '0137_rename_4u3d_site_key.sql');
 const row = (key: string) => sqlite.prepare('SELECT * FROM hosted_sites WHERE site_key = ?').all(key)[0] as Record<string, unknown>;
 const seen = () => sqlite.prepare('SELECT event_id FROM billing_events').all().length;
 
@@ -40,22 +55,32 @@ const invoiceOld = (over: Obj = {}) => ({ id: 'in_1', object: 'invoice', custome
 const invoiceNew = (over: Obj = {}) => ({ id: 'in_2', object: 'invoice', customer: 'cus_1', parent: { type: 'subscription_details', subscription_details: { subscription: 'sub_1', metadata: {} } }, metadata: {}, ...over });
 const setupInvoice = (over: Obj = {}) => ({ id: 'in_setup', object: 'invoice', customer: 'cus_1', subscription: null, metadata: { site_key: 'testcandles', kind: 'setup' }, ...over });
 
-beforeEach(() => {
+function seedLedger({ migrated = true } = {}) {
   sqlite = openMemoryDb();
   const dir = path.join(process.cwd(), 'migrations');
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+    const file = path.join(dir, f);
+    if (migrated || file !== renameFile) sqlite.exec(readFileSync(file, 'utf8'));
+  }
   sqlite.exec(TEST_LEDGER_SQL);
+}
+
+beforeEach(() => {
+  beforeBillingWrite = undefined;
+  seedLedger();
   setSiteKey('showcase');
   vi.stubEnv('PUBLISH_STRIPE_WEBHOOK_SECRET', SECRET);
 });
 afterEach(() => {
+  sqlite.close();
   vi.unstubAllEnvs();
-  setSiteKey('3d4u');
+  vi.unstubAllGlobals();
+  setSiteKey('4u3d');
 });
 
 describe('who may call it', () => {
   it('is not found on a site that is not publiSH', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await send(event('invoice.paid', invoiceOld()))).status).toBe(404);
   });
 
@@ -96,6 +121,55 @@ describe('who may call it', () => {
   });
 });
 
+describe('the compatibility release', () => {
+  it('records a test webhook without contacting Stripe when the test scope is on', async () => {
+    vi.stubEnv('PUBLISH_LOGIN_SITES', '{}');
+    vi.stubEnv('PUBLISH_STRIPE_SECRET_KEY', 'sk_test_fixture');
+    const network = vi.fn(async () => new Response(null, { status: 500 }));
+    vi.stubGlobal('fetch', network);
+    expect((await send(event('customer.subscription.created', subscription()))).status).toBe(200);
+    expect(row('testcandles').billing).toBe('active');
+    expect(seen()).toBe(1);
+    expect(network).not.toHaveBeenCalled();
+  });
+  it('keeps webhook updates and the subscription on one row before, during and after the rename', async () => {
+    sqlite.close();
+    seedLedger({ migrated: false });
+    sqlite.exec("UPDATE hosted_sites SET stripe_subscription_id = 'sub_keep', billing = 'active', notes = 'keep these notes' WHERE site_key = '3d4u'");
+    const failure = (created: number) => event('invoice.payment_failed', invoiceOld({ subscription: 'sub_keep' }), created);
+    const paid = (created: number) => event('invoice.paid', invoiceOld({ subscription: 'sub_keep' }), created);
+    expect((await send(failure(T0))).status).toBe(200);
+    expect(row('3d4u').billing).toBe('past_due');
+
+    beforeBillingWrite = () => {
+      beforeBillingWrite = undefined;
+      // Apply the actual migration on B. The same A code and assertions can run
+      // on A, where only the compatible ledger and schema marker are needed.
+      sqlite.exec(existsSync(renameFile) ? readFileSync(renameFile, 'utf8') : `
+        UPDATE hosted_sites SET site_key = '4u3d' WHERE site_key = '3d4u';
+        CREATE TABLE site_key_4u3d_migrated (applied INTEGER PRIMARY KEY);
+      `);
+    };
+    const evt = paid(T0 + 60);
+    expect(await (await send(evt)).json()).toMatchObject({ site: '4u3d' });
+    expect(row('3d4u')).toBeUndefined();
+    expect(row('4u3d')).toMatchObject({ stripe_subscription_id: 'sub_keep', notes: 'keep these notes', billing: 'active' });
+    expect(await (await send(evt)).json()).toMatchObject({ duplicate: true });
+    expect((await send(failure(T0 + 120))).status).toBe(200);
+    expect(row('4u3d').billing).toBe('past_due');
+    expect(seen()).toBe(3);
+  });
+
+  it('makes a conflicting ledger retry the event without marking it seen', async () => {
+    sqlite.close();
+    seedLedger({ migrated: false });
+    sqlite.exec("INSERT INTO hosted_sites (site_key, notes) VALUES ('4u3d', 'preserve')");
+    expect((await send(event('invoice.payment_failed', invoiceOld()))).status).toBe(500);
+    expect(seen()).toBe(0);
+    expect(row('4u3d').notes).toBe('preserve');
+  });
+});
+
 describe('a customer’s life, event by event', () => {
   it('subscribes, fails a payment, recovers, pays the setup invoice, and cancels', async () => {
     let res = await send(event('customer.subscription.created', subscription()));
@@ -120,6 +194,31 @@ describe('a customer’s life, event by event', () => {
     const res2 = await send(event('customer.subscription.deleted', subscription({ status: 'canceled' }), T0 + 40 * 86_400));
     expect(await res2.json()).toMatchObject({ site: 'testcandles' });
     expect(row('testcandles')).toMatchObject({ billing: 'canceled', status: 'paused', paused_at: new Date((T0 + 40 * 86_400) * 1000).toISOString() });
+
+    // A cancellation is its own state: the board says cancelled, and the daily check's clock never takes it down.
+    const cancelled = (await readLedger(d1(sqlite))).get('testcandles')!;
+    const later = new Date((T0 + 90 * 86_400) * 1000);
+    expect(stageOf(cancelled, later)).toMatchObject({ label: 'Cancelled, nothing deleted', tone: 'quiet', message: null });
+    expect(lapseChange(cancelled, later)).toEqual({});
+  });
+
+  it('a final invoice paid after the cancellation does not bring the site back', async () => {
+    await send(event('customer.subscription.created', subscription()));
+    await send(event('invoice.payment_failed', invoiceOld(), T0 + 86_400));
+    await send(event('customer.subscription.deleted', subscription({ status: 'canceled' }), T0 + 3 * 86_400));
+    expect(row('testcandles')).toMatchObject({ billing: 'canceled', status: 'paused' });
+
+    // Stripe leaves the final invoice open and the customer pays it after the cancellation, so this event is newer than the
+    // deletion: it applies, and changes nothing. Restoring here would mark a site paid up that Stripe will never bill again.
+    const res = await send(event('invoice.paid', invoiceOld(), T0 + 3 * 86_400 + 3600));
+    expect(await res.json()).toMatchObject({ site: 'testcandles', changed: ['billingEventAt'] });
+    expect(row('testcandles')).toMatchObject({ billing: 'canceled', status: 'paused', paused_at: new Date((T0 + 3 * 86_400) * 1000).toISOString(), past_due_since: null });
+
+    // So it still has no clock against it, and the board still says cancelled.
+    const site = (await readLedger(d1(sqlite))).get('testcandles')!;
+    const later = new Date((T0 + 400 * 86_400) * 1000);
+    expect(stageOf(site, later).label).toBe('Cancelled, nothing deleted');
+    expect(lapseChange(site, later)).toEqual({});
   });
 
   it('acts on an event once: Stripe sending it again changes nothing', async () => {
@@ -223,8 +322,8 @@ describe('events that arrive out of order', () => {
   });
 
   it('a customer billed by hand gets no watermark from a stray event', async () => {
-    await send(event('invoice.paid', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '3d4u' } }), day(1)));
-    expect(row('3d4u').billing_event_at).toBeNull();
+    await send(event('invoice.paid', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '4u3d' } }), day(1)));
+    expect(row(d1Key()).billing_event_at).toBeNull();
   });
 });
 
@@ -245,13 +344,13 @@ describe('what it ignores, and says so', () => {
   });
 
   it('a stray cancellation or failed payment never touches a customer billed by hand (4U3D)', async () => {
-    const before = row('3d4u');
+    const before = row(d1Key());
     expect(before).toMatchObject({ status: 'customer', billing: '', stripe_subscription_id: '', plan: 'shop' });
-    const stray = { id: 'sub_stray', customer: 'cus_stray', status: 'canceled', metadata: { site_key: '3d4u', plan: 'shop' } };
+    const stray = { id: 'sub_stray', customer: 'cus_stray', status: 'canceled', metadata: { site_key: '4u3d', plan: 'shop' } };
     expect((await ignored(event('customer.subscription.deleted', stray))).ignored).toMatch(/no subscription on record/);
-    await send(event('invoice.payment_failed', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '3d4u' } })));
-    await send(event('invoice.paid', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '3d4u' } })));
-    const after = row('3d4u');
+    await send(event('invoice.payment_failed', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '4u3d' } })));
+    await send(event('invoice.paid', invoiceOld({ subscription: 'sub_stray', metadata: { site_key: '4u3d' } })));
+    const after = row(d1Key());
     expect({ ...after, updated_at: null }).toEqual({ ...before, updated_at: null });
     expect(after.paused_at).toBeNull();
   });
@@ -308,7 +407,8 @@ describe('when the ledger cannot be written', () => {
   });
 
   it('answers 500 when migration 0065 has not been applied, and leaves the ledger alone', async () => {
-    sqlite = openMemoryDb();
+    beforeBillingWrite = undefined;
+  sqlite = openMemoryDb();
     sqlite.exec(readFileSync(path.join(process.cwd(), 'migrations', '0063_hosted_sites.sql'), 'utf8'));
     sqlite.exec(TEST_LEDGER_SQL);
     expect((await send(event('customer.subscription.created', subscription()))).status).toBe(500);

@@ -4,6 +4,7 @@
 // opens a short note instead of a page that would not work. A "Preview" tag in the corner lists them all.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import type { PreviewOff } from '@/lib/preview';
 import { PREVIEW_HOME_ALT, PREVIEW_HOME_COOKIE } from '@/lib/preview-home-cookie';
 import type { PreviewHomes } from '@/lib/sites';
@@ -52,6 +53,8 @@ function HomeSwitch({ homes }: { homes: PreviewHomes }) {
 /** Where "Try the editor" lands after signing in: the Home page in the page editor. */
 const EDITOR = '/admin/pages/home';
 
+const FORGOT: PreviewOff = { paths: ['/forgot-password'], title: 'Forgot your password?', text: 'Ask the person who sent you this preview. They can give you a new one.' };
+
 /**
  * `notes`: this preview takes the client's notes (lib/preview-notes-store.ts notesOnHere: a preview, never a
  * trial, a live site or 4U3D). The tag itself shows only to the signed-in client (components/PreviewNotes.tsx).
@@ -64,6 +67,9 @@ export default function PreviewGuard({ off, name, login, notes = false, homes = 
   // The page editor's canvas (/builder) is the owner's, not a visitor's: no tag, no held-back links.
   const pathname = usePathname() ?? '';
   const inEditor = pathname.startsWith('/builder');
+  // The owner looking at their own site: they have an editor already, and know it is not open yet.
+  const { data: session } = useSession();
+  const owner = session?.user?.role === 'admin';
 
   useEffect(() => {
     if (inEditor) return;
@@ -77,7 +83,8 @@ export default function PreviewGuard({ off, name, login, notes = false, homes = 
       if (!hit) return;
       e.preventDefault();
       e.stopPropagation();
-      setShown(hit);
+      // The owner signs in on this page too: they need a way to a new password, not news about customer accounts.
+      setShown(url.pathname === '/forgot-password' ? FORGOT : hit);
       dialog.current?.showModal();
     };
     // Capture: before Next's <Link> starts a navigation.
@@ -94,17 +101,18 @@ export default function PreviewGuard({ off, name, login, notes = false, homes = 
 
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: greyCss(off) }} />
-      <div className={styles.tags}>
-        <button type="button" className={styles.tag} onClick={showAll}>
+      {/* Signing in is one job: nothing floats over it, and its few links are not faded. */}
+      {pathname !== '/login' && <style dangerouslySetInnerHTML={{ __html: greyCss(off) }} />}
+      {pathname !== '/login' && <div className={styles.tags} data-preview-tags="">
+        {!owner && <><button type="button" className={styles.tag} onClick={showAll}>
           Preview
         </button>
         <button type="button" className={`${styles.tag} ${styles.try}`} onClick={() => editor.current?.showModal()}>
           Try the editor
-        </button>
+        </button></>}
         {notes && <PreviewNotes />}
         {homes && pathname === '/' && <HomeSwitch homes={homes} />}
-      </div>
+      </div>}
       <dialog ref={editor} className={styles.dialog} aria-labelledby="editor-title" onClick={(e) => e.target === editor.current && editor.current?.close()}>
         <div className={styles.body}>
           <p className={styles.eyebrow}>Preview of {name}</p>
@@ -139,7 +147,7 @@ export default function PreviewGuard({ off, name, login, notes = false, homes = 
           <p className={styles.eyebrow}>Preview of {name}</p>
           {shown ? (
             <>
-              <h2 id="preview-title" className={styles.title}>{shown.title}: not in this preview yet</h2>
+              <h2 id="preview-title" className={styles.title}>{shown === FORGOT ? shown.title : `${shown.title}: not in this preview yet`}</h2>
               <p className={styles.text}>{shown.text}</p>
             </>
           ) : (
@@ -157,7 +165,7 @@ export default function PreviewGuard({ off, name, login, notes = false, homes = 
           )}
           <form method="dialog">
             <button className="btn" autoFocus>
-              Keep looking
+              {shown === FORGOT ? 'Close' : 'Keep looking'}
             </button>
           </form>
         </div>

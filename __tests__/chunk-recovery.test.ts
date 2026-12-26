@@ -33,12 +33,25 @@ function browser(opts: { storage?: 'ok' | 'throws'; now?: () => number } = {}) {
   });
   vm.runInContext(CHUNK_RECOVERY_JS, ctx);
   const fire = (type: string, ev: Record<string, unknown>) => handlers[type]?.forEach((h) => h(ev));
-  return { fire, reload, assign, clock };
+  return { fire, reload, assign, clock, store };
 }
 
 const chunkError = () => Object.assign(new Error('Loading chunk 4821 failed.\n(error: https://x/_next/static/chunks/4821.js)'), { name: 'ChunkLoadError' });
 
 describe('chunk recovery', () => {
+  it('counts a reload remembered under the key used before the rename (3d4u.chunkReload)', () => {
+    // A timestamp written by an already-open page also throttles the new page.
+    const c = browser();
+    c.store.set('3d4u.chunkReload', String(c.clock.t - 5_000));
+    c.fire('error', { error: chunkError() });
+    expect(c.reload).not.toHaveBeenCalled();
+    c.clock.t += 31_000;
+    c.fire('error', { error: chunkError() });
+    expect(c.reload).toHaveBeenCalledTimes(1);
+    expect(c.store.get('3d4u.chunkReload')).toBe(String(c.clock.t));
+    expect(c.store.has('4u3d.chunkReload')).toBe(false);
+  });
+
   it('reloads once when a page script file fails to load, and not again within 30 seconds', () => {
     const b = browser();
     b.fire('error', { target: { tagName: 'SCRIPT', src: 'https://shop/_next/static/chunks/app/page-abc.js' } });

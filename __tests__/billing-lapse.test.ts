@@ -58,10 +58,17 @@ describe('the clock', () => {
     expect(row('a').status).toBe('taken_down');
   });
 
-  it('holds a cancelled subscription the same way, and keeps everything the row had', async () => {
+  it('does nothing to a cancelled subscription, however long it has been paused, and keeps everything the row had', async () => {
     sqlite.exec(`INSERT INTO hosted_sites (site_key, client, status, plan, setup_paid, billing, paused_at, stripe_subscription_id, stripe_customer_id, notes) VALUES ('c', 'Cafe', 'paused', 'shop', 1, 'canceled', '${iso('2027-02-01')}', 'sub_c', 'cus_c', 'regular')`);
-    expect(await runLapseCheck(d1(sqlite), at('2027-03-03'))).toEqual({ paused: [], takenDown: ['c'] });
-    expect(row('c')).toMatchObject({ status: 'taken_down', client: 'Cafe', plan: 'shop', setup_paid: 1, stripe_customer_id: 'cus_c', notes: 'regular' });
+    expect(await runLapseCheck(d1(sqlite), at('2027-03-03'))).toEqual({ paused: [], takenDown: [] });
+    expect(await runLapseCheck(d1(sqlite), at('2035-01-01'))).toEqual({ paused: [], takenDown: [] });
+    expect(row('c')).toMatchObject({ status: 'paused', client: 'Cafe', plan: 'shop', setup_paid: 1, billing: 'canceled', paused_at: iso('2027-02-01'), stripe_customer_id: 'cus_c', notes: 'regular' });
+  });
+
+  it('leaves a site alone when it was cancelled while its payment was failing', async () => {
+    sqlite.exec(`INSERT INTO hosted_sites (site_key, status, billing, past_due_since, paused_at, stripe_subscription_id) VALUES ('pc', 'paused', 'canceled', '${iso('2027-01-01')}', '${iso('2027-02-01')}', 'sub_pc')`);
+    expect(await runLapseCheck(d1(sqlite), at('2035-01-01'))).toEqual({ paused: [], takenDown: [] });
+    expect(row('pc')).toMatchObject({ status: 'paused', billing: 'canceled', paused_at: iso('2027-02-01') });
   });
 
   it('handles several sites at once, each on its own clock', async () => {
@@ -77,9 +84,9 @@ describe('what it never touches', () => {
   it('a customer billed by hand (4U3D), a trial, a preview, a paid-up customer', async () => {
     sqlite.exec("INSERT INTO hosted_sites (site_key, status, billing, stripe_subscription_id, stripe_customer_id) VALUES ('paid', 'customer', 'active', 'sub_p', 'cus_p')");
     sqlite.exec("INSERT INTO hosted_sites (site_key, status, trial_ends_at) VALUES ('trial', 'trial', '2020-01-01T00:00:00Z')");
-    const before = ['3d4u', 'testcandles', 'testdiner', 'paid', 'trial'].map(row);
+    const before = ['4u3d', 'testcandles', 'testdiner', 'paid', 'trial'].map(row);
     expect(await runLapseCheck(d1(sqlite), at('2035-01-01'))).toEqual({ paused: [], takenDown: [] });
-    expect(['3d4u', 'testcandles', 'testdiner', 'paid', 'trial'].map(row)).toEqual(before);
+    expect(['4u3d', 'testcandles', 'testdiner', 'paid', 'trial'].map(row)).toEqual(before);
   });
 
   it('a row that says past due but has no Stripe subscription behind it', async () => {
@@ -211,8 +218,9 @@ describe('on publiSH’s Worker', () => {
 
     // A hosted site's own cron never runs it: it has no ledger.
     const src = readFileSync('custom-worker.js', 'utf8');
-    const showcaseBranch = src.slice(src.indexOf('if (site().showcase) {', src.indexOf('async scheduled')), src.indexOf('return;', src.indexOf('async scheduled')));
+    const showcaseStart = src.indexOf('if (site().showcase) {', src.indexOf('async scheduled'));
+    const showcaseBranch = src.slice(showcaseStart, src.indexOf('return;', showcaseStart));
     expect(showcaseBranch).toContain('runLapseCheck(env.DB)');
-    expect(src.slice(src.indexOf('return;', src.indexOf('async scheduled')))).not.toContain('runLapseCheck');
+    expect(src.slice(src.indexOf('return;', showcaseStart))).not.toContain('runLapseCheck');
   });
 });

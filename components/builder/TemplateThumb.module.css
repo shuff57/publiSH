@@ -60,3 +60,22 @@
 .field[data-tall] { height: 16px; }
 .wide { flex: none; height: 54px; }
 .rule { flex: none; height: 1px; background: var(--border); }
+
+.cardPic { height: 26px; }
+.stars { font: 600 9px/1 var(--font-ui); letter-spacing: 2px; text-align: center; color: var(--accent, var(--text-strong)); }
+.signUp { display: grid; grid-template-columns: 1fr 34px; gap: 4px; }
+.wideButton { display: block; height: 9px; border: 1px solid var(--border-strong); }
+.marked, .split [data-mark] { position: relative; display: block; }
+:is(.marked, .split [data-mark])::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--text-strong);
+}
+:is(.marked, .split [data-mark])[data-mark='play']::after { border-radius: 0; clip-path: polygon(20% 8%, 92% 50%, 20% 92%); }
+:is(.marked, .split [data-mark])[data-mark='pin']::after { border-radius: 50% 50% 50% 0; transform: translate(-50%, -70%) rotate(-45deg); }
+
+/* One section on its own, for the "Add a section" list: sits in the middle of its card. */
+.section { display: grid; align-content: center; height: 84px; overflow: hidden; padding: 8px 10px; background: var(--bg); }
+.section > * { max-height: 72px; }
+.section .hero, .section .hero[data-tall] { height: 66px; }
+.section .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.section .grid .pic { aspect-ratio: auto; height: 28px; }

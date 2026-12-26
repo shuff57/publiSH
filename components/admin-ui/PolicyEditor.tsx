@@ -1,5 +1,7 @@
 'use client';
 
+import { Picker } from '@/components/admin-ui/Tasks';
+
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PolicyBlocks from '@/components/policies/PolicyBlocks';
@@ -146,19 +148,8 @@ export default function PolicyEditor({
 
       <div className={styles.bar}>
         <div className={ui.field}>
-          <label htmlFor="pe-detail" className={ui.label}>Put one of your details in</label>
-          <select
-            id="pe-detail"
-            className={ui.select}
-            value=""
-            disabled={readOnly}
-            onChange={(e) => e.target.value && insertDetail(e.target.value as TokenName)}
-          >
-            <option value="">Choose a detail…</option>
-            {(Object.keys(TOKEN_LABELS) as TokenName[]).map((n) => (
-              <option key={n} value={n}>{TOKEN_LABELS[n]} ({values[n] || 'not set'})</option>
-            ))}
-          </select>
+          <Picker label="Insert a saved detail" value="" disabled={readOnly} onChange={name => insertDetail(name as TokenName)}
+            options={(Object.keys(TOKEN_LABELS) as TokenName[]).map(n => ({ value: n, label: TOKEN_LABELS[n] + ' (' + (values[n] || 'not set') + ')' }))} />
         </div>
         <p className={ui.help}>
           Details are filled in when the page shows, so a changed email or number follows by itself. Marks: <code>**bold**</code>, <code>*italic*</code>, <code>[link text](/page)</code>.

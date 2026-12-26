@@ -7,8 +7,10 @@ import { PrivacyBody, loadPrivacyData } from '@/components/policies/PrivacyBody'
 import { ShippingBody } from '@/components/policies/ShippingBody';
 import { getSettings } from '@/lib/catalog';
 import { LEGAL, hasOrderPolicies, withPolicyTokens } from '@/lib/legal';
+import { loadSiteDetails } from '@/lib/site-details';
 import { shopWords } from '@/lib/shop-words';
 import { site } from '@/lib/site';
+import { isDropStore } from '@/lib/storefront';
 import { elementToBlocks } from './policy-convert';
 import type { Block, PolicyPage, TokenValues } from './policy-blocks';
 import { policyWording, type BusinessKind } from './privacy-kinds';
@@ -57,10 +59,11 @@ export async function currentFeatures(db: D1Database): Promise<Feature[]> {
   const { classesPolicy } = await import('./classes-policy');
   const { isLhdAuthEnabled } = await import('./auth/lefthanddev');
   const [list, classes, settings] = await Promise.all([listPolicy(db), classesPolicy(db, !!site().classes), hasOrderPolicies() ? getSettings(db) : null]);
-  const form = Boolean(site().contactForm);
+  const ownForm = isDropStore(site());
+  const form = Boolean(site().contactForm) || ownForm;
   const out: Feature[] = [];
   if (form) out.push('contactForm');
-  if (form && site().contactCopy === true) out.push('contactCopy');
+  if (ownForm || (form && site().contactCopy === true)) out.push('contactCopy');
   if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) out.push('google');
   if (isLhdAuthEnabled()) out.push('lhd');
   if (list.on) out.push('emailList');
@@ -77,7 +80,10 @@ export async function readyMadeBlocks(db: D1Database, page: PolicyPage): Promise
   const maker = site().shopWords === 'menu';
   // Everything that needs the database is read here; what follows is one synchronous call.
   const privacy = page === 'privacy' ? await loadPrivacyData(db, policy, null) : null;
-  const pickup = page === 'shipping' ? (await getSettings(db)).pickupEnabled : false;
+  const shipping = page === 'shipping' ? await getSettings(db) : null;
+  const pickup = shipping?.pickupEnabled ?? false;
+  // Shipping quoted after the order: the copy must not say the charge is shown at checkout.
+  const quoted = Boolean(site().shippingNote) && shipping?.shippingFlat === 0;
   const items = shopWords(site()).items[1];
   const blocks = withPolicyTokens(() =>
     elementToBlocks(
@@ -87,7 +93,7 @@ export async function readyMadeBlocks(db: D1Database, page: PolicyPage): Promise
           ? maker ? MakerTerms() : ShopTerms({ kind, preview: false })
           : page === 'returns'
             ? maker ? MakerReturns() : ShopReturns()
-            : ShippingBody({ maker, items, rate: '{{shippingRate}}', pickupEnabled: pickup, pickupNote: '{{pickupNote}}' })
+            : ShippingBody({ maker, items, rate: '{{shippingRate}}', pickupEnabled: pickup, pickupNote: '{{pickupNote}}', quoted })
     )
   );
   return { blocks, kind, date: readyMadeDate(page, kind), features };
@@ -95,6 +101,7 @@ export async function readyMadeBlocks(db: D1Database, page: PolicyPage): Promise
 
 /** The details a page fills its tokens with, from the live site and settings. */
 export async function tokenValues(db: D1Database): Promise<TokenValues> {
+  await loadSiteDetails(db);
   const { shippingRate } = await import('@/components/policies/ShippingBody');
   const settings = hasOrderPolicies() ? await getSettings(db) : null;
   const unset = (v: string) => (v.startsWith('[') ? '' : v);
@@ -106,7 +113,7 @@ export async function tokenValues(db: D1Database): Promise<TokenValues> {
     damageReportDays: String(LEGAL.damageReportDays),
     pickupHoldDays: String(LEGAL.pickupHoldDays),
     inStockShipDays: String(LEGAL.inStockShipDays),
-    shippingRate: settings ? shippingRate(settings) : '',
+    shippingRate: settings ? shippingRate(settings, Boolean(site().shippingNote)) : '',
     pickupNote: settings?.pickupNote ?? '',
   };
 }

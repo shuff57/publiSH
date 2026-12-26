@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getD1 } from '@/lib/db';
 import { getReviewContext } from '@/lib/guest-book';
 import { getGoogleReviewLink } from '@/lib/review-links';
+import { entryPhotos } from '@/lib/review-photos';
 import ReviewForm from './ReviewForm';
 import styles from './review.module.css';
 
@@ -19,6 +20,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   // The site's Google review link, shown to every buyer the same way, before and after they review here,
   // whatever their stars (lib/review-links.ts: no review gating).
   const google = await getGoogleReviewLink(getD1());
+  // Each piece's photo and whether it shows yet (lib/review-photos.ts); the picture itself only shows once approved.
+  const photos = ctx.existing ? await entryPhotos(getD1(), ctx.existing.id).catch(() => []) : [];
 
   return (
     <div className={`site-container ${styles.page}`}>
@@ -40,6 +43,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
           items={ctx.items}
           displayName={ctx.displayName}
           initial={ctx.existing ? { rating: ctx.existing.rating, comment: ctx.existing.comment, quoteOk: ctx.existing.quoteOk, pieces: ctx.existing.pieces } : null}
+          photos={photos}
         />
       )}
       {google && (

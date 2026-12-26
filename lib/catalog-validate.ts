@@ -11,7 +11,12 @@ export interface PieceInput {
   story: string;
   material: string;
   care: string;
+  /** A drop store's line by the buy button and its quick facts (lib/storefront.ts). Missing: left as they are. */
+  note?: string;
+  quickFacts?: string[];
   price: number;
+  /** The crossed-out price (lib/was-price.ts). Missing: left as it is; null: none. */
+  wasPrice?: number | null;
   images: string[];
   finishes: Finish[];
   sizes: SizeOption[];
@@ -40,6 +45,13 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export const IMAGE_URL = /^(\/(api\/images|placeholders|templates)\/[\w./-]+|https:\/\/[\w.-]+\/[\w./%-]+)$/;
 
 class Invalid extends Error {}
+
+function factList(v: unknown): string[] {
+  if (!Array.isArray(v)) throw new Invalid('Quick facts must be a list.');
+  const facts = v.map((f) => text(f, 'Each quick fact', 80)).filter(Boolean);
+  if (facts.length > 8) throw new Invalid('Keep it to 8 quick facts.');
+  return facts;
+}
 
 function text(v: unknown, field: string, max: number, required = false): string {
   if (v == null) v = '';
@@ -94,6 +106,37 @@ function stock(v: unknown): Stock {
   }
 }
 
+function priceAndStock(b: Record<string, unknown>) {
+  const price = money(b.price, 'Price', { allowZero: false });
+  if (!price) throw new Invalid('Price must be at least $0.01.');
+  return { price, stock: stock(b.stock) };
+}
+
+function previousSaleFields(body: unknown) {
+  const previous = obj(body, 'Previous product');
+  if (typeof previous.visible !== 'boolean') throw new Invalid('Check the product visibility.');
+  return { price: money(previous.price, 'Previous price'), stock: stock(previous.stock), visible: previous.visible };
+}
+
+export function validatePreviousSaleFields(body: unknown) {
+  try {
+    return { ok: true, value: previousSaleFields(body) } as const;
+  } catch (e) {
+    if (e instanceof Invalid) return { ok: false, error: e.message } as const;
+    throw e;
+  }
+}
+
+export function validateQuickEdit(body: unknown) {
+  try {
+    const b = obj(body, 'Product');
+    return { ok: true, value: priceAndStock(b), previous: previousSaleFields(b.previous) } as const;
+  } catch (e) {
+    if (e instanceof Invalid) return { ok: false, error: e.message } as const;
+    throw e;
+  }
+}
+
 export function validatePiece(body: unknown): Result<PieceInput> {
   try {
     const b = obj(body, 'Piece');
@@ -144,13 +187,15 @@ export function validatePiece(body: unknown): Result<PieceInput> {
         story: text(b.story, 'About this piece', 2000),
         material: text(b.material, 'Material', 120),
         care: text(b.care, 'Care', 300),
-        price: money(b.price, 'Price', { allowZero: false }),
+        ...(b.note === undefined ? {} : { note: text(b.note, 'Short note', 80) }),
+        ...(b.quickFacts === undefined ? {} : { quickFacts: factList(b.quickFacts) }),
+        ...priceAndStock(b),
+        ...(b.wasPrice === undefined ? {} : { wasPrice: b.wasPrice === null || b.wasPrice === '' ? null : money(b.wasPrice, 'Was price', { allowZero: false }) }),
         images,
         finishes,
         sizes,
         optionNames,
         personalization,
-        stock: stock(b.stock),
         visible: Boolean(b.visible),
       },
     };

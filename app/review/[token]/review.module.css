@@ -1,5 +1,5 @@
 .page { max-width: 760px; padding-top: 56px; padding-bottom: 104px; }
-.eyebrow { margin: 0 0 8px; font: 500 11px var(--font-ui); letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-hover); }
+.eyebrow { margin: 0 0 8px; font: 500 max(var(--read-min), 11px) var(--font-ui); letter-spacing: min(var(--track-max), 0.22em); text-transform: uppercase; color: var(--accent-hover); }
 .title { margin: 0; font-family: var(--font-display); font-size: clamp(40px, 6vw, 64px); font-weight: 400; line-height: 1.05; color: var(--text-strong); }
 .intro { margin: 14px 0 36px; font-family: var(--font-display); font-size: 20px; color: var(--text-muted); }
 .note { padding: 18px 20px; border: 1px solid var(--border-strong); font-family: var(--font-display); font-size: 19px; color: var(--text); }
@@ -10,7 +10,7 @@
 .piece { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; align-items: start; }
 .thumb { display: block; width: 72px; }
 .pieceBody { display: grid; gap: 10px; min-width: 0; }
-.label { font: 500 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.label { font: 500 max(var(--read-min), 11px) var(--font-ui); letter-spacing: min(var(--track-max), 0.14em); text-transform: uppercase; color: var(--text-muted); }
 .optional { margin-left: 6px; letter-spacing: 0; text-transform: none; color: var(--text-subtle); font-weight: 400; }
 .input {
   width: 100%;
@@ -35,3 +35,11 @@
 /* The Google review link: offered to everyone, below the form (lib/review-links.ts). */
 .google { margin-top: 20px; }
 .google a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* A piece's photo (lib/review-photos.ts): picked with a plain button-like label, its status in words. */
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.photoStatus { margin: 0; font-size: 14.5px; color: var(--text-muted); }
+.photoPick { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px dashed var(--border-strong); font: 500 14px var(--font-ui); color: var(--text); cursor: pointer; }
+.photoPick:focus-within { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.linkButton { min-height: 44px; padding: 0; background: none; border: 0; font: 14.5px var(--font-ui); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linkButton:disabled { opacity: 0.5; cursor: default; }

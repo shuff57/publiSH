@@ -6,7 +6,8 @@ import { openMemoryDb, d1, type DatabaseSync } from './helpers/sqlite-d1';
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', () => ({ getD1: () => d1(sqlite) }));
 
-import { purgeExpiredData } from '@/lib/retention';
+import { purgeExpiredData, RATE_LIMIT_PURGE_SECONDS, RATE_LIMIT_PURGE_HOURS } from '@/lib/retention';
+import { RATE_POLICIES } from '@/lib/rate-limit';
 
 const count = (t: string) => (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t}`).all()[0] as { n: number }).n;
 
@@ -27,7 +28,7 @@ beforeEach(() => {
     INSERT INTO stock_notifications (product_id, email, confirmed_at, confirm_sent_at) VALUES
       (900, 'ok@x.com', datetime('now'), datetime('now', '-30 days'));
     INSERT INTO rate_limits (key, window_start, count) VALUES
-      ('contact:1.1.1.1', CAST(strftime('%s', 'now') AS INTEGER) - 10800, 3),
+      ('contact:1.1.1.1', CAST(strftime('%s', 'now') AS INTEGER) - 26 * 3600, 3),
       ('contact:2.2.2.2', CAST(strftime('%s', 'now') AS INTEGER) - 3000, 1);
   `);
 });
@@ -69,7 +70,35 @@ describe('scheduling', () => {
   it('wires a daily cron to the purge', () => {
     const toml = readFileSync(path.join(process.cwd(), 'wrangler.toml'), 'utf8');
     expect(toml).toMatch(/main = "custom-worker\.js"/);
-    expect(toml).toMatch(/\[triggers\]\s*crons = \["[^"]+"\]/);
+    // The top-level Worker's triggers: the daily jobs, plus the hourly email-campaign run (lib/crons.ts).
+    const triggers = /\n\[triggers\]\n(?:#.*\n)*crons = (\[[^\]]*\])/.exec(toml);
+    expect(triggers).not.toBeNull();
+    expect(JSON.parse(triggers![1])).toContain('17 3 * * *');
     expect(readFileSync(path.join(process.cwd(), 'custom-worker.js'), 'utf8')).toMatch(/purgeExpiredData/);
+  });
+});
+
+describe('rate-limit counters', () => {
+  const windows = Object.values(RATE_POLICIES).map((p) => p.windowSec);
+
+  it('are kept an hour past the longest window any policy uses, so no limit is cut short', () => {
+    expect(RATE_LIMIT_PURGE_SECONDS).toBe(Math.max(...windows) + 3600);
+    for (const [name, p] of Object.entries(RATE_POLICIES)) expect(RATE_LIMIT_PURGE_SECONDS, name).toBeGreaterThan(p.windowSec);
+    // Today the longest windows are a day (sandboxAi, sandboxAiAll, collabPost, collabReport): 25 hours.
+    expect(Math.max(...windows)).toBe(24 * 60 * 60);
+    expect(RATE_LIMIT_PURGE_HOURS).toBe(25);
+  });
+
+  it('a day-long counter halfway through its day survives the daily cleanup and still refuses', async () => {
+    const { checkRateLimit } = await import('@/lib/rate-limit');
+    const db = d1(sqlite);
+    const start = Date.now() - 20 * 60 * 60 * 1000; // 20 hours ago
+    for (let i = 0; i < RATE_POLICIES.collabPost.limit; i++) expect((await checkRateLimit(db, 'collabPost', 'maker-1', start)).allowed).toBe(true);
+    await purgeExpiredData(db);
+    expect((await checkRateLimit(db, 'collabPost', 'maker-1')).allowed).toBe(false);
+    // Once the whole day and the hour after it are over, the cleanup takes it.
+    sqlite.exec(`UPDATE rate_limits SET window_start = window_start - 6 * 3600 WHERE key = 'collabPost:maker-1'`);
+    await purgeExpiredData(db);
+    expect(count('rate_limits')).toBe(1); // only the fresh contact counter from the fixture is left
   });
 });

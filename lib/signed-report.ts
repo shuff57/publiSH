@@ -12,6 +12,8 @@
 // than PER_HOUR a hour (its own table, report_requests, so it never uses up the preview password's quota).
 // The answer is signed too, bound to the request's nonce and the exact body. Aggregate numbers only.
 import { bufferToHex, constantTimeEqual } from './auth/hex';
+import { stableSiteKey } from './sites';
+import { siteContactScope } from './publish-login-sites';
 
 export const REPORT_PATH = '/api/publish/report';
 export const SKEW_SEC = 60;
@@ -21,29 +23,39 @@ export const H = { ts: 'x-publish-ts', nonce: 'x-publish-nonce', sig: 'x-publish
 export const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
 const enc = new TextEncoder();
-async function hmac(secret: string, message: string): Promise<string> {
+export async function hmac(secret: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return bufferToHex(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
 }
 
 /** One site's key, derived by publiSH from PUBLISH_REPORT_SECRET. */
-export const siteReportKey = (master: string, siteKey: string) => hmac(master, `report:${siteKey}`);
+// stableSiteKey: a renamed site keeps the key its REPORT_KEY secret was made with (lib/sites.ts stableKey).
+export const siteReportKey = (master: string, siteKey: string) => hmac(master, `report:${stableSiteKey(siteKey)}`);
 
 /**
- * The site's own key (secret REPORT_KEY), or null when it has none, a short one, or a master secret pasted in
- * its place (the report master, or the login handoff secret).
+ * The site's own key (secret REPORT_KEY), or null when it has none, a short one, or another secret on the same
+ * Worker pasted in its place (PUBLISH_REPORT_SECRET, or the site's own handoff value). Best effort: a site holds
+ * neither publiSH's report master nor its handoff master (lib/handoff-secret.ts), so a pasted master can't be
+ * recognised here.
  */
-export function ownReportKey(env: Record<string, unknown>): string | null {
-  const k = typeof env.REPORT_KEY === 'string' ? env.REPORT_KEY : '';
-  for (const name of ['PUBLISH_REPORT_SECRET', 'PUBLISH_HANDOFF_SECRET']) {
-    const master = typeof env[name] === 'string' ? (env[name] as string) : '';
-    if (master && constantTimeEqual(k, master)) return null;
-  }
-  return k.length >= MIN_KEY ? k : null;
+export function ownReportKey(env: Record<string, unknown>, fallback?: Record<string, unknown>): string | null {
+  const scoped = siteContactScope(env, fallback).active;
+  const name = scoped ? 'PUBLISH_STAGING_REPORT_KEY' : 'REPORT_KEY';
+  const read = (source: Record<string, unknown> | undefined) => {
+    const k = typeof source?.[name] === 'string' ? source[name] as string : '';
+    for (const values of [env, fallback]) for (const masterName of ['PUBLISH_REPORT_SECRET', 'PUBLISH_STAGING_REPORT_SECRET', 'PUBLISH_HANDOFF_SECRET']) {
+      const master = typeof values?.[masterName] === 'string' ? values[masterName] as string : '';
+      if (master && constantTimeEqual(k, master)) return null;
+    }
+    return k.length >= MIN_KEY ? k : null;
+  };
+  // In scope, a present but invalid Cloudflare key fails closed; it cannot fall back to the live key.
+  if (scoped && env[name] !== undefined) return read(env);
+  return read(env) ?? read(fallback);
 }
 
 export const requestMessage = (method: string, path: string, siteKey: string, month: string, ts: string, nonce: string) =>
-  ['publiSH report request', method.toUpperCase(), path, siteKey, month, ts, nonce].join('\n');
+  ['publiSH report request', method.toUpperCase(), path, stableSiteKey(siteKey), month, ts, nonce].join('\n');
 export const responseMessage = (nonce: string, body: string) => ['publiSH report answer', nonce, body].join('\n');
 
 /** Headers for publiSH's signed GET of site `siteKey`'s report for `month`. */

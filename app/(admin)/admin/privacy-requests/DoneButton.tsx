@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ui from '../admin-ui.module.css';
 import { useRouter } from 'next/navigation';
 
 export default function DoneButton({ id }: { id: number }) {
@@ -29,9 +30,11 @@ export default function DoneButton({ id }: { id: number }) {
 
   return (
     <div>
-      <label className="form-label" htmlFor={`note-${id}`}>What was done (optional)</label>
-      <input id={`note-${id}`} className="form-input" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />{' '}
-      <button type="button" className="btn btn-outline" onClick={done} disabled={busy}>Mark done</button>
+      <div className={ui.field} style={{ marginBottom: 12 }}>
+        <label className={ui.label} htmlFor={`note-${id}`}>What you did (you can leave this empty)</label>
+        <input id={`note-${id}`} className={ui.input} value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <button type="button" className={ui.secondary} onClick={done} disabled={busy}>Mark done</button>
       {error && <span role="alert"> {error}</span>}
     </div>
   );

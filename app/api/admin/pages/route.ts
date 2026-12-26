@@ -4,6 +4,7 @@ import { createCustomPage, listCustomPages, slugTaken } from '@/lib/builder/stor
 import { validatePageSettings } from '@/lib/page-settings';
 import { isStarterKey, starterDoc, type StarterSite } from '@/components/site-sections/defaults';
 import { site } from '@/lib/site';
+import { isDropStore } from '@/lib/storefront';
 import { shopWords } from '@/lib/shop-words';
 import { getSocialLinks, socialList } from '@/lib/social-links';
 
@@ -16,7 +17,7 @@ async function linksFor(db: D1Database): Promise<StarterSite> {
   const social = socialList((await getSocialLinks(db).catch(() => ({ links: {} }))).links)[0]?.url ?? null;
   return {
     shop: s.businessKind === 'shops' || s.businessKind === 'food' || s.orderBy ? { label: words.current, href: words.backHref } : null,
-    book: s.classes ? { label: 'Book a class', href: '/classes' } : { label: 'Get in touch', href: '/custom#form' },
+    book: s.classes ? { label: 'Book a class', href: '/classes' } : { label: 'Contact us', href: '/custom#form' },
     social,
   };
 }
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const json = await readJson(req);
   if (!json.ok) return json.res;
-  const v = validatePageSettings(json.body);
+  const v = validatePageSettings(json.body, { showcase: !!site().showcase, drop: isDropStore(site()) });
   if (!v.ok) return fail(v.error);
   const db = getD1();
   if ((await listCustomPages(db)).length >= MAX_CUSTOM_PAGES) return fail(`The shop can have up to ${MAX_CUSTOM_PAGES} pages of your own. Delete one first.`);

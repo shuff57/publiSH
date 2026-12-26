@@ -13,16 +13,26 @@ export interface QuoteItem {
   token?: string;
 }
 
+/** A priced line: what tax is asked about, and what the automatic rules look at (lib/checkout/auto-discount.ts). */
+export interface QuotedLine {
+  amountCents: number;
+  reference: string;
+  unitCents: number;
+  qty: number;
+  menuId: number | null;
+  private: boolean;
+}
+
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 export async function quoteLines(
   db: D1Database,
   raw: unknown
-): Promise<{ ok: true; lines: { amountCents: number; reference: string }[] } | { ok: false; error: string; status: number }> {
+): Promise<{ ok: true; lines: QuotedLine[] } | { ok: false; error: string; status: number }> {
   const items = (Array.isArray(raw) ? raw.slice(0, 30) : []) as QuoteItem[];
   if (!items.length) return { ok: false, error: 'Your cart is empty.', status: 400 };
   const pieces = await getPiecesForCheckout(db, items.map((l) => Number(l?.productId)));
-  const lines: { amountCents: number; reference: string }[] = [];
+  const lines: QuotedLine[] = [];
   for (const l of items) {
     const found = pieces.get(Number(l?.productId));
     const qty = Number(l?.qty);
@@ -33,7 +43,8 @@ export async function quoteLines(
     if (!ok) return { ok: false, error: 'A piece in your cart is no longer available.', status: 410 };
     const priced = priceLine(found.piece, { finish: str(l.finish, 60), size: str(l.size, 60), text: str(l.text, 300) });
     if (!priced.ok) return { ok: false, error: priced.error, status: 400 };
-    lines.push({ amountCents: toCents(priced.unitPrice) * qty, reference: `piece-${found.piece.id}` });
+    const unitCents = toCents(priced.unitPrice);
+    lines.push({ amountCents: unitCents * qty, reference: `piece-${found.piece.id}`, unitCents, qty, menuId: found.piece.menuId, private: !!found.privateToken });
   }
   return { ok: true, lines };
 }

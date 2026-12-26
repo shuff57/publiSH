@@ -59,6 +59,7 @@ const copyReq = (body: unknown, secret = SECRET) =>
   );
 const message = (over: Record<string, unknown> = {}) => ({
   id: 'a1b2c3d4-0000-4000-8000-000000000001',
+  // lhd-contact's own name for 4U3D's form (lib/sites.ts contactForm), kept as 3d4u after the site key's rename.
   site: '3d4u',
   name: 'Mo',
   email: 'mo@example.com',

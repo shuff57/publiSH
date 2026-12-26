@@ -2,6 +2,7 @@
    shapes come from themeCss(SHOWCASE_THEME) scoped to .shell, light or dark with the device, so a
    site's own style can never make its admin hard to use. */
 .shell {
+  --field-outline: #777481;
   --season-lmin: 0.66;
   --season-lmax: 1;
   --photo-filter: none;
@@ -19,12 +20,12 @@
   font-family: var(--font-ui);
 }
 @media (prefers-color-scheme: dark) {
-  .shell { --ok-text: #9FD09E; --shadow: rgba(0, 0, 0, 0.5); }
+  .shell { --field-outline: #9894a4; --ok-text: #9FD09E; --shadow: rgba(0, 0, 0, 0.5); }
 }
 /* The page behind it too (seen when a phone scrolls past the edge). */
-/* Buttons and fields take the admin's shape (6px corners); rules that set their own corners win. */
+/* Buttons and fields take the admin's shape: one corner for everything to press or to write in. Rules that set their own corners win. */
 .shell :where(button, input:not([type='checkbox'], [type='radio'], [type='color'], [type='range']), select, textarea, a[class*='primary'], a[class*='secondary'], a[class*='danger']) {
-  border-radius: var(--radius-btn);
+  border-radius: 12px;
 }
 :global(html):has(.shell),
 :global(body):has(.shell) { background-color: #F4F4F1; color-scheme: light dark; }
@@ -40,17 +41,20 @@
   align-items: center;
   justify-content: space-between;
   height: 60px;
-  background-color: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(12px);
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 25;
 }
-
-.brandRow {
-  display: flex;
-  align-items: center;
-  gap: 32px;
+/* The frosted background sits on a layer behind the header, not on the header itself: a backdrop-filter on the
+   header would make it the containing block of the menu drawer (position: fixed), clipping the drawer to the
+   header's 60px so its links never showed. */
+.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(12px);
 }
 
 .brand {
@@ -69,66 +73,76 @@
 
 .nav {
   display: flex;
-  gap: 24px;
+  align-items: center;
+  gap: 4px;
 }
 
 .navLink {
-  font: 500 14px var(--font-ui);
-  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font: 500 16px var(--font-ui);
+  white-space: nowrap;
+  color: var(--text);
 }
-.navLink:hover { color: var(--text-strong); }
+.navLink:hover { background: var(--bg-secondary); color: var(--text-strong); }
+.navLink[aria-current='page'] { background: var(--bg-secondary); color: var(--accent-hover); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
+.navLink:focus-visible, .seeSite:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
 .navBadge {
   display: inline-block;
-  min-width: 18px;
+  min-width: 22px;
   margin-left: 6px;
-  padding: 1px 5px;
-  border-radius: 9px;
-  background: var(--text-muted);
-  color: var(--bg, #fff);
-  font-size: 10px;
-  letter-spacing: 0;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--bg);
+  font: 700 14px/22px var(--font-ui);
   text-align: center;
 }
+/* Work begun but not finished or published: a dot, so it is never mistaken for a count. */
+.unfinished { width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: var(--accent-hover); flex: none; }
+
+.actions { display: flex; align-items: center; gap: 8px; flex: none; }
+/* The way to look at the site: the same button in the same place on every site, open or not. */
+.seeSite {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding-inline: 14px; border-radius: 10px;
+  border: 1px solid var(--field-outline, var(--border-strong)); font: 600 16px var(--font-ui); color: var(--text-strong); white-space: nowrap;
+}
+.seeSite svg { flex: none; }
 
 .newDot { display: inline-block; margin-left: 6px; vertical-align: 2px; }
 .newDot span { display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-hover); }
 
-.signOut {
-  font: 500 14px var(--font-ui);
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 8px;
-}
-
 .main {
   padding: 40px 32px;
-  max-width: 1200px;
+  max-width: 824px;
   margin: 0 auto;
 }
 
-/* ─── Mobile menu trigger + drawer ─────────────────────────────────────── */
+/* ─── Menu button + drawer ─────────────────────────────────────── */
 .mobileMenuBtn {
-  display: none;
-  padding: 8px;
-  flex-direction: column;
-  gap: 5px;
-  background: none;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--field-outline, var(--border-strong));
+  border-radius: 10px;
+  background: var(--bg);
+  font: 600 16px var(--font-ui);
+  color: var(--text-strong);
   cursor: pointer;
-  flex-shrink: 0;
+  flex: none;
 }
-
-.mobileMenuLine {
-  display: block;
-  width: 22px;
-  height: 1.5px;
-  background-color: var(--text);
-}
-
-.mobileMenuLineShort { width: 16px; }
+.menuLines { display: grid; gap: 4px; }
+/* What is in it beside the five jobs in the bar: named where there is room. */
+.menuMore { display: none; }
+@media (min-width: 1200px) { .menuMore { display: inline; } }
+.menuLines i { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; }
 
 .drawer {
   position: fixed;
@@ -166,9 +180,13 @@
 .drawerBrand { font: 600 16px var(--font-ui); color: var(--text-strong); }
 
 .drawerCloseBtn {
-  background: none;
-  border: none;
-  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--field-outline, var(--border-strong));
+  border-radius: 12px;
+  padding: 6px 14px;
   cursor: pointer;
   font-size: 18px;
   color: var(--text);
@@ -198,69 +216,103 @@
 
 .drawerSignOutBtn {
   width: 100%;
-  text-align: left;
-  padding: 12px 0;
-  font: 500 15px var(--font-ui);
-  color: var(--text-muted);
-  background: none;
-  border: none;
+  text-align: center;
+  padding: 12px;
+  font: 600 16px var(--font-ui);
+  color: var(--text-strong);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
   cursor: pointer;
-  min-height: 44px;
+  min-height: 48px;
 }
 
-/* The admin menu has grown: keep every item on one line, tighten it on smaller laptops, and use the
-   menu button where it no longer fits (the phone tab bar stays phone-only). */
-.brand, .navLink, .signOut { white-space: nowrap; }
-@media (max-width: 1400px) {
-  .header { padding: 0 20px; }
-  .brandRow { gap: 18px; }
-  .nav { gap: 16px; }
+.header { padding-inline: clamp(12px, 3vw, 44px); gap: clamp(8px, 1.5vw, 24px); }
+.brand, .siteName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.siteLogo { min-width: 0; }
+.drawerPanel { width: min(360px, 94vw); }
+.drawerLink { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 18px; text-align: left; background: transparent; }
+.nextLevel { margin-left: auto; flex-shrink: 0; color:var(--accent-hover); }
+.drawerCloseBtn { min-width: 48px; min-height: 48px; }
+/* With less room the business's own name or logo leads. */
+@media (max-width: 1340px) {
+  .header .brand:has(.siteName, .siteLogo) :is(.wordmark, .brandSep) { display: none; }
+  .navLink { padding-inline: 9px; }
 }
-@media (max-width: 1240px) {
-  .nav { display: none; }
-  .mobileMenuBtn { display: flex; }
+/* Where six places and the buttons only just fit, they sit a little closer so the business keeps its name. */
+@media (min-width: 1021px) and (max-width: 1240px) {
+  .header .navLink { padding-inline: 6px; }
+  .header .actions { gap: 4px; }
+  .header .nav { gap: 0; }
+  .header .seeSite svg { display: none; }
 }
-/* Each link past twelve needs about 90px more before the full menu fits (measured at 13: 1350px). */
-@media (max-width: 1360px) {
-  .header[data-nav='13'] .nav { display: none; }
-  .header[data-nav='13'] .mobileMenuBtn { display: flex; }
-}
-@media (max-width: 1450px) {
-  .header[data-nav='14'] .nav { display: none; }
-  .header[data-nav='14'] .mobileMenuBtn { display: flex; }
-}
-@media (max-width: 1540px) {
-  .header[data-nav='15'] .nav { display: none; }
-  .header[data-nav='15'] .mobileMenuBtn { display: flex; }
-}
-
+@media (max-width: 1020px) { .nav { display: none; } }
 @media (max-width: 767px) {
   .header {
     padding: 0 16px;
     height: 56px;
   }
-  .brandRow { gap: 12px; }
   .wordmark, .siteLogo { height: 20px; }
   .brand { gap: 10px; }
-  .nav { display: none; }
-  .signOut { display: none; }
-  .main { padding: 24px 16px 150px; }
-  .mobileMenuBtn { display: flex; }
+  .main { padding: 20px 16px 92px; }
+  .mobileMenuBtn, .seeSite { min-height: 44px; padding-inline: 10px; gap: 6px; }
+}
+/* On a phone the eye gives its room to Find, so the business's name keeps its own. */
+@media (max-width: 480px) {
+  .header .seeSite svg { display: none; }
+  .header .actions { gap: 4px; }
+  .header { padding-inline: 12px; gap: 6px; }
+  .header .mobileMenuBtn, .header .seeSite { padding-inline: 8px; }
+}
+/* The narrowest phones: the menu is its three lines, still called "Menu". */
+@media (max-width: 360px) {
+  .menuText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .header .mobileMenuBtn { min-width: 44px; }
 }
 
-/* Go Live state, always visible; links to the switch in Settings. */
-.livePill {
-  display: inline-flex;
+/* Not open yet, asked to open, offline: a thin row under the bar, only while there is something to say. */
+.stateBar {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  flex: none;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--warn-text) 50%, transparent);
-  border-radius: 999px;
-  font: 600 12px var(--font-ui);
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--warn-text) 8%, var(--bg));
+  font: 600 15px/1.3 var(--font-ui);
   color: var(--warn-text);
 }
-.livePill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.livePill[data-live='true'] { border-color: color-mix(in srgb, var(--ok-text) 50%, transparent); color: var(--ok-text); }
-.livePill:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.stateBar i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.stateBar svg { flex: none; }
+.stateBar small { margin-left: 8px; font: 500 14px/1.3 var(--font-ui); }
+.stateBar:hover { color: var(--warn-text); text-decoration: underline; text-underline-offset: 4px; }
+.stateBar:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -2px; }
+.stateBar[aria-current=page] { box-shadow: inset 0 -3px 0 currentColor; }
+
+/* On a low window the row takes its room from the space under it, so the buttons of a page stay where they were. */
+@media (min-width: 761px) and (max-height: 760px) { .stateBar + .main { padding-top: 14px; } }
+
+/* The full-screen editor has its own navigation. Remove the covered controls from keyboard order. */
+.shell:has([data-page-editor]) > :not(.main, style) { display: none; }
+:global(body):has(.shell [data-page-editor]) { overflow: hidden; }
+
+.mobileMenuBtn:focus-visible, .drawerLink:focus-visible, .drawerCloseBtn:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: -2px;
+}
+.drawerLink:hover, .drawerLink[aria-current] { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+
+/* On a phone a long name takes two lines. */
+@media (max-width: 480px) {
+  .header .brand .siteName { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 16px; line-height: 1.15; }
+}
+
+/* Adding a class or a product on a phone: the form's own bar has the bottom of the screen. The way back is at the top, and the
+   menu has every place. */
+@media (max-width: 767px) {
+  .shell:has(form:is([data-adding], [data-new])) nav[data-tabs] { display: none; }
+  .shell:has(form:is([data-adding], [data-new])) .main { padding-bottom: 0; }
+}
+/* Home says it itself, in a sentence, and its card is the way on. */
+.shell:has([data-says-closed]) .stateBar { display: none; }

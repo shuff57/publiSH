@@ -19,6 +19,11 @@
 .reach { font-size: 0.8125rem; color: var(--text-muted, inherit); white-space: nowrap; }
 .reach[data-reach='up']::before { content: '● '; color: var(--ok-text); }
 .reach[data-reach='down']::before { content: '● '; color: var(--danger, #A3312A); }
+/* A card's answer status and, when the look failed, its Check again (components/owner/ReachStatus.tsx). */
+.reachStatus { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.reachStatus form { display: inline-flex; }
+.reachHelp { margin: 0; padding: 10px 14px; border-left: 3px solid var(--warn-text); background: var(--bg-secondary); color: var(--text); font-size: 0.875rem; line-height: 1.5; }
+.reachHelp:empty { position: absolute; padding: 0; border: 0; }
 @media (max-width: 640px) {
   .row { grid-template-columns: 1fr; }
 }
@@ -49,7 +54,11 @@
 .note[data-kind='alert'] { border-left-color: var(--danger, #A3312A); background: color-mix(in srgb, var(--danger, #A3312A) 7%, transparent); }
 .note[data-kind='ok'] { border-left-color: var(--ok-text); background: color-mix(in srgb, var(--ok-text) 7%, transparent); }
 .legend { margin: 0 0 8px; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
-.legend summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.legend summary { cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; list-style: none; }
+/* A visible disclosure marker (the same ▸ the card's folds use), so it reads as something to open. */
+.legend summary::-webkit-details-marker { display: none; }
+.legend summary::before { content: '▸'; font-size: 14px; color: var(--text); transition: transform 0.15s var(--ease-out); }
+.legend[open] > summary::before { transform: rotate(90deg); }
 .legend p { margin: 4px 0 0; max-width: 80ch; }
 .legend strong { color: var(--text); font-weight: 600; }
 .pageHead { align-items: flex-end; }
@@ -79,6 +88,13 @@
 /* Fields on a card: a clear box against the card surface (3:1 border), the value in full-strength text. */
 .site :is(input:not([type='checkbox']):not([type='hidden']), select, textarea) { background: var(--bg); border-color: var(--text-muted); color: var(--text-strong); }
 .site input::placeholder { color: var(--text-subtle); }
+.site input[name='hostname']:disabled {
+  background: color-mix(in srgb, var(--text) 7%, var(--bg));
+  border: 1px dashed var(--border-strong);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.site input[name='hostname']:disabled::placeholder { color: var(--text-muted); opacity: 1; }
 .site[data-tone='warn'] { border-left-color: var(--warn-text, #8A5A00); }
 .site[data-tone='alert'] { border-left-color: var(--danger, #A3312A); }
 .siteHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
@@ -90,18 +106,27 @@
 .stage[data-tone='ok'] { color: var(--ok-text); }
 .stage[data-tone='warn'] { border-color: currentColor; color: var(--warn-text, #8A5A00); }
 .stage[data-tone='alert'] { border-color: currentColor; color: var(--danger, #A3312A); }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 0.875rem; align-items: center; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 0.875rem; align-items: baseline; }
 .facts dt { color: var(--text-muted, inherit); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
-.secret { display: inline-flex; align-items: center; gap: 8px; }
-.secret code { padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 4px; }
-.pwForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* The password row: its label on the masked field's line (baseline, not centred on the whole cell with Make a new password
+   under it); the value stays on one line (a long shown password scrolls in its box); Show and Copy wrap under it if they must. */
+.secret { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.secret code { padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 4px; white-space: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; }
+/* The info rows and, under them on the card's left edge (not indented under the values), Make a new password: the
+   warning first, then the button. Set apart from Copy by the gap. In the message's "Still to fill in" note it sits under the words. */
+.info { display: grid; gap: 12px; }
+.pwForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
 .pwForm span { font-size: 0.8125rem; color: var(--text-muted); }
+.note > .pwForm { margin-top: 10px; }
 
 /* Stage buttons: forward on the left; pause and take down apart, on the right. */
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-top: 4px; }
-.forward, .stop { display: flex; flex-wrap: wrap; gap: 8px; }
+.forward, .stop { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .stop { margin-left: auto; }
+.launchCheck { display: grid; gap: 8px; min-width: 0; margin: 0 0 10px; padding: 0; border: 0; }
+.launchCheck legend { margin-bottom: 4px; }
+.launchCheck label { align-items: flex-start; }
 
 .panels { display: grid; border-top: 1px solid var(--border); }
 .panel { border-bottom: 1px solid var(--border); padding: 6px 0; }
@@ -113,8 +138,23 @@
 .panel[open] > summary::before { transform: rotate(90deg); }
 .panel[open] > summary { margin-bottom: 10px; }
 .messageBox { margin: 0 0 10px; font-size: 0.875rem; }
+.expandMessage {
+  display: block; min-height: 44px; margin-left: auto; padding: 0 4px;
+  color: var(--accent-hover); background: transparent; border: 0; cursor: pointer;
+  font: 500 0.875rem var(--font-ui); text-decoration: underline; text-underline-offset: 3px;
+}
+.expandMessage:hover { color: var(--text-strong); }
+.expandMessage:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 .fields { display: grid; gap: 14px; max-width: 640px; }
-.check { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+/* On a card the forms run the card's width, like the message box and the billing boxes above them (one width per card). */
+.site .fields { max-width: none; }
+/* The whole row is the target (32px tall at least) and the box is big enough to hit. */
+.check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 0.875rem; cursor: pointer; }
+.check input[type='checkbox'] { width: 20px; height: 20px; flex: none; margin: 0; cursor: pointer; }
+.noBreak { white-space: nowrap; }
+/* The links under the title: one left-aligned row that wraps with even gaps. */
+.boardLinks { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 20px; margin-top: 4px; }
+.boardLinks a { display: inline-flex; align-items: center; min-height: 32px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 .billingJobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 12px; }
 .job { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-btn); }
@@ -133,11 +173,21 @@
   .siteTools { width: 100%; }
   .actions, .forward, .stop { flex-direction: column; align-items: stretch; width: 100%; }
   .actions form, .actions button { width: 100%; }
-  .overview { grid-template-columns: repeat(3, 1fr); }
   .pageHead { flex-direction: column; align-items: flex-start; gap: 4px; }
   .copyRow { flex-direction: column; }
   .small { min-height: 44px; }
   .panel > summary { min-height: 44px; }
+  /* The masked password takes the row's free width beside Show; Copy drops under them rather than squeezing the dots. */
+  .secret code { flex: 1 1 auto; }
+}
+
+/* Keep the last word with its arrow. Below 380px the auto-fit grid has room for two tiles. */
+@media (min-width: 380px) and (max-width: 640px) {
+  .overview { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 379px) {
+  .tools { gap: 4px; }
+  .tools form button { padding-inline: 4px; }
 }
 
 /* Phase B */
@@ -145,7 +195,7 @@
 .blocked p { margin: 0; }
 .blocked .howto { display: block; }
 .blocked .howto p { margin-top: 6px; }
-.jobWide { max-width: 520px; margin-top: 12px; }
+.jobWide { margin-top: 12px; }
 .value { min-height: 48px; display: flex; align-items: center; color: var(--text-strong); font-size: 0.9375rem; }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
 .summaryLine { margin: 0 0 6px; font-size: 0.875rem; color: var(--text); }
@@ -169,12 +219,21 @@
 .steps li[data-done] { color: var(--ok-text); border-color: color-mix(in srgb, var(--ok-text) 45%, transparent); }
 .site button[aria-busy='true'] { cursor: progress; opacity: 0.85; }
 .steps li[data-next] { color: var(--text-strong); border-color: var(--accent-hover); font-weight: 600; }
+/* The Next chip is a link to its step's fold or button (BoardKeys jumpTo): the whole chip is the target, underlined. */
+.steps li[data-next]:has(> a) { padding: 0; }
+.steps li[data-next] > a { display: inline-block; padding: 2px 8px; color: inherit; text-decoration: underline; text-underline-offset: 2px; border-radius: 999px; }
+.steps li[data-next] > a:hover { background: color-mix(in srgb, var(--accent-hover) 8%, transparent); }
+/* Nothing on the card does that step: a flat label like the other chips, never an outline that looks pressable. */
+.steps li[data-flat] { border-color: var(--border); }
 /* The pressed button stays readable while the others wait. */
 .site button[aria-busy='true']:disabled { opacity: 1; border-style: solid; color: var(--text-strong); }
 .copied { font-size: 0.8125rem; color: var(--text-muted); margin-left: 10px; }
 /* Polish 2026-12-10 */
 /* Copy message and Mark as sent: one row under the message. */
 .messageActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
+/* Copy message's "Copy anyway?" question: beside the button on a wide screen, under it and flush with its left edge on a phone. */
+.messageActions [data-part='copy-confirm'] { margin-left: 10px; }
+.messageActions [data-part='copied'] { margin-left: 10px; }
 .sentMark { font-size: 0.8125rem; color: var(--ok-text); font-weight: 600; }
 .sentLine { margin: 0; font-size: 0.875rem; color: var(--ok-text); }
 /* The setup fee asked where its blank is, under the note (the same form as Billing's). */
@@ -195,18 +254,76 @@
 .recordPart > span:first-child { flex: 1 1 100%; }
 .recordPart code { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text-strong); }
 .domainActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 8px; }
+/* Mailbox (lib/site-mail.ts, components/owner/MailboxPanel.tsx): under the website records, set apart by a rule. */
+.mailbox { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--border); }
+.mailRecord { display: grid; grid-template-columns: 148px minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 16px; align-items: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-btn); }
+.mailRecord[data-verb='change'] { border-left: 3px solid var(--warn-text, #8A5A00); }
+.mailWhat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.mailPurpose { font-size: 0.8125rem; color: var(--text); }
+.mailFound { font: 500 0.75rem var(--font-ui); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+.mailFound[data-state='found'] { color: var(--ok-text); border-color: color-mix(in srgb, var(--ok-text) 45%, transparent); }
+.mailHold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; }
+.mailHold > .note { flex: 1 1 320px; margin: 0; }
+.mailInline { display: block; margin-top: 6px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.mailChange { margin-top: 12px; }
+.mailChange > summary { cursor: pointer; font-size: 0.875rem; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; min-height: 32px; display: flex; align-items: center; }
 @media (max-width: 640px) {
   /* Phone: the message's buttons and the stage buttons fill the width (touch targets). */
   .forward button, .forward form { width: 100%; }
   .forward form + form:has(.quietAction) { margin-left: 0; margin-top: 8px; }
   .messageActions { flex-direction: column; align-items: stretch; }
   .messageActions > span, .messageActions > form, .messageActions button { width: 100%; }
+  .messageActions [data-part='copy-confirm'] { margin-left: 0; margin-top: 8px; }
+  .messageActions [data-part='copied'] { margin-left: 0; }
   .invoiceJob { flex-direction: column; align-items: stretch; }
   .invoiceJob > button { margin-top: 0; width: 100%; }
   .invoiceJob > .invoiceAmount { flex: none; }
   /* Own domain: one record part under another, Check now and Remove full width. */
   .record { grid-template-columns: 1fr; }
+  .mailRecord { grid-template-columns: 1fr; }
+  .mailWhat { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .mailHold > form, .mailHold button { width: 100%; }
   .domainActions { flex-direction: column; align-items: stretch; }
   .domainActions form, .domainActions button { width: 100%; }
   .domainActions .stop { margin-left: 0; margin-top: 8px; }
+  /* Make it live's box fills the width; its button too. */
+  .liveBlock { max-width: none; }
+  .liveRow > button, .liveRow > form { width: 100%; }
+  /* Login and details: a fold of its own between the Next line and the stage buttons, ruled above and below. */
+  .infoFold { border-top: 1px solid var(--border); }
+  /* No stage buttons under it (a live site): the folds read as one list, one rule between them, not two. */
+  .infoFold + .panels { border-top: 0; margin-top: -12px; }
+  /* A wrapping column started a second column beside the first for the go-live form (.liveForm asks for 100% of the
+     row, further down), off the card's right edge, and the page scrolled sideways. One column, no wrap. */
+  .forward { flex-wrap: nowrap; }
 }
+
+/* Round 2, 2026-12-18 */
+/* Before going live and Make it live: one box, so the ticks don't read as the free trial's. It sits on its own row under Start the free trial. */
+.liveForm { flex: 1 1 100%; }
+.liveBlock { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-btn); }
+.liveBlock .launchCheck { margin: 0; }
+.checkCount { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
+.liveRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.liveWait { font-size: 0.8125rem; color: var(--text-muted); }
+.liveBlock[data-ready] .liveWait { color: var(--ok-text); }
+/* Make it live looks disabled (dashed, faded, like .site button:disabled) until every box is ticked. Its look only: the
+   button stays enabled and the boxes keep `required`, so a press still shows which box is left (LaunchChecks sets data-ready). */
+.liveBlock:not([data-ready]) .liveRow button:not(:disabled) { opacity: 0.45; border-style: dashed; }
+/* What a closed fold holds, said on its summary: "Not sent", "No domain". */
+.foldStatus { font-size: 0.8125rem; font-weight: 400; color: var(--text-muted); }
+/* Phone rows, 2026-12-20: a card's info rows (Editor login, Password, Trial ends, Account, Checked, Their setup, Visits) sit in
+   one "Login and details" fold. On a phone it is a closed fold like the others, its status on the summary, so the card's
+   name, stage pill, progress chips, Next line and its one filled button come first. Wider than a phone nothing changes:
+   the summary is hidden and the rows show open, even before BoardKeys sets `open` (a browser without ::details-content
+   gets the summary until then). The breakpoint is the board's phone rule, max-width 640px (BoardKeys PHONE_QUERY); its phone border is in the last phone block above. */
+@media (min-width: 641px) {
+  .infoFold { padding: 0; border-bottom: 0; }
+  .infoFold > summary { display: none; }
+  .infoFold::details-content { content-visibility: visible; display: block; }
+}
+@supports not selector(::details-content) {
+  @media (min-width: 641px) { .infoFold:not([open]) > summary { display: flex; } }
+}
+/* The fold's status drops under its name rather than squeezing it onto two lines. */
+.infoFold > summary { flex-wrap: wrap; row-gap: 0; }

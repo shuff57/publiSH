@@ -1,11 +1,13 @@
 'use client';
 
-// The Templates gallery inside the page editor: kinds of business as chips, a card per template
+// The Templates gallery inside the page editor: a "Kind of business" picker, a few template cards at a time
 // (a screenshot of its top, or a drawn miniature), and a full-size Preview of the real page before
 // anything changes. "Use this template" hands it to the editor, which puts it in the draft.
 import { useState } from 'react';
 import { ArrowLeft, Desktop, DeviceMobile, X } from '@phosphor-icons/react';
 import type { PageDoc } from '@/lib/builder/types';
+import Choices, { ShowAllChoices } from '@/components/admin-ui/Choices';
+import { Picker } from '@/components/admin-ui/Tasks';
 import TemplateThumb from './TemplateThumb';
 import styles from './TemplateGallery.module.css';
 
@@ -37,6 +39,8 @@ interface Props {
 export default function TemplateGallery({ templates, categories, previewUrl, onUse, onClose }: Props) {
   const [cat, setCat] = useState<string>('all');
   const [open, setOpen] = useState<GalleryTemplate | null>(null);
+  // Where they were in the list, so coming back from a Preview does not start over.
+  const [from, setFrom] = useState(0);
   const [view, setView] = useState<'desktop' | 'phone'>('desktop');
   const used = categories.filter((c) => templates.some((t) => t.category === c.key));
   const shown = cat === 'all' ? templates : templates.filter((t) => t.category === cat);
@@ -50,7 +54,7 @@ export default function TemplateGallery({ templates, categories, previewUrl, onU
           </button>
           <h2 id="tpl-title" className={styles.previewName}>
             {open.label}
-            {open.ownLook && <span className={styles.badge}>Own colours and fonts</span>}
+            {open.ownLook && <span className={styles.badge}>Own colors and fonts</span>}
           </h2>
           <div className={styles.switch} role="group" aria-label="Preview size">
             <button type="button" aria-pressed={view === 'desktop'} onClick={() => setView('desktop')} aria-label="Computer view"><Desktop size={18} /></button>
@@ -60,7 +64,7 @@ export default function TemplateGallery({ templates, categories, previewUrl, onU
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <p className={styles.previewNote}>
-          Your site with this page{open.ownLook ? ' and its colours and fonts' : ''}. Nothing changes until you use it and press Publish.
+          Your site with this page{open.ownLook ? ' and its colors and fonts' : ''}. Nothing changes until you use it and press Publish.
         </p>
         <div className={styles.stage} data-view={view}>
           <iframe key={open.key} src={previewUrl(open.key)} title={`${open.label} template, preview`} className={styles.frame} />
@@ -76,17 +80,14 @@ export default function TemplateGallery({ templates, categories, previewUrl, onU
         <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
       </div>
       <p className={styles.help}>
-        Start this page from a ready-made design, with sample words and photos to replace. Preview any of them first. It goes into your draft; visitors see it, and its colours and fonts, only after you publish.
+        Start this page from a ready-made design, with sample words and photos to replace. Preview any of them first. It goes into your draft; visitors see it, and its colors and fonts, only after you publish.
       </p>
-      <div className={styles.chips} role="group" aria-label="Kinds of business">
-        <button type="button" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>All <span>{templates.length}</span></button>
-        {used.map((c) => (
-          <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => setCat(c.key)}>
-            {c.label} <span>{templates.filter((t) => t.category === c.key).length}</span>
-          </button>
-        ))}
-      </div>
-      <ul className={styles.grid}>
+      <Picker label="Kind of business" value={cat} onChange={(next) => { setCat(next); setFrom(0); }}
+        options={[{ value: 'all', label: 'All templates' }, ...used.map((c) => ({ value: c.key, label: c.label }))]} />
+      {/* A few at a time even in the page editor, whose panels otherwise show every choice at once. */}
+      <ShowAllChoices.Provider value={false}>
+      <Choices key={cat} as="ul" noun="templates" className={styles.grid} initialIndex={from} onPageChange={setFrom}
+        labels={shown.map((t) => `${t.label} ${t.sample ?? ''}`)}>
         {shown.map((t) => (
           <li key={t.key} className={styles.card}>
             <button type="button" className={styles.shot} onClick={() => setOpen(t)} aria-label={`Preview ${t.label}`}>
@@ -99,7 +100,7 @@ export default function TemplateGallery({ templates, categories, previewUrl, onU
             </button>
             <div className={styles.meta}>
               <h3 className={styles.name}>{t.label}</h3>
-              {t.ownLook && <span className={styles.badge}>Own colours and fonts</span>}
+              {t.ownLook && <span className={styles.badge}>Own colors and fonts</span>}
             </div>
             <p className={styles.text}>{t.description}</p>
             <div className={styles.actions}>
@@ -108,7 +109,8 @@ export default function TemplateGallery({ templates, categories, previewUrl, onU
             </div>
           </li>
         ))}
-      </ul>
+      </Choices>
+      </ShowAllChoices.Provider>
     </div>
   );
 }

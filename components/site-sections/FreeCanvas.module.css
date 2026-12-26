@@ -1,0 +1,64 @@
+.canvas { display: flex; flex-direction: column; gap: 16px; position: relative; isolation: isolate; }
+.piece { position: relative; min-width: 0; }
+.piece h1, .piece h2, .piece p { margin: 0; max-width: none; overflow-wrap: anywhere; }
+.piece .words > p { margin: 0 0 .6em; }
+.piece .words > p:last-child { margin-bottom: 0; }
+.piece .headS { font-size: 28px; }
+.piece .headL { font-size: clamp(40px, 5vw, 64px); }
+.piece .headXL { font-size: clamp(44px, 6vw, 80px); line-height: 1.08; }
+.piece .textS p { font-size: 15px; }
+.piece .textL p { font-size: 25px; }
+.piece .textXL p { font-size: 32px; line-height: 1.4; }
+.photo { position: relative; width: 100%; aspect-ratio: var(--ar, 4 / 3); overflow: hidden; border-radius: var(--radius-box); }
+.center { text-align: center; }
+.photo img { object-fit: cover; }
+.empty { display: grid; place-items: center; height: 100%; border: 1px dashed currentColor; opacity: .6; }
+
+/* A computer arrangement is drawn at --design pixels wide. In a narrower column every height and size shrinks with
+   the widths, so nothing that was apart on the computer meets. */
+@media (min-width: 961px) {
+  .canvas { display: grid; grid-template-columns: 100%; align-content: start; gap: 0; min-height: var(--rows); container-type: inline-size; }
+  .piece { --u: min(1px, calc(100cqw / var(--design, 1216))); grid-area: 1 / 1; align-self: start; justify-self: start; width: var(--w); min-height: calc(var(--h, 0) * var(--u)); margin: calc(var(--y, 0) * var(--u)) 0 0 var(--x); z-index: var(--z); }
+  .piece[data-tall] > .photo { aspect-ratio: auto; height: calc(var(--h) * var(--u)); }
+  .canvas h1, .canvas h2 { font-size: calc(48 * var(--u)); }
+  .canvas .piece .headS { font-size: calc(28 * var(--u)); }
+  .canvas .piece .headL { font-size: calc(64 * var(--u)); }
+  .canvas .piece .headXL { font-size: calc(80 * var(--u)); }
+  /* The typing box has no paragraph of its own: it takes the same size. */
+  .canvas .words p, .canvas .words[contenteditable] { font-size: max(11px, calc(21 * var(--u))); }
+  .canvas .piece .textS p, .canvas .piece .textS[contenteditable] { font-size: max(11px, calc(15 * var(--u))); }
+  .canvas .piece .textL p, .canvas .piece .textL[contenteditable] { font-size: max(11px, calc(25 * var(--u))); }
+  .canvas .piece .textXL p, .canvas .piece .textXL[contenteditable] { font-size: max(11px, calc(32 * var(--u))); }
+  /* The small line above a heading keeps its own small size. */
+  .canvas .piece .textEY p, .canvas .piece .textEY[contenteditable] { font-size: max(var(--read-min), 11px); }
+  .canvas [data-kind='button'] > * { white-space: nowrap; }
+}
+/* Where the arrangement is drawn smaller, buttons stay readable and give up padding and letter spacing instead. */
+@media (min-width: 961px) and (max-width: 1279px) {
+  .canvas [data-kind='button'] > :global(.btn) { padding: 10px; font-size: 11px; letter-spacing: 0.04em; }
+}
+@media (max-width: 600px) {
+  .canvas[data-phone] { display: grid; grid-template-columns: 100%; align-content: start; gap: 0; min-height: var(--prows); }
+  .canvas[data-phone] > .piece { grid-area: 1 / 1; align-self: start; justify-self: start; width: var(--pw); min-height: var(--ph); margin: var(--py) 0 0 var(--px); z-index: var(--pz); }
+  .canvas[data-phone] > .piece[data-ptall] > .photo { aspect-ratio: auto; height: var(--ph); }
+}
+
+/* The editor's preview only. */
+.bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font: 14px/1.2 system-ui, sans-serif; }
+.bar button { min-height: 44px; padding: 0 14px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.bar button:disabled { opacity: .4; cursor: default; }
+.editing { touch-action: pan-y; }
+.editing > .piece { outline: 1px dashed color-mix(in srgb, currentColor 35%, transparent); cursor: move; }
+.editing > .piece:hover, .editing > .piece:focus-within { outline: 2px solid #3b82f6; }
+.dragging { user-select: none; }
+.grip, .size { position: absolute; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #3b82f6; color: #fff; font: 16px/28px system-ui, sans-serif; padding: 0; z-index: 2; touch-action: none; opacity: 0; }
+.grip { left: -12px; top: -12px; cursor: move; }
+.size { right: -12px; bottom: -12px; cursor: nwse-resize; }
+.piece:hover > .grip, .piece:hover > .size, .piece:focus-within > .grip, .piece:focus-within > .size { opacity: 1; }
+@media (hover: none) { .grip, .size { opacity: 1; width: 44px; height: 44px; line-height: 44px; } }
+.stack { position: absolute; right: 24px; top: -14px; display: none; gap: 4px; z-index: 3; }
+.stack button { font: 12px/1 system-ui, sans-serif; padding: 8px 10px; border: 0; border-radius: 6px; background: #3b82f6; color: #fff; cursor: pointer; }
+.piece:hover > .stack, .piece:focus-within > .stack { display: flex; }
+.guide { position: absolute; pointer-events: none; }
+.col { top: 0; bottom: 0; border-left: 1px dashed #3b82f680; }
+.row { left: 0; right: 0; border-top: 1px dashed #3b82f680; }

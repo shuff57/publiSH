@@ -38,10 +38,14 @@ describe('every built-in page', () => {
 
   it('every route folder that shows a public page is on the list', () => {
     const routed = ['custom', 'menus', 'cart', 'checkout', 'account', 'login', 'signup', 'shipping', 'returns', 'privacy', 'terms', 'accessibility'];
+    // The contact page ("custom") is drawn by components/ContactPage.tsx, at /custom and, for a site that keeps it there,
+    // /contact (lib/contact-path.ts).
+    const fileFor = (r: string) => (r === 'custom' ? 'components/ContactPage.tsx' : `app/${r}/page.tsx`);
     for (const r of routed) {
       expect((PAGE_KEYS as readonly string[]).includes(r), r).toBe(true);
-      expect(readFileSync(`app/${r}/page.tsx`, 'utf8'), r).toMatch(new RegExp(`BuiltPage pageKey="${r}"`));
+      expect(readFileSync(fileFor(r), 'utf8'), r).toMatch(new RegExp(`BuiltPage pageKey="${r}"`));
     }
+    for (const route of ['app/custom/page.tsx', 'app/contact/page.tsx']) expect(readFileSync(route, 'utf8'), route).toMatch(/<ContactPage /);
     expect(readFileSync('app/piece/[slug]/page.tsx', 'utf8')).toMatch(/BuiltPage pageKey="piece"/);
     expect(readFileSync('app/menus/[slug]/page.tsx', 'utf8')).toMatch(/BuiltPage pageKey="pastMenu"/);
   });
@@ -101,7 +105,7 @@ describe('saving a layout', () => {
 
   it('the API checks a page against its own kind', async () => {
     const checkout = defaultDoc('checkout', SAMPLE_MAKER);
-    expect((await route.POST(req('POST', { doc: checkout }), ctx('checkout'))).status).toBe(200);
+    expect((await route.POST(req('POST', { doc: checkout, revision: null }), ctx('checkout'))).status).toBe(200);
     const res = await route.PUT(req('PUT', { doc: { sections: [] } }), ctx('checkout'));
     expect(res.status).toBe(400);
     expect((await route.PUT(req('PUT', { doc: defaultDoc('piece', SAMPLE_MAKER) }), ctx('home'))).status).toBe(400);

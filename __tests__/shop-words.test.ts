@@ -6,8 +6,8 @@ import { SITES, type SiteConfig } from '@/lib/sites';
 
 describe('shop words', () => {
   it('only 4U3D signs its menu card and talks about bespoke pieces', () => {
-    expect(shopWords(SITES['3d4u']).sign).toBe('Chosen and finished by hand.');
-    for (const s of Object.values(SITES as Record<string, SiteConfig>).filter((s) => s.key !== '3d4u')) {
+    expect(shopWords(SITES['4u3d']).sign).toBe('Chosen and finished by hand.');
+    for (const s of Object.values(SITES as Record<string, SiteConfig>).filter((s) => s.key !== '4u3d')) {
       const w = shopWords(s);
       expect(w.sign, s.key).toBe('');
       expect(JSON.stringify({ ...w, noLonger: w.noLonger('X') }), s.key).not.toMatch(/bespoke|piece/i);
@@ -31,7 +31,7 @@ describe('shop words', () => {
       return (doc.sections[0].content as { title: string; intro: string }).title;
     };
     expect(menusTitle('food')).toBe('Past menus');
-    expect(menusTitle(undefined)).toBe('Past collections');
+    expect(menusTitle(undefined)).toBe('Past products');
     expect(menusTitle('menu')).toBe('Past menus');
     expect(shopWords({ shopWords: 'food' }).items).toEqual(['dish', 'dishes']);
     expect(shopWords({}).items).toEqual(['product', 'products']);

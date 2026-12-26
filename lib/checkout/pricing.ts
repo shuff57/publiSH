@@ -68,19 +68,23 @@ export function shippingFor(subtotal: number, fulfillment: Fulfillment, settings
 export const toCents = cents;
 
 /**
- * An order's sums in cents, with a discount code if there is one: the discount comes off the products
- * (spread over the lines, so each line's taxable amount drops by its share), free shipping makes
- * shipping 0, and the free-shipping threshold looks at the products after the discount.
+ * An order's sums in cents, with its one discount if there is one (a code, or an automatic rule): the discount comes off
+ * the products (spread over the lines, so each line's taxable amount drops by its share; or line by line, as an
+ * automatic rule gives it: buy X get 1 puts the free piece's price on its own line), free shipping makes shipping 0, and
+ * the free-shipping threshold looks at the products after the discount.
  */
 export function orderSums(
   lineCents: readonly number[],
   fulfillment: Fulfillment,
   settings: ShopSettings,
-  applied: Pick<AppliedDiscount, 'discountCents' | 'freeShipping'> | null
+  applied: (Pick<AppliedDiscount, 'discountCents' | 'freeShipping'> & { shares?: readonly number[] }) | null
 ): { subtotalCents: number; discountCents: number; taxableLines: number[]; shippingCents: number } {
   const subtotalCents = lineCents.reduce((s, c) => s + c, 0);
-  const discountCents = Math.min(subtotalCents, Math.max(0, applied?.discountCents ?? 0));
-  const shares = spreadDiscount(lineCents, discountCents);
+  const given = applied?.shares;
+  // Shares given line by line are used only when they fit: one per line, none below 0 or above its line.
+  const fits = !!given && given.length === lineCents.length && given.every((x, i) => Number.isInteger(x) && x >= 0 && x <= lineCents[i]);
+  const discountCents = fits ? given!.reduce((s, x) => s + x, 0) : Math.min(subtotalCents, Math.max(0, applied?.discountCents ?? 0));
+  const shares = fits ? [...given!] : spreadDiscount(lineCents, discountCents);
   const shippingCents = applied?.freeShipping ? 0 : cents(shippingFor((subtotalCents - discountCents) / 100, fulfillment, settings));
   return { subtotalCents, discountCents, taxableLines: lineCents.map((c, i) => c - shares[i]), shippingCents };
 }

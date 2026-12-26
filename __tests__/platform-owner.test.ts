@@ -35,7 +35,7 @@ beforeEach(() => {
   sqlite = openMemoryDb();
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
   vi.stubEnv('PUBLISH_HANDOFF_SECRET', SECRET);
   vi.stubEnv('AUTH_LHD_ADMIN_GROUP', '');
   vi.stubEnv('PUBLISH_OWNER_GROUP', '');
@@ -105,9 +105,9 @@ describe('the site’s handoff endpoint for the platform owner', () => {
   });
 
   it('works on a site with another key and honours a renamed owner group', async () => {
-    setSiteKey('example');
+    setSiteKey('showcase');
     expect((await post({ email: 'o@example.com', groups: ['publish-owner'] })).status).toBe(404); // no publishLogin there
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     vi.stubEnv('PUBLISH_OWNER_GROUP', 'my-owners');
     expect((await post({ email: 'o@example.com', groups: ['publish-owner'] })).status).toBe(401);
     expect((await post({ email: 'o@example.com', groups: ['my-owners'] })).status).toBe(200);

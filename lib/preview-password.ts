@@ -11,6 +11,7 @@
 // preview or a free trial. The answer is signed too, bound to the request's nonce. No password, hash or
 // signature is ever logged.
 import { bufferToHex, constantTimeEqual } from './auth/hex';
+import { stableSiteKey } from './sites';
 
 export const PREVIEW_PASSWORD_PATH = '/api/publish/preview-password';
 export const SKEW_SEC = 60;
@@ -31,11 +32,13 @@ async function hmac(secret: string, message: string): Promise<string> {
  * The key one site uses (publiSH derives it from its shared secret; the site stores only this, as the secret
  * PREVIEW_PASSWORD_KEY). A key leaked from one site opens no other site and nothing on 4U3D.
  */
-export const sitePasswordKey = (master: string, siteKey: string) => hmac(master, `preview-password:${siteKey}`);
+export const sitePasswordKey = (master: string, siteKey: string) => hmac(master, `preview-password:${stableSiteKey(siteKey)}`);
 
 /**
- * The site's own key (wrangler secret PREVIEW_PASSWORD_KEY), or null when it has none, a short one, or the
- * shared secret itself pasted in its place (scripts/preview-password-key.ts derives the right one).
+ * The site's own key (wrangler secret PREVIEW_PASSWORD_KEY), or null when it has none, a short one, or the site's
+ * PUBLISH_HANDOFF_SECRET pasted in its place (scripts/preview-password-key.ts derives the right one). Best effort:
+ * a site holds only its own derived handoff value now (lib/handoff-secret.ts), never publiSH's master, so a pasted
+ * MASTER can't be recognised here. Only publiSH can tell, and it never sends the master.
  */
 export function ownPasswordKey(env: Record<string, unknown>): string | null {
   const k = typeof env.PREVIEW_PASSWORD_KEY === 'string' ? env.PREVIEW_PASSWORD_KEY : '';
@@ -46,7 +49,7 @@ export function ownPasswordKey(env: Record<string, unknown>): string | null {
 
 /** What a request signs: every part that matters, one per line. */
 export const requestMessage = (method: string, path: string, siteKey: string, ts: string, nonce: string) =>
-  ['publiSH preview-password request', method.toUpperCase(), path, siteKey, ts, nonce].join('\n');
+  ['publiSH preview-password request', method.toUpperCase(), path, stableSiteKey(siteKey), ts, nonce].join('\n');
 /** What an answer signs: the request's nonce and the exact body. */
 export const responseMessage = (nonce: string, body: string) => ['publiSH preview-password answer', nonce, body].join('\n');
 

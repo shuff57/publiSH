@@ -4,30 +4,22 @@
 #
 #   bash scripts/deploy-prod.sh     (npm run deploy)
 #
-# The publishable key comes from .prod.vars (gitignored), one line:
-#   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
-# It may be missing before launch: the shop then stays offline, because the Go Live switch
-# (Admin → Settings) refuses to open without live keys and the webhook secret. A TEST key is
-# always refused here. Secrets live on the Worker (`npx wrangler secret put NAME`), never in files.
+# The shop's live publishable key and broker credential are runtime bindings. Stripe's API key stays on publish-demo.
 # .env.local is moved aside during the build so local-only values never reach the bundle.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CLOUDFLARE_ACCOUNT_ID=YOUR_CLOUDFLARE_ACCOUNT_ID
 
-PK=""
-[ -f .prod.vars ] && PK=$(grep '^NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=' .prod.vars | cut -d= -f2- || true)
+if ! SECRETS=$(npx wrangler secret list 2>&1); then
+  grep -qE '10007|Worker "[^"]+".* not found' <<<"$SECRETS" || { echo "Refusing: could not read the Worker's secrets." >&2; exit 1; }
+fi
+if grep -oE '"(NEXT_PUBLIC_)?STRIPE_[A-Z0-9_]+"' <<<"$SECRETS" |
+  grep -vE '^"STRIPE_CONNECT_(PUBLISHABLE_KEY|BROKER_KEY|SELLER_EMAIL|SELLER_COUNTRY|SELLER_WEBSITE)"$' >/dev/null; then
+  echo "Refusing: the production Worker holds a Stripe credential that belongs on the platform." >&2; exit 1
+fi
 
-case "$PK" in
-  "") echo "No Stripe publishable key in .prod.vars: deploying with checkout off (the shop cannot go live)." ;;
-  pk_live_*)
-    SECRETS=$(npx wrangler secret list 2>/dev/null || true)
-    for name in AUTH_SECRET STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
-      echo "$SECRETS" | grep -q "\"$name\"" || { echo "Refusing: Worker secret $name is not set (npx wrangler secret put $name)." >&2; exit 1; }
-    done ;;
-  *) echo "Refusing: production takes only a Stripe LIVE publishable key (pk_live_...)." >&2; exit 1 ;;
-esac
-
-# Unapplied migrations break inserts that use new columns; then snapshot the database.
+# Unapplied migrations break requests that use new tables or columns (read-only check of D1 "3d4u"); then
+# snapshot the database.
 node scripts/check-migrations.mjs
 node scripts/backup-db.mjs
 
@@ -35,11 +27,9 @@ restore() { [ -f .env.local.deploying ] && mv .env.local.deploying .env.local ||
 trap restore EXIT
 [ -f .env.local ] && mv .env.local .env.local.deploying
 
-# The publishable key is a runtime var on the Worker (STRIPE_PUBLISHABLE_KEY), not baked into the
-# build, so the same build can serve every site on the platform.
+# The shared build has no site-specific Stripe settings.
 NEXT_PUBLIC_CONTACT_ORIGIN="https://contact.lefthanddev.com" \
   npx opennextjs-cloudflare build
-VARS=()
-[ -n "$PK" ] && VARS=(--var "STRIPE_PUBLISHABLE_KEY:$PK")
-npx opennextjs-cloudflare deploy -- "${VARS[@]}"
+node scripts/check-cloudflare-build.mjs
+npx opennextjs-cloudflare deploy
 node scripts/wait-live.mjs https://4u3d.lefthanddev.com

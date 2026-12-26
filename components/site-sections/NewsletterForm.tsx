@@ -6,6 +6,7 @@
 import { useContext, useId, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { SampleFormContext } from '@/components/ContactEmbed';
+import { emailWords } from '@/lib/form-help';
 import s from './sections.module.css';
 
 type State = { tone: 'idle' } | { tone: 'busy' } | { tone: 'ok'; text: string } | { tone: 'error'; text: string };
@@ -51,7 +52,7 @@ export default function NewsletterForm({ button, done, editing }: { button: stri
       <label htmlFor={`${id}-email`} className="sr-only">
         Email address
       </label>
-      <input id={`${id}-email`} name="email" type="email" required autoComplete="email" placeholder="you@example.com" maxLength={254} className={s.signupInput} />
+      <input id={`${id}-email`} {...emailWords} name="email" type="email" required autoComplete="email" placeholder="you@example.com" maxLength={254} className={s.signupInput} />
       {/* Hidden from people; a bot that fills it in is ignored (app/api/newsletter). */}
       <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className={s.signupTrap} />
       <button type="submit" className="btn" disabled={state.tone === 'busy'} aria-disabled={editing || undefined}>

@@ -25,7 +25,8 @@ export function isCacheableHomeRequest(req: Request): boolean {
 }
 
 // One entry for "/" no matter the query string (utm tags etc. do not change the page). `variant`: a site whose
-// page differs by its stage (lib/site-stage.ts) keeps one copy per stage, so a switch shows at once.
+// page differs by its stage (lib/site-stage.ts) keeps one copy per stage, so a switch shows at once; a try-it test on
+// the home page (lib/try-tests.ts) keeps one copy per version, picked at random by the Worker before this cache.
 function cacheKey(req: Request, variant = ''): Request {
   const url = new URL(req.url);
   return new Request(`${url.origin}/${variant ? `?stage=${encodeURIComponent(variant)}` : ''}`, { method: 'GET' });
@@ -41,9 +42,10 @@ export async function withHomeCache(
   ctx: { waitUntil(p: Promise<unknown>): void },
   render: () => Promise<Response>,
   store: EdgeCacheStore | undefined = (globalThis as { caches?: { default?: EdgeCacheStore } }).caches?.default,
-  variant = ''
+  variant = '',
+  bypass = false
 ): Promise<Response> {
-  if (!store || !isCacheableHomeRequest(req)) return render();
+  if (bypass || !store || !isCacheableHomeRequest(req)) return render();
 
   const key = cacheKey(req, variant);
   try {

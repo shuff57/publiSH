@@ -9,6 +9,12 @@ import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
 
+// These tests are about one site publiSH hands off to (4U3D). Any other built-in site with publishLogin (a client's) is
+// set aside here, so adding one never changes what they check.
+{
+  const { SITES } = await import('@/lib/sites');
+  for (const [k, v] of Object.entries(SITES)) if (k !== '4u3d') delete (v as { publishLogin?: boolean }).publishLogin;
+}
 const { createHandoff, redeemHandoff, adminByPassword, HANDOFF_TTL_SEC } = await import('@/lib/auth/handoff');
 const { hashPassword } = await import('@/lib/auth/password');
 const { askSites, loginSites } = await import('@/lib/publish-login');
@@ -17,6 +23,7 @@ const { showcaseAllows, showcaseGate } = await import('@/lib/showcase');
 const { SITES } = await import('@/lib/sites');
 const handoffRoute = await import('@/app/api/auth/handoff/route');
 const loginRoute = await import('@/app/api/publish/login/route');
+const { siteHandoffSecret } = await import('@/lib/handoff-secret');
 
 const SECRET = 'a'.repeat(64);
 const db = () => d1(sqlite);
@@ -75,7 +82,7 @@ describe('the site’s handoff endpoint', () => {
   const asPublish = (ip = '203.0.113.7') => ({ 'x-publish-handoff': SECRET, 'x-publish-visitor-ip': ip });
 
   it('is a 404 without the secret, with a wrong one, or on a site without publishLogin', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     await addAdmin('owner@example.com', 'correct horse');
     const body = { email: 'owner@example.com', password: 'correct horse' };
     expect((await post(body, asPublish())).status).toBe(404); // no secret on this Worker
@@ -87,7 +94,7 @@ describe('the site’s handoff endpoint', () => {
   });
 
   it('a right password gets a pass the site’s /login can spend; a wrong one does not', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     vi.stubEnv('PUBLISH_HANDOFF_SECRET', SECRET);
     const id = await addAdmin('owner@example.com', 'correct horse');
     const ok = await post({ email: ' Owner@Example.com ', password: 'correct horse' }, asPublish());
@@ -100,7 +107,7 @@ describe('the site’s handoff endpoint', () => {
   });
 
   it('counts wrong guesses by the visitor publiSH names, like /login does', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     vi.stubEnv('PUBLISH_HANDOFF_SECRET', SECRET);
     await addAdmin('owner@example.com', 'correct horse');
     for (let i = 0; i < 8; i++) expect((await post({ email: 'owner@example.com', password: 'wrong' }, asPublish())).status).toBe(401);
@@ -115,25 +122,47 @@ describe('publiSH asking the sites', () => {
   const pass = '/login#handoff=' + 'c'.repeat(64);
 
   it('asks only sites with publishLogin, at their address or a test override', () => {
-    expect(loginSites(env).map((s) => [s.key, s.base])).toEqual([['3d4u', 'https://4u3d.lefthanddev.com']]);
-    expect(loginSites({ ...env, PUBLISH_LOGIN_SITES: '{"3d4u":"https://3d4u-staging.your-account.workers.dev/"}' })[0].base).toBe('https://3d4u-staging.your-account.workers.dev');
+    expect(loginSites(env).map((s) => [s.key, s.base])).toEqual([['4u3d', 'https://4u3d.lefthanddev.com']]);
+    expect(loginSites({ ...env, PUBLISH_LOGIN_SITES: '{"4u3d":"https://4u3d-staging.your-account.workers.dev/"}' })[0].base).toBe('https://4u3d-staging.your-account.workers.dev');
     expect((SITES.example as { publishLogin?: boolean }).publishLogin).toBeFalsy();
   });
 
   it('sends the secret and the visitor, and returns where to go', async () => {
     const fetchImpl = vi.fn(async () => Response.json({ ok: true, path: pass }));
     const out = await askSites('owner@example.com', 'pw', '203.0.113.7', { env, fetchImpl });
-    expect(out).toEqual({ ok: true, sites: [{ key: '3d4u', name: '4U3D', url: 'https://4u3d.lefthanddev.com' + pass }] });
+    expect(out).toEqual({ ok: true, sites: [{ key: '4u3d', name: '4U3D', url: 'https://4u3d.lefthanddev.com' + pass }] });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://4u3d.lefthanddev.com/api/auth/handoff');
-    expect((init.headers as Record<string, string>)['x-publish-handoff']).toBe(SECRET);
+    // Each site gets only its own value, never publiSH's master (lib/handoff-secret.ts, #92 review).
+    expect((init.headers as Record<string, string>)['x-publish-handoff']).toBe(await siteHandoffSecret(SECRET, '4u3d'));
+    expect((init.headers as Record<string, string>)['x-publish-handoff']).not.toBe(SECRET);
     expect((init.headers as Record<string, string>)['x-publish-visitor-ip']).toBe('203.0.113.7');
+  });
+
+  it('a test copy PUBLISH_LOGIN_SITES points at gets its own value, never the live site’s (#92 review)', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ ok: true, path: pass }));
+    const staging = { ...env, PUBLISH_LOGIN_SITES: '{"4u3d":"https://4u3d-staging.your-account.workers.dev"}' };
+    expect(loginSites(staging)[0].overrideOrigin).toBe('https://4u3d-staging.your-account.workers.dev');
+    expect(loginSites(env)[0].overrideOrigin).toBeUndefined();
+    await askSites('owner@example.com', 'pw', '203.0.113.7', { env: staging, fetchImpl });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://4u3d-staging.your-account.workers.dev/api/auth/handoff');
+    const sentValue = (init.headers as Record<string, string>)['x-publish-handoff'];
+    expect(sentValue).toBe(await siteHandoffSecret(SECRET, '4u3d', 'https://4u3d-staging.your-account.workers.dev'));
+    expect(sentValue).not.toBe(await siteHandoffSecret(SECRET, '4u3d'));
+  });
+
+  it('never posts to a plain http address, even one PUBLISH_LOGIN_SITES points at (#92 review)', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ ok: true, path: pass }));
+    const plain = { ...env, PUBLISH_LOGIN_SITES: '{"4u3d":"http://4u3d-test.example"}' };
+    expect(await askSites('owner@example.com', 'pw', '203.0.113.7', { env: plain, fetchImpl })).toMatchObject({ ok: false, unavailable: true });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('uses a service binding when the Worker has one', async () => {
     const binding = { fetch: vi.fn(async () => Response.json({ ok: true, path: pass })) };
     const fetchImpl = vi.fn();
-    await askSites('owner@example.com', 'pw', '203.0.113.7', { env: { ...env, SITE_3D4U: binding }, fetchImpl });
+    await askSites('owner@example.com', 'pw', '203.0.113.7', { env: { ...env, SITE_4U3D: binding }, fetchImpl });
     expect(binding.fetch).toHaveBeenCalledOnce();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -159,7 +188,7 @@ describe('publiSH asking the sites', () => {
 
   it('with one site saying no and another down, the answer is still "no match"', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const two = { ...env, PUBLISH_LOGIN_SITES: '{}' };
+    const two = { ...env };
     const sites = (SITES as Record<string, { publishLogin?: boolean }>);
     sites.example.publishLogin = true;
     try {
@@ -173,7 +202,7 @@ describe('publiSH asking the sites', () => {
 
   it('a test override never goes through the real site’s binding', () => {
     const binding = { fetch: vi.fn() };
-    const [s] = loginSites({ ...env, SITE_3D4U: binding, PUBLISH_LOGIN_SITES: '{"3d4u":"https://3d4u-staging.your-account.workers.dev"}' });
+    const [s] = loginSites({ ...env, SITE_4U3D: binding, PUBLISH_LOGIN_SITES: '{"4u3d":"https://4u3d-staging.your-account.workers.dev"}' });
     expect(s.binding).toBeNull();
   });
 });
@@ -183,7 +212,7 @@ describe('publiSH’s login page and endpoint', () => {
     loginRoute.POST(new Request('https://publish.lefthanddev.com/api/publish/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, ...headers }, body: JSON.stringify(body) }));
 
   it('only on publiSH, only from its own pages', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await post({ email: 'a@b.c', password: 'x' })).status).toBe(404);
     setSiteKey('showcase');
     expect((await post({ email: 'a@b.c', password: 'x' }, { origin: 'https://evil.example' })).status).toBe(403);

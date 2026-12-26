@@ -127,7 +127,7 @@ describe('the board', () => {
     const rows = ownerSiteRows();
     expect(rows.filter((r) => r.key === 'testcandles').map((r) => r.url)).toEqual(['https://testcandles.lefthanddev.com']);
     expect(rows.filter((r) => r.key === 'testdiner').map((r) => r.url)).toEqual(['https://testdiner.lefthanddev.com']);
-    expect(rows.filter((r) => r.key === '3d4u')).toHaveLength(2);
+    expect(rows.filter((r) => r.key === '4u3d')).toHaveLength(2);
     expect(rows.some((r) => /testcandles-staging|testdiner-staging/.test(r.url))).toBe(false);
   });
 });
@@ -200,7 +200,7 @@ describe('the real Worker', () => {
   });
 
   it('a site without STAGE_FROM never asks for a stage (4U3D, Example Studio)', async () => {
-    const res = await go('/menus', { SITE: '3d4u', STAGE_FROM: undefined, PREVIEW: undefined, SHOP_ENV: 'production' });
+    const res = await go('/menus', { SITE: '4u3d', STAGE_FROM: undefined, PREVIEW: undefined, SHOP_ENV: 'production' });
     expect(await res.text()).toBe('app');
     expect(asked).toEqual([]);
   });

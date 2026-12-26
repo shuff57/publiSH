@@ -3,11 +3,20 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+export const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
 export function getR2Bucket(): R2Bucket {
   const ctx = getCloudflareContext();
   return ctx.env.IMAGES as R2Bucket;
+}
+
+/** The bucket, or null where there is none (tests, a bare `next start`): for deletes that a daily sweep backs up. */
+export function imagesBucketOrNull(): R2Bucket | null {
+  try {
+    return (getCloudflareContext().env.IMAGES as R2Bucket | undefined) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -56,7 +56,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 
 describe('the Own domain fold', () => {
@@ -77,13 +77,13 @@ describe('the Own domain fold', () => {
     vi.stubEnv('CF_CUSTOM_HOSTNAMES_TOKEN', '');
     const card = cardOf(await render());
     expect(card).toMatch(/<button[^>]*disabled=""[^>]*>Add the domain/);
-    expect(card).toContain('Cloudflare token and zone aren’t set');
+    expect(card).toContain('Cloudflare connection has to be set up first');
   });
 
   it('pending: the records to copy (only the stored ones), Check now and Remove', async () => {
     setDomain({ problem: 'custom hostname does not CNAME to this zone.' });
     const card = cardOf(await render());
-    expect(card).toContain('>Pending<');
+    expect(card).toContain('>Waiting for DNS<');
     expect(card).toContain('www.example.com');
     expect(card).toContain('sites.lefthanddev.com');
     expect(card).toContain('_cf-custom-hostname.www.example.com');
@@ -103,7 +103,7 @@ describe('the Own domain fold', () => {
     expect(card).toContain('the first time the site is live');
     sqlite.exec(`UPDATE site_domains SET in_use_at = '2026-12-11T10:00:00Z'`);
     card = cardOf(await render());
-    expect(card).toContain('>In use<');
+    expect(card).toContain('>Live<');
     expect(card).toContain('https://www.example.com');
     expect(card).toContain('Signing in stays on');
   });
@@ -111,10 +111,10 @@ describe('the Own domain fold', () => {
   it('in use but no longer verified: Pending, and says the site is back at its lefthanddev address', async () => {
     setDomain({ status: 'pending', verified: true, inUse: true, problem: 'custom hostname does not CNAME to this zone.' });
     const card = cardOf(await render());
-    expect(card).toContain('>Pending<');
-    expect(card).not.toContain('>In use<');
+    // The closed fold says it plainly: it was live, and is not working now.
+    expect(card).toContain('data-state="pending">Not working<');
+    expect(card).not.toContain('data-state="use"');
     expect(card).toContain('Not working: in use since');
-    expect(card).toContain('data-state="pending">Pending<');
     expect(card).toContain('so the site is back at');
   });
 
@@ -132,9 +132,32 @@ describe('the Own domain fold', () => {
     expect(card).toContain('www.example.com added. Next: send the client the records under Own domain.');
   });
 
+  it('a Search Console row for an own domain the site no longer has goes on the next board load; others stay', async () => {
+    // A release that failed after Cloudflare took the domain off: the domain row is gone, the search row is not.
+    sqlite.prepare("INSERT INTO hosted_sites (site_key, client, status) VALUES ('tryout-b2', 'Other', 'trial'), ('tryout-b3', 'Third', 'trial')").run();
+    sqlite.prepare("INSERT INTO site_domains (site, hostname, cf_id, status, records_json, problem) VALUES ('tryout-b2', 'www.kept.example', 'cf-2', 'pending', '[]', '')").run();
+    sqlite.prepare("INSERT INTO site_search (site, property) VALUES (?, 'gone.example'), ('tryout-b2', 'kept.example'), ('tryout-b3', 'tryout-b3.lefthanddev.com')").run(KEY);
+    await render();
+    const left = sqlite.prepare('SELECT site, property FROM site_search ORDER BY site').all();
+    expect(left).toEqual([
+      { site: 'tryout-b2', property: 'kept.example' },
+      { site: 'tryout-b3', property: 'tryout-b3.lefthanddev.com' },
+    ]);
+  });
+
+  it('a board load whose domains read fails releases no Search Console row', async () => {
+    sqlite.prepare("INSERT INTO hosted_sites (site_key, client, status) VALUES ('tryout-b2', 'Other', 'trial')").run();
+    sqlite.prepare("INSERT INTO site_domains (site, hostname, cf_id, status, records_json, problem) VALUES ('tryout-b2', 'www.kept.example', 'cf-2', 'pending', '[]', '')").run();
+    sqlite.prepare("INSERT INTO site_search (site, property) VALUES ('tryout-b2', 'kept.example')").run();
+    // The table unreadable: readDomains reads it as no domains at all, but nothing is taken as orphaned.
+    sqlite.exec('ALTER TABLE site_domains RENAME TO site_domains_away');
+    await render();
+    expect(sqlite.prepare('SELECT site, property FROM site_search').all()).toEqual([{ site: 'tryout-b2', property: 'kept.example' }]);
+  });
+
   it('4U3D has no Own domain fold (its stage is not the board’s)', async () => {
     const html = await render();
-    const from = html.indexOf('id="site-3d4u"');
+    const from = html.indexOf('id="site-4u3d"');
     const card = html.slice(from, html.indexOf('</li>', from));
     expect(from).toBeGreaterThan(-1);
     expect(card).not.toContain('Own domain');

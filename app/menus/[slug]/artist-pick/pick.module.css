@@ -1,0 +1,22 @@
+.page { padding-block: clamp(32px, 6vw, 80px); }
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 6vw, 80px); align-items: center; }
+.kicker { color: var(--text-muted); font-size: max(var(--read-min), 12px); letter-spacing: min(var(--track-max), .12em); text-transform: uppercase; }
+.title { font: 400 clamp(42px, 7vw, 84px)/.98 var(--font-display); color: var(--text-strong); margin: 8px 0 20px; }
+/* The page's own words are in the serif, as on the menus and piece pages (the body font is the sans UI face). */
+.intro { font-family: var(--font-display); font-size: 20px; color: var(--text-muted); line-height: 1.5; max-width: 52ch; }
+.fact { font-family: var(--font-display); font-size: 22px; color: var(--text-strong); margin-block: 18px; }
+.section { padding-top: 26px; border-top: 1px solid var(--border); margin-top: 34px; }
+.heading { font: 400 clamp(26px, 4vw, 42px)/1.1 var(--font-display); margin-bottom: 15px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; list-style: none; padding: 0; margin: 20px 0; }
+.tile { display: grid; gap: 8px; align-content: start; border: 1px solid var(--border); min-width: 0; }
+.tile a { display: grid; color: inherit; }
+.tile a:hover .tileName { text-decoration: underline; }
+.tileName { display: flex; gap: 5px 12px; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; font-family: var(--font-display); font-size: 20px; color: var(--text-strong); }
+.locked { display: grid; place-items: center; aspect-ratio: 5 / 4; background: var(--bg-secondary); color: var(--text-muted); font: 32px var(--font-display); }
+.note { background: var(--bg-secondary); border-inline-start: 2px solid var(--accent); padding: 14px; margin: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tile form { padding: 0 12px 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 690px) {
+  .hero { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,17 +1,29 @@
 .viewer { display: flex; flex-direction: column; height: 100dvh; background: var(--bg); color: var(--text); }
 .bar { display: flex; align-items: center; gap: 0.75rem 1rem; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--border); }
-.bar :global(.btn) { min-height: 38px; padding: 0 1rem; font-size: 0.78rem; }
-.brand { display: inline-flex; align-items: center; min-height: 38px; color: var(--text-strong); text-decoration: none; }
+.bar :global(.btn) { min-height: 44px; padding: 0 1rem; font-size: 0.78rem; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-strong); text-decoration: none; }
 .mark { display: block; height: 26px; width: auto; }
-.name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+/* At least 8rem wide, or the template's name takes the next line: never squeezed into a column a word wide. */
+.name { flex: 1 1 8rem; min-width: 0; display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
 .name h1 { margin: 0; font-family: var(--font-display); font-size: 1.25rem; color: var(--text-strong); }
 .name span { font: 500 0.85rem var(--font-ui); color: var(--text-subtle); }
 .size { display: flex; gap: 0.35rem; }
-.size button { min-height: 38px; padding: 0 0.9rem; border-radius: var(--radius-btn); border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 0.85rem var(--font-ui); cursor: pointer; }
+.size button { min-height: 44px; padding: 0 0.9rem; border-radius: var(--radius-btn); border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 0.85rem var(--font-ui); cursor: pointer; }
 .size button[aria-pressed='true'] { background: var(--text-strong); border-color: var(--text-strong); color: var(--bg); }
+/* Try it (the sample site's panel, in the frame): outlined like the size buttons, and open it gets a ring, never a fill,
+   so Start with this one stays the bar's one filled button. Shown at every width, unlike the size buttons. */
+.try { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 0.9rem; border-radius: var(--radius-btn); border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 600 0.85rem var(--font-ui); cursor: pointer; }
+.try:hover { border-color: var(--text-strong); }
+.try[aria-expanded='true'] { border-color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--text-strong); }
 .stage { flex: 1; min-height: 0; display: flex; justify-content: center; background: var(--bg-secondary); }
 .stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; transition: width 0.35s cubic-bezier(.16, 1, .3, 1); }
 .stage[data-size='phone'] { padding: 16px 0; }
 .stage[data-size='phone'] iframe { width: 390px; max-width: 100%; border-radius: 18px; box-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.5); }
-@media (max-width: 760px) { .size, .name span { display: none; } }
+@media (max-width: 760px) {
+  .size, .name span { display: none; }
+  /* The template's name never narrower than its longest word (it overflowed the bar, sideways, at 390px and under):
+     it takes the next line when the buttons need the room. */
+  .bar { column-gap: 0.5rem; }
+  .name { min-width: auto; }
+}
 @media (prefers-reduced-motion: reduce) { .stage iframe { transition: none; } }

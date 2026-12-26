@@ -16,11 +16,12 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { hashPassword } from '../lib/auth/password';
 import { TEMPLATES } from '../components/site-sections/templates';
+import { D1_PROD_NAME } from './site-target';
 
 const base = 'http://localhost:8797';
 const ADMIN = 'template-previews@local.test';
 const OUT = 'public/templates/previews';
-const sql = (s: string) => execFileSync('npx', ['wrangler', 'd1', 'execute', '3d4u', '--local', '--command', s], { stdio: 'ignore' });
+const sql = (s: string) => execFileSync('npx', ['wrangler', 'd1', 'execute', D1_PROD_NAME, '--local', '--command', s], { stdio: 'ignore' });
 
 async function main() {
   const only = process.argv.slice(2);

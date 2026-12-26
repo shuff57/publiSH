@@ -1,0 +1,124 @@
+.gallery {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 500px;
+}
+
+.main {
+  position: relative;
+  width: 100%;
+  padding-bottom: 125%;
+  overflow: hidden;
+  background-color: var(--bg-secondary);
+  margin-bottom: 10px;
+}
+
+.mainImg { transition: opacity 0.2s ease; }
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.placeholder > span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumbs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.thumb {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  background: none;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  transition: border-color 0.15s ease;
+}
+
+.thumb[aria-pressed='true'] { border-color: var(--text); }
+
+/* Snap-scroll carousel (mobile only) */
+.snapTrack { display: none; }
+/* Positioned at every width: next/image fill warns when its parent is static, even while the track is hidden. */
+.snapSlide { position: relative; }
+.dots { display: none; }
+
+@media (max-width: 767px) {
+  /* Hide the desktop main image + thumb strip on mobile */
+  .main { display: none; }
+  .thumbs { display: none; }
+
+  .snapTrack {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    gap: 0;
+    margin-bottom: 12px;
+    /* Hide scrollbars while keeping wheel/touch scroll */
+    scrollbar-width: none;
+  }
+  .snapTrack::-webkit-scrollbar { display: none; }
+
+  .snapSlide {
+    flex: 0 0 100%;
+    scroll-snap-align: center;
+    aspect-ratio: 4 / 5;
+    background-color: var(--bg-secondary);
+  }
+
+  .dots {
+    display: flex;
+    gap: 0;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* 24px hit area (WCAG 2.5.8); the visible 6px dot is drawn by ::before */
+  .dot {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .dot::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background-color: var(--border);
+    transition: background-color 0.2s ease;
+  }
+
+  .dot[data-active='true']::before {
+    background-color: var(--text);
+  }
+}

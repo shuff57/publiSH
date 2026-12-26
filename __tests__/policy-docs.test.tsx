@@ -43,10 +43,10 @@ beforeEach(() => {
   session.value = { user: { role: 'admin' } };
   lists.list = { on: false, changedAt: null };
   for (const k of ['AUTH_GOOGLE_ID', 'AUTH_GOOGLE_SECRET', 'AUTH_LHD_ID', 'AUTH_LHD_SECRET']) delete process.env[k];
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 afterEach(() => {
-  delete (SITES['3d4u'] as { policyLock?: unknown }).policyLock;
+  delete (SITES['4u3d'] as { policyLock?: unknown }).policyLock;
   setSiteKey(undefined);
   vi.unstubAllEnvs();
 });
@@ -90,12 +90,12 @@ describe('making and saving a copy', () => {
     expect(ok.status).toBe(200);
     const t = await show('terms');
     expect(t).toContain('Our rules');
-    expect(t).toContain(`Write to ${SITES['3d4u'].legal.supportEmail} about ${SITES['3d4u'].legal.businessName}.`);
-    expect(t).toContain(`Two ${SITES['3d4u'].legal.damageReportDays} days`);
+    expect(t).toContain(`Write to ${SITES['4u3d'].legal.supportEmail} about ${SITES['4u3d'].legal.businessName}.`);
+    expect(t).toContain(`Two ${SITES['4u3d'].legal.damageReportDays} days`);
     expect(t).not.toContain('{{');
     expect(t).not.toContain('Orders and prices');
     // The change of a detail follows without editing the copy.
-    const l = SITES['3d4u'].legal as { supportEmail: string };
+    const l = SITES['4u3d'].legal as { supportEmail: string };
     const saved = l.supportEmail;
     try {
       l.supportEmail = 'new@example.com';
@@ -256,7 +256,7 @@ describe('the API gate', () => {
   it('a locked site cannot copy, edit or restore, shows the ready-made page, and can still go back', async () => {
     await copy('terms');
     await save('terms', [{ t: 'p', text: 'Mine {{supportEmail}}' }]);
-    (SITES['3d4u'] as { policyLock?: string }).policyLock = 'shops';
+    (SITES['4u3d'] as { policyLock?: string }).policyLock = 'shops';
     expect((await copy('returns')).status).toBe(403);
     expect((await save('terms', [{ t: 'p', text: 'x {{supportEmail}}' }])).status).toBe(403);
     expect(await show('terms')).not.toContain('Mine');
@@ -294,17 +294,17 @@ describe('what the owner is told', () => {
     sqlite.prepare("UPDATE policy_docs SET based_on_date = '2020-01-01' WHERE page = 'privacy'").run();
     const n = await policyNotices(db(), (await getPolicyDoc(db(), 'privacy'))!);
     expect(n.map((x) => x.kind)).toEqual(['ready-made']);
-    expect(n[0].text).toContain(POLICY_WORDING[SITES['3d4u'].businessKind as 'shops'].updated);
+    expect(n[0].text).toContain(POLICY_WORDING[SITES['4u3d'].businessKind as 'shops'].updated);
   });
 });
 
 describe('Admin → Policies', () => {
   it('lists the pages with their state, and the editor page shows a copy’s text', async () => {
-    const t = text((await PoliciesPage()) as ReactElement);
+    const t = text((await PoliciesPage({ searchParams: Promise.resolve({}) })) as ReactElement);
     expect(t).toContain('Your own wording');
     expect(t).toContain('Ready-made');
     await copy('terms');
-    expect(text((await PoliciesPage()) as ReactElement)).toContain('Your own copy, saved');
+    expect(text((await PoliciesPage({ searchParams: Promise.resolve({}) })) as ReactElement)).toContain('Your own copy, saved');
     const editor = html((await EditorPage({ params: Promise.resolve({ page: 'terms' }) })) as ReactElement);
     expect(editor).toContain('Back to ready-made');
     expect(editor).toContain('Saved versions');

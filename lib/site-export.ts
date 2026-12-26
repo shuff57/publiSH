@@ -21,6 +21,12 @@ export const CONTENT_TABLES = [
   'site_profile',
   // Discount codes (Admin → Discounts, migration 0068).
   'discount_codes',
+  // Automatic discounts (migration 0119): the shop's rules, like its codes.
+  'auto_discounts',
+  // Shared sections (migration 0084): pages hold only a link to them.
+  'shared_sections',
+  // HTML snippets publiSH wrote for the site (migration 0090): HTML blocks hold only a snippet's short name.
+  'html_snippets',
 ] as const;
 
 /** Columns never exported: logins, tokens, keys. */
@@ -73,8 +79,10 @@ function readme(name: string, now: Date, tables: Record<string, number>, images:
     '-------------------',
     'site.json        What was exported and when.',
     'data/<table>.json   One file per kind of content, as plain JSON (open in any text editor).',
-    '                    pages: site_pages (draft and published copies of each page) and site_page_versions',
-    '                    theme: site_theme (colours, fonts, buttons); menus: site_menus (header and footer links)',
+    '                    pages: site_pages (draft and published copies of each page) and site_page_versions;',
+    '                    shared_sections holds the words of sections used on many pages (a page keeps only a link)',
+    '                    html_snippets holds the HTML pieces made for your site (an HTML block keeps only its short name)',
+    '                    theme: site_theme (colors, fonts, buttons); menus: site_menus (header and footer links)',
     '                    shop: products, menus, sections, shop_settings, maker_page (only if your site has a shop)',
     'images/products/…   Every photo your pages and products use, under the same names the site uses.',
     '',

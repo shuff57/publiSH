@@ -9,6 +9,7 @@
 // from (/api/images/… or the R2 domain). Only a photo used nowhere can be deleted.
 import { isPageKey, pageInfo } from '@/components/site-sections/defaults';
 import { site } from './site';
+import { iconKeys } from './site-icons';
 import { shopWords } from './shop-words';
 import { r2PublicBase } from './r2';
 
@@ -69,6 +70,8 @@ export function placeOf(table: string, row: Row): string {
       return `Class: ${s('name') || s('slug') || 'unnamed'}`;
     case 'maker_page':
       return `Page: ${builtIn('maker')}`;
+    case 'shared_sections':
+      return `Shared section: ${s('name') || 'unnamed'}`;
     case 'site_profile':
       return 'Get started answers';
     case 'site_theme':
@@ -89,17 +92,18 @@ async function photoRows(db: D1Database): Promise<{ place: string; text: string;
   const tables = ((await db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all<{ name: string }>()).results ?? [])
     .map((t) => t.name)
     .filter((n) => !SKIP.test(n) && /^[A-Za-z0-9_]+$/.test(n));
-  const out: { place: string; text: string; table: string; row: Row }[] = [];
-  for (const table of tables) {
+  // One table after another was about 160 round trips in a row (the "Loading photos" wait); the tables are read side by side
+  // instead, and joined back in the same order.
+  const perTable = await Promise.all(tables.map(async (table) => {
     const cols = ((await db.prepare(`PRAGMA table_info("${table}")`).all<{ name: string; type: string }>()).results ?? [])
       .filter((c) => /^[A-Za-z0-9_]+$/.test(c.name) && (c.type === '' || /TEXT|CHAR|CLOB|JSON/i.test(c.type)))
       .map((c) => c.name);
-    if (!cols.length) continue;
+    if (!cols.length) return [];
     const where = cols.map((c) => `"${c}" LIKE '%${LIBRARY_PREFIX}%'`).join(' OR ');
     const rows = ((await db.prepare(`SELECT * FROM "${table}" WHERE ${where}`).all<Row>()).results ?? []);
-    for (const row of rows) out.push({ table, row, place: placeOf(table, row), text: JSON.stringify(row) });
-  }
-  return out;
+    return rows.map((row) => ({ table, row, place: placeOf(table, row), text: JSON.stringify(row) }));
+  }));
+  return perTable.flat();
 }
 
 /** A key as it can appear in saved text: as stored, and as it reads inside a URL. */
@@ -131,9 +135,9 @@ export async function photoUses(db: D1Database, keys: string[]): Promise<Map<str
   const rows = await photoRows(db);
   const alts = new Map<string, string>();
   // Pages first (what is live and being edited), then their history.
-  const order = (t: string) => (t === 'site_pages' ? 0 : t === 'site_page_versions' ? 1 : 2);
+  const order = (t: string) => (t === 'site_pages' || t === 'shared_sections' ? 0 : t === 'site_page_versions' ? 1 : 2);
   for (const r of [...rows].sort((a, b) => order(a.table) - order(b.table))) {
-    if (r.table !== 'site_pages' && r.table !== 'site_page_versions') continue;
+    if (r.table !== 'site_pages' && r.table !== 'site_page_versions' && r.table !== 'shared_sections') continue;
     for (const col of ['draft', 'scheduled', 'published', 'doc']) {
       const raw = r.row[col];
       if (typeof raw !== 'string') continue;
@@ -145,9 +149,11 @@ export async function photoUses(db: D1Database, keys: string[]): Promise<Map<str
     }
   }
   const out = new Map<string, { usedIn: string[]; alt: string }>();
+  // The site's own icons (lib/sites.ts icons) live in its config, not the database.
+  const icons = new Set(iconKeys(site()));
   for (const key of keys) {
     const f = forms(key);
-    const places = [...new Set(rows.filter((r) => f.some((x) => r.text.includes(x))).map((r) => r.place))];
+    const places = [...new Set(rows.filter((r) => f.some((x) => r.text.includes(x))).map((r) => r.place)), ...(icons.has(key) ? ['Site icons'] : [])];
     out.set(key, { usedIn: places, alt: alts.get(key) ?? '' });
   }
   return out;

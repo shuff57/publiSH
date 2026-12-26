@@ -5,7 +5,10 @@ import { getD1 } from '@/lib/db';
 import { verifyPassword } from '@/lib/auth/password';
 import { releaseLoginAttempt, reserveLoginAttempt } from '@/lib/auth/login-limit';
 import { googleLinkConflict, linkGoogleToCustomer } from '@/lib/auth/link-google';
-import { adminByPassword, redeemHandoff } from '@/lib/auth/handoff';
+import { PLATFORM_OWNER_ID, adminByPassword, redeemHandoff } from '@/lib/auth/handoff';
+
+/** How long the platform owner's handoff session lasts from its sign-in (id 0, no admin_users row). */
+export const OWNER_SESSION_MS = 12 * 60 * 60 * 1000;
 import { LHD_PROVIDER_ID, LHD_REFUSED_URL, isLhdAuthEnabled, lhdIdentityFor, lhdProvider, lhdVerifiedEmail } from '@/lib/auth/lefthanddev';
 import { passwordLoginAllowed } from '@/lib/auth/grace';
 import { isOpenPreview, previewEmail } from '@/lib/preview';
@@ -289,6 +292,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (began !== null && Number.isFinite(changed) && began < changed) return null;
         } catch {
           // fail open
+        }
+      }
+
+      // Every later request of an admin session is checked against its admin_users row (same id, same email): a
+      // removed admin, or the row behind a leaked password once it's deleted, is signed out on the next request,
+      // whatever the site's stage. A session token alone was enough before, for up to Auth.js's 30 days.
+      //  - FAILS CLOSED when the row is gone, or the token's id isn't a row id: that is the point of the check.
+      //  - FAILS OPEN on a D1 error, like the customer and preview checks around it: an outage must not sign every
+      //    admin out mid-edit, and it can't sign anyone in (a session still needs a valid token from a real sign-in).
+      //  - The platform owner's session from publiSH's handoff (id 0, PLATFORM_OWNER_ID) has no row by design: its pass
+      //    was checked against the owner group when it was made (lib/auth/handoff.ts). Instead it lasts at most
+      //    OWNER_SESSION_MS from its sign-in, so a pass minted with a leaked site secret can't live for 30 days; the
+      //    owner opens the admin again from publiSH's board. Only `authAtMs` counts: Auth.js renews `iat` every time it
+      //    re-encodes the token, so `iat` would be an idle timeout, not a cap. A token without `authAtMs` (owner
+      //    handoffs from before it existed) ends at once. This limits one session's length; only re-keying the site
+      //    (lib/handoff-secret.ts) contains a leaked site value.
+      if (!user && !account && token.role === 'admin' && String(token.id ?? '') === String(PLATFORM_OWNER_ID)) {
+        if (typeof token.authAtMs !== 'number' || Date.now() - token.authAtMs > OWNER_SESSION_MS) return null;
+      }
+      if (!user && !account && token.role === 'admin' && String(token.id ?? '') !== String(PLATFORM_OWNER_ID)) {
+        const id = Number(token.id);
+        const email = String(token.email ?? '').trim().toLowerCase();
+        if (!Number.isInteger(id) || id <= 0 || !email) return null;
+        try {
+          const row = await getD1().prepare('SELECT id FROM admin_users WHERE id = ? AND lower(email) = ?').bind(id, email).first<{ id: number }>();
+          if (!row) return null;
+        } catch {
+          // fail open: a database error, never a missing row
         }
       }
 

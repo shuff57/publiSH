@@ -77,6 +77,45 @@ function Block({ s }: { s: Section }) {
           {[0, 1, 2].map((i) => <Pic key={i} src="" />)}
         </span>
       );
+    case 'pastMenus':
+    case 'classes':
+    case 'pieceGallery':
+      return (
+        <span className={styles.stack}>
+          <span className={styles.subtitle} />
+          <span className={styles.cols} style={{ ['--n' as string]: 3 }}>
+            {[0, 1, 2].map((i) => <span key={i} className={styles.col}><span className={`${styles.pic} ${styles.empty} ${styles.cardPic}`} /><span className={styles.line} /></span>)}
+          </span>
+        </span>
+      );
+    case 'reviews':
+    case 'guestBook':
+      return (
+        <span className={styles.stack} data-center>
+          <span className={styles.stars}>★★★★★</span>
+          <Lines n={2} center />
+        </span>
+      );
+    case 'newsletter':
+      return (
+        <span className={styles.stack}>
+          <span className={styles.subtitle} />
+          <span className={styles.signUp}><span className={styles.field} /><span className={styles.button} /></span>
+        </span>
+      );
+    case 'linkList':
+      return <span className={styles.stack}>{[0, 1, 2].map((i) => <span key={i} className={styles.wideButton} />)}</span>;
+    case 'hours':
+      return (
+        <span className={styles.split}>
+          <span className={styles.heroText}>
+            <span className={styles.subtitle} />
+            {[0, 1, 2].map((i) => <span key={i} className={styles.priceRow}><span className={styles.line} /><span className={styles.price} /></span>)}
+          </span>
+          <span className={`${styles.pic} ${styles.empty}`} data-mark="pin" />
+        </span>
+      );
+    case 'priceList':
     case 'menuCard':
       return (
         <span className={styles.card} data-tone={tone}>
@@ -118,9 +157,11 @@ function Block({ s }: { s: Section }) {
         </span>
       );
     case 'photo':
+      return <Pic src={str(s, 'image')} className={styles.wide} />;
     case 'video':
+      return <span className={styles.marked} data-mark="play"><Pic src={str(s, 'cover')} className={styles.wide} /></span>;
     case 'map':
-      return <Pic src={str(s, 'image') || str(s, 'cover')} className={styles.wide} />;
+      return <span className={styles.marked} data-mark="pin"><Pic src="" className={styles.wide} /></span>;
     case 'divider':
     case 'spacer':
       return <span className={styles.rule} />;
@@ -139,6 +180,15 @@ export default function TemplateThumb({ doc }: { doc: PageDoc }) {
     <span className={styles.thumb} aria-hidden="true">
       <span className={styles.nav}><span className={styles.logo} /><span className={styles.navLinks} /></span>
       {doc.sections.map((s) => <Block key={s.id} s={s} />)}
+    </span>
+  );
+}
+
+/** One section drawn the same way: its shape in the "Add a section" list. */
+export function SectionThumb({ section }: { section: Section }) {
+  return (
+    <span className={styles.section} aria-hidden="true">
+      <Block s={section} />
     </span>
   );
 }

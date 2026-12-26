@@ -1,5 +1,5 @@
 .set { margin: 0; padding: 0; border: 0; min-width: 0; }
-.legend { margin-bottom: 8px; font: 500 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.legend { margin-bottom: 8px; font: 500 max(var(--read-min), 11px) var(--font-ui); letter-spacing: min(var(--track-max), 0.14em); text-transform: uppercase; color: var(--text-muted); }
 .row { display: flex; align-items: center; gap: 14px; }
 .stars { display: inline-flex; gap: 2px; }
 .star { position: relative; display: inline-flex; cursor: pointer; font-size: 32px; line-height: 1; color: var(--border-strong); padding: 4px; }

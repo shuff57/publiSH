@@ -1,12 +1,15 @@
-import { currentOwner, sameOrigin } from '@/lib/publish-owner';
-import { ownerSiteRows, stageFromBoard } from '@/lib/publish-owner-sites';
+import { resolveSiteKey } from '@/lib/sites';
+import { currentOwner, ownerEnv, sameOrigin } from '@/lib/publish-owner';
+import { ownerSiteRows, provisionedRows, stageFromBoard } from '@/lib/publish-owner-sites';
 import { handoffSecret } from '@/lib/auth/handoff';
-import { checkResponse, H, PREVIEW_PASSWORD_PATH, signRequest, sitePasswordKey } from '@/lib/preview-password';
+import { checkResponse, H, MIN_KEY, PREVIEW_PASSWORD_PATH, signRequest, sitePasswordKey } from '@/lib/preview-password';
 import { previewEmail } from '@/lib/preview';
 import { sealPassword, showsPreviewLogin, storePreviewLogin } from '@/lib/preview-login';
 import { readLedger, blankSite } from '@/lib/trials';
 import { getD1 } from '@/lib/db';
 import { site } from '@/lib/site';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 // The board's "New password" (publiSH's own /admin): form POST { site }. Needs the owner session. Asks the
 // client site for a new password for its preview login (lib/preview-password.ts), checks the answer is the
@@ -27,15 +30,18 @@ export async function POST(req: Request) {
   const owner = await currentOwner(req.headers.get('cookie'));
   if (!owner) return back(origin, '?error=signed_out');
   const form = await req.formData().catch(() => null);
-  const key = String(form?.get('site') ?? '');
-  const row = ownerSiteRows().find((r) => r.key === key && !r.staging);
-  const env = process.env as Record<string, string | undefined>;
-  const secret = handoffSecret();
-  const publicKey = env.PREVIEW_LOGIN_PUBLIC_KEY;
-  if (!row || !stageFromBoard(key)) return back(origin, forSite(key, 'password_failed'));
-  if (!secret || !publicKey) return back(origin, forSite(key, 'password_off'));
+  const key = resolveSiteKey(String(form?.get('site') ?? ''));
   const db = getD1();
-  const ledger = (await readLedger(db)).get(key) ?? blankSite(key);
+  const sites = await readLedger(db);
+  const row = ownerSiteRows().find((r) => r.key === key && !r.staging)
+    ?? provisionedRows(sites).find((r) => r.key === key);
+  if (!row || (!row.provisioned && !stageFromBoard(key))) return back(origin, forSite(key, 'password_failed'));
+  const base = siteContactScope(publishLoginEnv()).base(key, row.url);
+  if (!base) return back(origin, forSite(key, 'password_scoped'));
+  const { PUBLISH_PREVIEW_PASSWORD_SECRET: dedicated, PREVIEW_LOGIN_PUBLIC_KEY: publicKey } = ownerEnv();
+  const secret = typeof dedicated === 'string' && dedicated ? dedicated : handoffSecret();
+  if (!secret || secret.length < MIN_KEY || typeof publicKey !== 'string' || !publicKey) return back(origin, forSite(key, 'password_off'));
+  const ledger = sites.get(key) ?? blankSite(key);
   if (!showsPreviewLogin(ledger.status)) return back(origin, forSite(key, 'password_not_preview'));
   // The site resets only its own preview login. If the board names another editor login for this client,
   // a password for the preview login would be shown next to the wrong email.
@@ -45,7 +51,7 @@ export async function POST(req: Request) {
     // This site's own key, never the shared secret itself (lib/preview-password.ts).
     const siteSecret = await sitePasswordKey(secret, key);
     const headers = await signRequest(siteSecret, key);
-    const res = await fetch(`${row.url.replace(/\/$/, '')}${PREVIEW_PASSWORD_PATH}`, { method: 'POST', headers, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+    const res = await fetch(`${base.replace(/\/$/, '')}${PREVIEW_PASSWORD_PATH}`, { method: 'POST', headers, redirect: 'manual', signal: AbortSignal.timeout(8000) });
     const body = await res.text();
     if (!res.ok || !(await checkResponse(siteSecret, headers[H.nonce], body, res.headers.get(H.sig) ?? ''))) {
       console.error('[preview-password] the site refused or did not sign its answer', key, res.status);

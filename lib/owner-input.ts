@@ -35,3 +35,9 @@ export function readDollars(input: string): number | null {
 
 /** "$1,500.50" for 150050 cents. */
 export const dollars = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** "Copper Kettle’s", "Ironleaf Barbers’": a name ending in s takes only the apostrophe. */
+export function possessive(name: string): string {
+  const n = name.trim();
+  return /s$/i.test(n) ? `${n}’` : `${n}’s`;
+}

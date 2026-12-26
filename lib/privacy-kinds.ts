@@ -46,7 +46,7 @@ export interface PolicyWording {
 export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
   shops: {
     label: 'shops and makers',
-    updated: '2026-12-10',
+    updated: '2026-12-12',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Questions and custom orders',
     formLink: 'our contact page',
@@ -57,7 +57,7 @@ export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
   },
   food: {
     label: 'food and drink',
-    updated: '2026-12-10',
+    updated: '2026-12-12',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Questions and special orders',
     formLink: 'our contact page',
@@ -68,7 +68,7 @@ export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
   },
   services: {
     label: 'services and studios',
-    updated: '2026-12-10',
+    updated: '2026-12-12',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Enquiries and quotes',
     formLink: 'our contact page',
@@ -79,7 +79,7 @@ export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
   },
   events: {
     label: 'events',
-    updated: '2026-12-10',
+    updated: '2026-12-12',
     orderWhat: 'what you ordered (the options and any personalized text you typed), your note with the order',
     formHeading: 'Questions about an event',
     formLink: 'our contact page',
@@ -92,11 +92,12 @@ export const POLICY_WORDING: Record<BusinessKind, PolicyWording> = {
 
 /**
  * A shop on 4U3D's menu words (SiteConfig.shopWords 'menu'): a maker's pieces, bespoke and repair
- * requests. 4U3D's own policy, word for word (__tests__/fixtures/privacy-4u3d.txt), so it keeps its date.
+ * requests. 4U3D's own policy, word for word (__tests__/fixtures/privacy-4u3d.txt). 2026-12-12: the Guest Book part
+ * (review email days, "Don't ask me again") changed on every kind, so every kind's date moved.
  */
 export const MAKER_WORDING: PolicyWording = {
   label: 'shops and makers',
-  updated: '2026-12-10',
+  updated: '2026-12-12',
   orderWhat: 'the pieces you chose (finish, size and any personalized text you typed), your note to the maker',
   formHeading: 'Bespoke and repair requests',
   formLink: 'Bespoke',
@@ -112,7 +113,39 @@ export function policyWording(kind: BusinessKind, shopWords?: string): PolicyWor
 }
 
 /** publiSH's own policy (app/privacy/page.tsx PlatformPrivacy). */
-export const PLATFORM_POLICY_UPDATED = '2026-12-10';
+// 2026-12-13: AI training crawlers are kept away by default, per site, and always on publiSH's makers pages. Also
+// 2026-12-13 (owner): DataForSEO listed under "Who we share it with" (SEO tracking on sale, PR #157).
+export const PLATFORM_POLICY_UPDATED = '2026-12-13';
+
+/**
+ * When the email list's part last changed (2026-12-12: send records keep the address 90 days, the mail server named, the
+ * no-tracking line; also customer tools 2: an email may go to part of the list). 2026-12-13: the Email newsletters
+ * add-on went on sale, so those lines (our mail server named, no tracking, send records) now switch on per site. A part
+ * that shows only on some sites, so it moves the date only where it shows (components/policies/PrivacyBody.tsx), not
+ * every kind's.
+ */
+export const MAIL_PART_UPDATED = '2026-12-13';
+
+/**
+ * Who sends the list's emails where the site sends them itself (the Email newsletters add-on with a sender set up):
+ * named in "Who we share it with". The owner's sender decision (2026-12-12): Left Hand Dev's own shared mail server,
+ * from an address it uses only for newsletters. If newsletters ever go through an outside relay (the spec's fallback),
+ * this line must change, and MAIL_PART_UPDATED with it.
+ */
+export const OWN_MAIL_SERVER = 'Our own mail server, run by Left Hand Dev, our host';
+
+/** When the part on try-it tests (two versions of part of a page, lib/try-tests.ts) was added: on every site's policy. */
+export const TRY_PART_UPDATED = '2026-12-12';
+/** Product reviews written on a drop shop's product pages (lib/reviews.ts): only those sites' policy takes this date. */
+export const PRODUCT_REVIEWS_PART_UPDATED = '2026-12-21';
+
+/** The class passes part (components/policies/PrivacyBody.tsx, lib/class-passes.ts) was last written on this day. */
+export const PASS_PART_UPDATED = '2026-12-13';
+
+/** The back-in-stock alerts part (drop stores only, lib/stock-notifications.ts) was last written on this day. */
+export const RESTOCK_PART_UPDATED = '2026-12-21';
+/** When the part on a drop store's own contact form (app/api/contact) was added: on those sites' policies only. */
+export const CONTACT_PART_UPDATED = '2026-12-21';
 
 /** "2026-12-07" -> "December 7, 2026", the way the legal pages write dates. */
 export function policyDate(iso: string): string {

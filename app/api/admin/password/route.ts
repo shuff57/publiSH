@@ -1,6 +1,6 @@
 import { getD1 } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth/guards';
-import { isSameOrigin } from '@/lib/same-origin';
+import { isSessionOrigin } from '@/lib/same-origin';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { limitByIp } from '@/lib/rate-limit';
 import { fail, ok, readJson } from '@/lib/admin-api';
@@ -20,7 +20,7 @@ export async function PUT(req: Request) {
   if (!passwordLoginAllowed()) return fail(PASSWORD_LOGIN_ENDED, 403);
   const guard = await requireAdmin();
   if (!guard.ok) return guard.res;
-  if (!isSameOrigin(req)) return fail('Forbidden', 403);
+  if (!isSessionOrigin(req)) return fail('Forbidden', 403);
   const limited = await limitByIp(req, 'adminPassword');
   if (limited) return limited;
 

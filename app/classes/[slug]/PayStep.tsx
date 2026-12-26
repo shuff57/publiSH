@@ -3,15 +3,13 @@
 // Paying for a class booked online (lib/class-payments.ts): Stripe's card fields on the same page, then
 // on to the private booking page, which confirms the payment.
 import { useState } from 'react';
-import { loadStripe, type Stripe } from '@stripe/stripe-js';
+import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { appearanceFromPage } from '@/components/stripe-appearance';
 import { formatPrice } from '@/lib/utils';
 import styles from '../classes.module.css';
 
-let stripePromise: Promise<Stripe | null> | null = null;
-
-function Pay({ token, totalCents, taxCents }: { token: string; totalCents: number; taxCents: number }) {
+function Pay({ token, totalCents, taxCents, giftCents = 0 }: { token: string; totalCents: number; taxCents: number; giftCents?: number }) {
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -32,21 +30,22 @@ function Pay({ token, totalCents, taxCents }: { token: string; totalCents: numbe
       <PaymentElement />
       {error && <p className={styles.error} role="alert">{error}</p>}
       <button type="submit" className="btn" disabled={busy || !stripe}>
-        {busy ? 'Paying…' : `Pay ${formatPrice(totalCents / 100)}`}
+        {busy ? 'Paying…' : `Pay ${formatPrice((totalCents - giftCents) / 100)}`}
       </button>
       <p className={styles.note}>
-        {taxCents ? `Includes ${formatPrice(taxCents / 100)} sales tax. ` : ''}Your seats are held for 30 minutes while you pay.
+        {giftCents ? `Your gift card pays ${formatPrice(giftCents / 100)} of ${formatPrice(totalCents / 100)}. ` : ''}
+        {taxCents ? `Includes ${formatPrice(taxCents / 100)} sales tax. ` : ''}We keep your places for 30 minutes while you pay.
       </p>
     </form>
   );
 }
 
-export default function PayStep({ publishableKey, clientSecret, token, totalCents, taxCents }: { publishableKey: string; clientSecret: string; token: string; totalCents: number; taxCents: number }) {
-  stripePromise ??= loadStripe(publishableKey);
+export default function PayStep({ publishableKey, stripeAccount, clientSecret, token, totalCents, taxCents, giftCents }: { publishableKey: string; stripeAccount?: string | null; clientSecret: string; token: string; totalCents: number; taxCents: number; giftCents?: number }) {
+  const [stripePromise] = useState(() => loadStripe(publishableKey, stripeAccount ? { stripeAccount } : undefined));
   const [appearance] = useState(appearanceFromPage);
   return (
     <Elements stripe={stripePromise} options={{ clientSecret, appearance }}>
-      <Pay token={token} totalCents={totalCents} taxCents={taxCents} />
+      <Pay token={token} totalCents={totalCents} taxCents={taxCents} giftCents={giftCents} />
     </Elements>
   );
 }

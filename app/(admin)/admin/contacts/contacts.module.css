@@ -1,7 +1,7 @@
 /* Admin → Contacts: the people list and a person's page. Shares rows, badges and fields with admin-ui. */
 
 .tools { display: grid; gap: 12px; margin-bottom: 20px; }
-.search { display: flex; gap: 8px; }
+.search { display: flex; gap: 8px; margin-top: 16px; }
 .search input { flex: 1; min-width: 0; }
 
 /* Filter chips: one swipeable line on a phone, wrapping on wider screens (as in Orders). */
@@ -43,6 +43,7 @@
 .who { display: flex; align-items: center; gap: 14px; }
 .who .avatar { width: 56px; height: 56px; font-size: 20px; }
 .email { font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
+a.email { display: inline-block; margin-block: -10px; padding-block: 10px; font-size: 16px; font-weight: 500; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 .stats { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-muted); }
 .stats strong { color: var(--text-strong); font-weight: 600; }
 .cols { display: grid; gap: 24px; }
@@ -70,5 +71,136 @@
 
 @media (min-width: 861px) {
   .filters { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
-  .cols { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); }
 }
+
+/* The contact form auto-reply (lib/form-autoreply.ts): folded away until wanted, open while it is on. */
+.autoreply { margin-bottom: 20px; }
+.autoreply > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+.autoreply > summary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.autoreply[open] > summary { margin-bottom: 12px; }
+
+/* Tags and ready-made groups (customer tools 2, lib/contact-tags.ts, lib/contact-groups.ts). */
+.filterLabel { flex: none; align-self: center; font: 600 12px var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-subtle); }
+.count { margin-left: 6px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.tagList { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding-left: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+.tagRemove {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tagRemove:hover { color: var(--text-strong); }
+.tagRemove:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 0; }
+.tagAdd { display: flex; flex-wrap: wrap; gap: 8px; }
+.tagAdd input { flex: 1 1 160px; min-width: 0; }
+.bulk { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-box, 10px); background: var(--bg-raised); }
+.manager { margin-bottom: 20px; }
+.manager > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 600 14px var(--font-ui); color: var(--text-strong); }
+.manager > summary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.managerRows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.managerRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.managerRow input { flex: 1 1 180px; min-width: 0; }
+
+/* Messages: the inbox. Who waits is bold, and says "To answer", the one mark on a row. */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; margin-bottom: 14px; }
+.book { display: inline-flex; align-items: center; min-height: 44px; font: 600 16px var(--font-ui); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 4px; }
+.book:focus-visible, .thread:focus-visible, .reply a:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+.inbox { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.inbox li { border-bottom: 1px solid var(--border); }
+.thread { display: flex; align-items: flex-start; gap: 14px; min-height: 84px; padding: 14px 8px; color: var(--text); }
+@media (hover: hover) { .thread:hover { background: var(--bg-secondary); } }
+.thread:hover { color: var(--text); }
+.threadText { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.threadTop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.threadTop strong { font: 500 18px/1.3 var(--font-ui); color: var(--text-strong); overflow-wrap: anywhere; }
+.inbox li[data-waiting] .threadTop strong { font-weight: 700; }
+.inboxTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0 0 10px; font: 650 21px/1.3 var(--font-ui); color: var(--text-strong); }
+.inboxTitle small { font: 400 16px var(--font-ui); color: var(--text-muted); }
+.inbox + .inboxTitle { margin-top: 28px; }
+.threadTop time { font-size: 15px; color: var(--text-muted); }
+.preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.preview b { font-weight: 600; }
+/* A mark, never a filled shape: only what can be pressed is filled. A long wait is bold words. */
+.newMark { flex: none; padding: 0 10px; border: 1px solid var(--accent-hover); border-radius: 13px; color: var(--accent-hover); font: 600 14px/24px var(--font-ui); }
+.newMark[data-late] { padding: 0; border-color: transparent; font-weight: 700; font-size: 15px; }
+.when { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.kept { margin: 16px 0 24px; font-size: 15px; color: var(--text-muted); }
+.narrow > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font: 600 16px var(--font-ui); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 4px; }
+.narrow > summary:focus-visible, .more > summary:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+.narrow .filters { flex-wrap: wrap; margin: 0 0 8px; padding: 0; overflow: visible; }
+
+/* One person's conversation, and the box to answer in. */
+.talk { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+/* Theirs is as wide as the box to answer in; an answer stands a little in, on the other side. */
+.talk li { padding: 14px 18px; border-radius: 16px 16px 16px 4px; background: var(--bg-secondary); }
+.talk li[data-you] { justify-self: end; max-width: 92%; border-radius: 16px 16px 4px 16px; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.by { margin: 0 0 6px; font-size: 15px; color: var(--text-muted); }
+.by strong { font-weight: 650; color: var(--text-strong); margin-right: 6px; }
+.words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; color: var(--text-strong); }
+.talk .answers { margin-top: 10px; font-size: 15px; }
+.reply { display: grid; gap: 10px; }
+.replyLabel { font: 650 18px var(--font-ui); color: var(--text-strong); }
+.reply textarea { width: 100%; min-height: 120px; padding: 14px; border: 2px solid var(--field-outline, var(--border-strong)); border-radius: 12px; background: var(--bg-raised, var(--bg)); color: var(--text-strong); font: 17px/1.5 var(--font-ui); resize: vertical; }
+.reply textarea:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 1px; }
+.replyRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+/* What Send does, beside it. */
+.sendNote { font: 400 16px/1.4 var(--font-ui); color: var(--text-muted); }
+.ownMail { border: 0; padding: 0; background: none; cursor: pointer; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; font: 500 16px var(--font-ui); color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.send { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; min-width: 150px; padding: 0 26px; border: 0; border-radius: 12px; background: var(--accent); color: var(--bg); font: 650 18px var(--font-ui); cursor: pointer; }
+.send:hover { background: var(--accent-hover); color: var(--bg); }
+.send:disabled { cursor: progress; opacity: .7; }
+/* Nothing written yet: still a button that says what is missing when pressed, but not the loud one. */
+.send[data-quiet]:not([data-working]) { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--accent-hover); color: var(--accent-hover); }
+/* Answered: whoever waits next is one press away. */
+.nextPerson { justify-self: start; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 12px; background: var(--accent); color: var(--bg); font: 650 17px var(--font-ui); }
+.nextPerson:hover { background: var(--accent-hover); color: var(--bg); }
+.nextPerson:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+.named { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.send:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 3px; }
+.replyNote { margin: 0; font: 600 16px/1.4 var(--font-ui); color: var(--form-error-text); }
+.replyNote[data-ok] { color: var(--ok-text); }
+.restTitle { margin: 0; font: 650 18px var(--font-ui); color: var(--text-strong); }
+.more { border-top: 1px solid var(--border); }
+.more > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 6px 0 auto; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
+.more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary { display: flex; align-items: center; min-height: 56px; cursor: pointer; font: 600 16px var(--font-ui); color: var(--text-strong); }
+@media (max-width: 767px) {
+  .thread { gap: 12px; }
+  .threadTop { gap: 2px; }
+}
+@media (max-width: 767px) { .send, .nextPerson { width: 100%; justify-content: center; } .threadTop { flex-direction: column; } .thread { padding-inline: 0; } }
+
+/* The thank-you email: what it does and whether it is on, quietly, below the messages. */
+.autoreply > summary { justify-content: space-between; gap: 12px; padding: 10px 0; border: 0; font: 500 16px/1.4 var(--font-ui); }
+.autoreply > summary::-webkit-details-marker { display: none; }
+.autoreply > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 6px 0 auto; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
+.autoreply[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.autoreply > summary small { display: block; margin-top: 2px; font: 400 15px/1.4 var(--font-ui); color: var(--text-muted); }

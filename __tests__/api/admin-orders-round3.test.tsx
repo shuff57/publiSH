@@ -38,7 +38,7 @@ import AdminOrderPage from '@/app/(admin)/admin/orders/[id]/page';
 
 const rows = (sql: string) => sqlite.prepare(sql).all();
 const html = (el: unknown) => renderToStaticMarkup(el as React.ReactElement);
-const json = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) });
+const json = (body: unknown) => new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body: JSON.stringify(body) });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const order = (id = 1) => rows(`SELECT * FROM orders WHERE id = ${id}`)[0];
 const root = process.cwd();
@@ -99,7 +99,7 @@ describe('refunded_amount only moves forward', () => {
     expect(order(2).refunded_amount).toBe(5);
   });
   it('the webhook route uses the shared writer', () => {
-    expect(read('app/api/stripe/webhook/route.ts')).toContain('recordChargeRefund(');
+    expect(read('lib/stripe-shop-events.ts')).toContain('recordChargeRefund(');
   });
 });
 
@@ -152,7 +152,7 @@ describe('refund amount edge cases', () => {
     ['more than remaining', 30.01],
   ])('rejects %s without calling Stripe or refunding everything', async (_n, amount) => {
     const body = JSON.stringify({ amount });
-    const res = await refund(new Request('http://x', { method: 'POST', body }), ctx('1'));
+    const res = await refund(new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body }), ctx('1'));
     expect(res.status).toBe(400);
     expect(createRefund).not.toHaveBeenCalled();
     expect(order().refunded_amount).toBe(0);
@@ -175,6 +175,24 @@ describe('RefundForm and list page source', () => {
 });
 
 describe('orders list page', () => {
+  it('explains payment setup only when an offline shop needing setup shows a paid order', async () => {
+    const render = async () => html(await AdminOrdersPage({ searchParams: Promise.resolve({ filter: 'open' }) }));
+    const hint = 'Payment setup is for new orders.';
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    try {
+      sqlite.exec('UPDATE shop_settings SET live = 0 WHERE id = 1');
+      expect(await render()).not.toContain(hint);
+      sqlite.exec('UPDATE orders SET paid_at = CURRENT_TIMESTAMP WHERE id = 2');
+      expect(await render()).toContain(hint);
+      sqlite.exec('UPDATE shop_settings SET live = 1 WHERE id = 1');
+      expect(await render()).not.toContain(hint);
+      sqlite.exec('UPDATE shop_settings SET live = 0 WHERE id = 1; UPDATE orders SET refunded_amount = 10 WHERE id = 2');
+      expect(await render()).not.toContain(hint);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('flags an old unshipped order with "Delay notice due" and not a shipped or fresh one', async () => {
     sqlite.exec(`INSERT INTO orders (id, customer_id, status, total_amount) VALUES (3, 1, 'processing', 5)`);
     const out = html(await AdminOrdersPage({ searchParams: Promise.resolve({ filter: 'open' }) }));
@@ -194,7 +212,7 @@ describe('privacy-requests routes', () => {
     });
     expect((await createRequest(json({ email: 'nope', type: 'delete' }))).status).toBe(400);
     expect((await createRequest(json({ email: 'a@x.com', type: 'bogus' }))).status).toBe(400);
-    expect((await createRequest(new Request('http://x', { method: 'POST', body: '{' }))).status).toBe(400);
+    expect((await createRequest(new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body: '{' }))).status).toBe(400);
     expect(rows('SELECT id FROM privacy_requests')).toHaveLength(1);
   });
   it('PATCH marks done once, 404 the second time, 400 for a bad id, and takes an empty body', async () => {
@@ -205,7 +223,7 @@ describe('privacy-requests routes', () => {
     expect((await completeRequest(json({}), ctx('1'))).status).toBe(404);
     expect((await completeRequest(json({}), ctx('abc'))).status).toBe(400);
     await createRequest(json({ email: 'b@x.com', type: 'other' }));
-    expect((await completeRequest(new Request('http://x', { method: 'PATCH' }), ctx('2'))).status).toBe(200);
+    expect((await completeRequest(new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'PATCH' }), ctx('2'))).status).toBe(200);
   });
   it('the page components call exactly these endpoints', () => {
     const form = read('app/(admin)/admin/privacy-requests/NewRequestForm.tsx');

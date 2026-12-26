@@ -51,16 +51,17 @@ const MENU: ShopWords = {
 const PLAIN: ShopWords = {
   heading: 'Shop',
   current: 'Shop',
-  past: 'Past collections',
+  past: 'Past products',
   backHome: 'Back to the shop',
-  backHref: '/',
+  // The products on the home page, where "Shop" in the menu goes too.
+  backHref: '/#menu',
   cartEmpty: 'The shop is a good place to start.',
   noLonger: () => 'No longer available.',
-  ask: 'Get in touch',
+  ask: 'Contact us',
   custom: 'Contact',
   sign: '',
   items: ['product', 'products'],
-  pastIntro: 'What has been made before. Earlier collections stay here to browse.',
+  pastIntro: 'Things we sold before. You can still look at them.',
   about: 'Our story',
 };
 
@@ -72,7 +73,7 @@ const FOOD: ShopWords = {
   backHref: '/#menu',
   cartEmpty: 'The menu is a good place to start.',
   noLonger: () => 'No longer on the menu.',
-  ask: 'Get in touch',
+  ask: 'Contact us',
   custom: 'Contact',
   sign: '',
   items: ['dish', 'dishes'],
@@ -83,3 +84,13 @@ const FOOD: ShopWords = {
 export function shopWords(s: Pick<SiteConfig, 'shopWords'> | { shopWords?: 'menu' | 'food' }): ShopWords {
   return s.shopWords === 'menu' ? MENU : s.shopWords === 'food' ? FOOD : PLAIN;
 }
+
+/** Keep product grouping labels consistent with the storefront, including food menus. */
+export function productGroup(s: Pick<SiteConfig, 'shopWords'>) {
+  return s.shopWords === 'menu' || s.shopWords === 'food'
+    ? { name: 'Menu', noun: 'menu', plural: 'Menus' }
+    : { name: 'Collection', noun: 'collection', plural: 'Collections' };
+}
+
+/** The heading over other products where the group's name stays out of it (components/site-sections/render-pages.tsx). */
+export const PIECE_MORE_PLAIN = 'You may also like';

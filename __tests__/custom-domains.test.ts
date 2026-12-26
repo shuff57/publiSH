@@ -68,6 +68,7 @@ afterEach(() => {
   delete process.env.CF_CUSTOM_HOSTNAMES_TOKEN;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('what the board accepts as a domain', () => {
@@ -146,6 +147,19 @@ describe('add, check, remove', () => {
     expect(await addDomain(db(), CF, KEY, 'www.example.com', cloudflare([{ status: 409, body: { success: false, errors: [{ code: 1406 }] } }]).impl)).toBe('domain_cloudflare');
     expect(rows()).toHaveLength(0);
     expect(await addDomain(db(), CF, KEY, 'www.example.com', cloudflare([{ status: 500, body: {} }]).impl)).toBe('domain_failed');
+  });
+
+  it('says what a refusal means: no answer, a refused address (400 1411), or a key without the permission', async () => {
+    const { cfError } = await import('@/lib/custom-domains');
+    expect(cfError({ status: 0, codes: [] })).toBe('domain_failed');
+    expect(cfError({ status: 502, codes: [] })).toBe('domain_failed');
+    expect(cfError({ status: 400, codes: [1411] })).toBe('domain_refused');
+    expect(cfError({ status: 403, codes: [] })).toBe('domain_key');
+    expect(cfError({ status: 400, codes: [10000] })).toBe('domain_key');
+    expect(cfError({ status: 409, codes: [1406] })).toBe('domain_cloudflare');
+    // Through Add: the reserved-name refusal Cloudflare gave on the live board (2026-12-10), and nothing is kept.
+    expect(await addDomain(db(), CF, KEY, 'www.example.com', cloudflare([{ status: 400, body: { success: false, errors: [{ code: 1411 }] } }]).impl)).toBe('domain_refused');
+    expect(await addDomain(db(), CF, KEY, 'www.example.com', cloudflare([{ status: 403, body: { success: false, errors: [{ code: 10000 }] } }]).impl)).toBe('domain_key');
     expect(rows()).toHaveLength(0);
   });
 
@@ -236,6 +250,27 @@ describe('the board route', () => {
     process.env.CF_CUSTOM_HOSTNAMES_TOKEN = TOKEN;
   });
 
+  it('blocks external domain, search, mail and billing actions on a scoped board, even for a listed site', async () => {
+    vi.stubEnv('PUBLISH_LOGIN_SITES', JSON.stringify({ [KEY]: 'https://staging.example' }));
+    const network = vi.fn(async () => Response.json({ success: true, result: {} }));
+    vi.stubGlobal('fetch', network);
+    sqlite.prepare("INSERT INTO site_domains (site, hostname, cf_id) VALUES (?, 'shop.example', 'test-id')").run(KEY);
+    const search = await import('@/app/api/publish/owner/search/route');
+    const mail = await import('@/app/api/publish/owner/mail/route');
+    const billing = await import('@/app/api/publish/owner/billing/route');
+    const trial = await import('@/app/api/publish/owner/trial/route');
+    const request = (endpoint: string, action: string) => new Request(`${BOARD}/api/publish/owner/${endpoint}`, {
+      method: 'POST', headers: { origin: BOARD }, body: new URLSearchParams({ site: KEY, action }),
+    });
+    expect(where(await post({ site: KEY, action: 'remove' }))).toContain('error=domain_scoped');
+    expect(where(await search.POST(request('search', 'start')))).toContain('error=search_scoped');
+    expect(where(await mail.POST(request('mail', 'check')))).toContain('error=mail_scoped');
+    expect(where(await billing.POST(request('billing', 'setup_invoice')))).toContain('error=billing_scoped');
+    expect(where(await trial.POST(request('trial', 'takedown')))).toContain('error=trial_scoped');
+    expect(network).not.toHaveBeenCalled();
+    expect(rows()[0].cf_id).toBe('test-id');
+  });
+
   it('the owner adds a domain and lands on that site’s card', async () => {
     vi.stubGlobal('fetch', cloudflare([ok(hostname())]).impl);
     const res = await post({ site: KEY, action: 'add', hostname: 'www.example.com' });
@@ -252,7 +287,7 @@ describe('the board route', () => {
     who.owner = true;
     expect((await post({ site: KEY, action: 'add', hostname: 'www.example.com' }, { origin: 'https://evil.example' })).status).toBe(403);
     expect((await post({ site: KEY, action: 'add', hostname: 'www.example.com' }, {})).status).toBe(403);
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await post({ site: KEY, action: 'add', hostname: 'www.example.com' })).status).toBe(404);
     expect(cf.calls).toHaveLength(0);
     expect(rows()).toHaveLength(0);
@@ -263,7 +298,7 @@ describe('the board route', () => {
     vi.stubGlobal('fetch', cf.impl);
     expect(where(await post({ site: 'no-such-site', action: 'add', hostname: 'www.example.com' }))).toBe(`${BOARD}/admin?error=domain_failed`);
     // 4U3D: a built-in site whose stage is its own, not the board's.
-    expect(where(await post({ site: '3d4u', action: 'add', hostname: 'www.example.com' }))).toBe(`${BOARD}/admin?error=domain_failed`);
+    expect(where(await post({ site: '4u3d', action: 'add', hostname: 'www.example.com' }))).toBe(`${BOARD}/admin?error=domain_failed`);
     expect(where(await post({ site: KEY, action: 'delete-everything' }))).toBe(`${BOARD}/admin?error=domain_failed`);
     expect(cf.calls).toHaveLength(0);
   });

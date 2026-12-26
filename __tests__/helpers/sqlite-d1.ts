@@ -5,8 +5,10 @@ import { createRequire } from 'node:module';
 type SqliteStmt = {
   all(...args: unknown[]): Record<string, unknown>[];
   run(...args: unknown[]): { changes: number | bigint };
+  /** The result columns (none for a write without RETURNING); newer Node only. */
+  columns?: () => unknown[];
 };
-export type DatabaseSync = { exec(sql: string): void; prepare(sql: string): SqliteStmt };
+export type DatabaseSync = { exec(sql: string): void; prepare(sql: string): SqliteStmt; close(): void };
 const { DatabaseSync: Ctor } = createRequire(import.meta.url)('node:sqlite') as {
   DatabaseSync: new (path: string) => DatabaseSync;
 };
@@ -18,7 +20,9 @@ export function openMemoryDb(): DatabaseSync {
 type Stmt = { sql: string; args: unknown[] };
 function exec(sqlite: DatabaseSync, s: Stmt) {
   const st = sqlite.prepare(s.sql);
-  if (/^\s*(SELECT|PRAGMA)|RETURNING/i.test(s.sql)) {
+  // A read returns rows: asked of SQLite where it can say (so WITH ... SELECT is a read and WITH ... UPDATE a write).
+  const reads = typeof st.columns === 'function' ? st.columns().length > 0 : /^\s*(SELECT|PRAGMA)|RETURNING/i.test(s.sql);
+  if (reads) {
     const rows = st.all(...s.args);
     return { results: rows, meta: { changes: rows.length } };
   }

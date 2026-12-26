@@ -4,7 +4,7 @@
 import { sitePasswordKey } from './preview-password';
 import { checkNotesResponse, H, notesKeyFrom, NOTES_PATH, readNoteList, signNotesRequest, type PreviewNote } from './preview-notes';
 
-export type NotesWhy = 'no_secret' | 'not_a_preview' | 'refused' | 'busy' | 'unsigned' | 'unreadable' | 'unreachable' | 'no_note';
+export type NotesWhy = 'no_secret' | 'not_a_preview' | 'refused' | 'busy' | 'unsigned' | 'unreadable' | 'unreachable' | 'no_note' | 'skipped';
 export type Fetched = { ok: true; notes: PreviewNote[] } | { ok: false; why: NotesWhy };
 
 /** The site's notes key, as publiSH derives it. */
@@ -57,6 +57,7 @@ export async function markSiteNote(baseUrl: string, siteKey: string, master: str
 }
 
 export const NOTES_WHY: Record<NotesWhy, string> = {
+  skipped: 'This site is outside the configured test scope. Nothing changed.',
   no_secret: 'Notes are off: PUBLISH_HANDOFF_SECRET is not set on publiSH.',
   not_a_preview: 'Notes are only on previews. This site isn’t one by its own record, or it hasn’t had the notes update yet.',
   refused: 'The site refused (its PREVIEW_PASSWORD_KEY may not be set yet).',

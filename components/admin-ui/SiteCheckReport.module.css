@@ -1,0 +1,23 @@
+.frame {
+  position: fixed;
+  top: 0;
+  left: -2000px;
+  border: 0;
+  pointer-events: none;
+}
+
+.count {
+  margin-left: 5px;
+  color: var(--text-muted);
+  font-size: 0.75em;
+}
+
+/* The report speaks in the admin's own typeface (--font-ui), like the other admin pages. */
+.findings, .links { list-style: none; margin: 0; padding: 0; font-family: var(--font-ui); }
+.finding { padding: 12px 0; border-top: 1px solid var(--border); font-family: var(--font-ui); }
+.findingRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.findingText { flex: 1 1 260px; min-width: 0; }
+.finding h3 { margin: 0; color: var(--text-strong); font: 600 15px var(--font-ui); overflow-wrap: anywhere; }
+.finding p { margin: 4px 0 0; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { min-height: 44px; }

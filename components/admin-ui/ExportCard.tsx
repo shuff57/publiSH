@@ -21,7 +21,7 @@ export default function ExportCard() {
         <li className={ui.row}>
           <a href="/api/admin/export/customers" download className={ui.rowLink}>
             <span className={ui.rowText}>
-              <span className={ui.rowName}>Customers and orders (CSV)</span>
+              <span className={ui.rowName} style={{ whiteSpace: 'normal' }}>Customers and orders (CSV)</span>
               <span className={ui.rowMeta}>Opens in a spreadsheet. It has your customers&apos; personal details, so keep it private.</span>
             </span>
           </a>

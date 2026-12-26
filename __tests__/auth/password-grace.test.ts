@@ -64,7 +64,7 @@ beforeEach(async () => {
   sqlite.exec(`INSERT INTO admin_users (email, password_hash, salt) VALUES ('owner@example.com', '${a.hash}', '${a.salt}')`);
   const c = await hashPassword('shopper pass');
   sqlite.exec(`INSERT INTO customers (name, email, password_hash, salt) VALUES ('Ann', 'ann@example.com', '${c.hash}', '${c.salt}')`);
-  vi.stubEnv('SITE', '3d4u');
+  vi.stubEnv('SITE', '4u3d');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -177,7 +177,7 @@ describe("a hosted site's handoff endpoint", () => {
     handoff(json('https://4u3d.lefthanddev.com/api/auth/handoff', body, { 'x-publish-handoff': SECRET, 'x-publish-visitor-ip': '203.0.113.7' }));
 
   it('answers a password body while on and refuses it (403, no pass) when off', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     vi.stubEnv('PUBLISH_HANDOFF_SECRET', SECRET);
     expect((await post({ email: 'owner@example.com', password: 'correct horse' })).status).toBe(200);
     sqlite.exec('DELETE FROM login_handoffs');

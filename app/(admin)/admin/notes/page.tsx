@@ -9,6 +9,9 @@ import { fetchSiteNotes, NOTES_WHY } from '@/lib/notes-client';
 import { handoffSecret } from '@/lib/auth/handoff';
 import { getD1 } from '@/lib/db';
 import { site } from '@/lib/site';
+import { resolveSiteKey } from '@/lib/sites';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Notes', robots: { index: false, follow: false } };
@@ -24,20 +27,25 @@ export default async function NotesPage({ searchParams }: { searchParams?: Promi
   const db = getD1();
   const [rows, ledger] = await Promise.all([boardRows(db), readLedger(db)]);
   const master = handoffSecret();
-  const previews = rows.filter((r, i) => !r.staging && r.key !== '3d4u' && rows.findIndex((x) => x.key === r.key) === i && ledger.get(r.key)?.status === 'preview');
+  const scope = siteContactScope(publishLoginEnv());
+  const previews = rows.filter((r, i) => !r.staging && resolveSiteKey(r.key) !== '4u3d' && rows.findIndex((x) => x.key === r.key) === i && ledger.get(r.key)?.status === 'preview' && (!scope.active || scope.base(r.key, r.url) !== null));
   const cards: NotesCard[] = await Promise.all(
     previews.map(async (r) => {
-      const got = await fetchSiteNotes(r.url, r.key, master);
+      const base = scope.base(r.key, r.url);
+      if (!base) return { key: r.key, name: ledger.get(r.key)?.client || r.name, url: r.url.replace(/\/$/, ''), notes: { ok: false as const, why: 'Notes not checked: this site is outside the configured test scope.' } };
+      const got = await fetchSiteNotes(base, r.key, master);
       return {
         key: r.key,
         name: ledger.get(r.key)?.client || r.name,
-        url: r.url.replace(/\/$/, ''),
+        url: (scope.active ? base : r.url).replace(/\/$/, ''),
         notes: got.ok ? got : { ok: false as const, why: NOTES_WHY[got.why] },
       };
     })
   );
   const err = typeof q.error === 'string' && Object.hasOwn(NOTES_WHY, q.error) ? NOTES_WHY[q.error as keyof typeof NOTES_WHY] : typeof q.error === 'string' ? 'That couldn’t be saved just now, and nothing changed. Try again.' : null;
   return (
+    <>
+    {scope.active && <p role="status">Test scope is on. Only configured test sites are shown.</p>}
     <NotesBoard
       owner={owner}
       cards={cards}
@@ -46,5 +54,6 @@ export default async function NotesPage({ searchParams }: { searchParams?: Promi
       error={err}
       notesOff={!master}
     />
+    </>
   );
 }

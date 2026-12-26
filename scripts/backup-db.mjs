@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+// 4U3D's production D1 keeps its Cloudflare name after the site key became 4u3d (stage 2 renames it).
 const DB_NAME = '3d4u';
 const BACKUP_DIR = 'backups';
 
@@ -33,6 +34,6 @@ try {
 } catch {
   console.error('[db:backup] FAILED — aborting deploy so you are never left without a backup.');
   console.error('[db:backup] To deploy anyway, run the build+deploy commands directly:');
-  console.error('[db:backup]   npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy');
+  console.error('[db:backup]   npm run build:cf && npx opennextjs-cloudflare deploy');
   process.exit(1);
 }

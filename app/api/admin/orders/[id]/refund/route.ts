@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/guards';
+import { isSessionOrigin } from '@/lib/same-origin';
 import { getD1 } from '@/lib/db';
 import { refundOrder, emailStatusUpdate, type EmailOutcome } from '@/lib/admin-orders';
 import { reverseTaxForRefund } from '@/lib/tax';
+import { later } from '@/lib/later';
+import { sendRestockAlerts } from '@/lib/stock-notifications';
 import type { ApiResponse } from '@/lib/types';
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,6 +25,8 @@ interface RefundData {
 export async function POST(req: Request, { params }: RouteContext) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.res;
+  // Only from the admin's own address (lib/same-origin.ts isSessionOrigin): never another page of the same site.
+  if (!isSessionOrigin(req)) return NextResponse.json<ApiResponse<never>>({ success: false, error: 'Forbidden' }, { status: 403 });
 
   const { id } = await params;
   const orderId = parseInt(id, 10);
@@ -40,6 +45,8 @@ export async function POST(req: Request, { params }: RouteContext) {
   if (!result.ok) {
     return NextResponse.json<ApiResponse<never>>({ success: false, error: result.error }, { status: result.status });
   }
+
+  if (result.restockedUnits > 0) void later(sendRestockAlerts(getD1()));
 
   // Sales tax: reverse the refunded share in Stripe's tax records (no-op when tax was off).
   await reverseTaxForRefund(getD1(), orderId, Math.round(result.refundedNow * 100), Math.round(result.refundedAmount * 100));

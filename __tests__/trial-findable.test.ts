@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
+import worker from '../custom-worker.js';
 import { isTrial, previewOff } from '@/lib/preview';
 import { openToSearch, robotsTxt, sitemapPaths } from '@/lib/sitemap';
 import { purgeViews, readViews, recordView, viewPath } from '@/lib/page-views';
@@ -51,15 +52,30 @@ describe('what makes a trial', () => {
     // Still limited: accounts and the email list stay off.
     expect(previewOff(site, TRIAL)!.map((o) => o.title)).toEqual(expect.arrayContaining(['Customer accounts', 'Email sign-up']));
   });
-  it('the Worker only drops noindex for a trial', () => {
-    const w = readFileSync('custom-worker.js', 'utf8');
-    expect(w).toContain("env.SHOP_ENV === 'staging' && !(env.PREVIEW === 'open' && env.TRIAL === 'live')");
-    expect(w.match(/hiddenFromSearch\(env\) \? noindex\(res\) : res/g)).toHaveLength(2);
+  it.each([
+    { site: '4u3d', host: '4u3d.lefthanddev.com' },
+    { site: 'showcase', host: 'publish.lefthanddev.com' },
+  ])('the Worker only drops noindex for a trial on $site', async ({ site, host }) => {
+    const env = {
+      SITE: site,
+      DB: db,
+      ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
+      SHOP_ENV: TRIAL.SHOP_ENV,
+      PREVIEW: TRIAL.PREVIEW,
+    };
+    const ctx = { waitUntil: () => {} };
+    const request = () => new Request(`https://${host}/login`);
+
+    const staging = await worker.fetch(request(), env, ctx);
+    const trial = await worker.fetch(request(), { ...env, TRIAL: TRIAL.TRIAL }, ctx);
+    expect(staging.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(trial.headers.get('X-Robots-Tag')).toBeNull();
   });
 });
 
 describe('counting visits', () => {
-  const req = (url: string, init: RequestInit = {}) => new Request(url, { headers: { 'user-agent': 'Mozilla/5.0 (iPhone)' }, ...init });
+  // A browser opening a page asks for HTML (lib/page-views.ts counts a client with no sec-fetch-dest only then).
+  const req = (url: string, init: RequestInit = {}) => new Request(url, { headers: { 'user-agent': 'Mozilla/5.0 (iPhone)', accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }, ...init });
   const html = (status = 200) => new Response('<p>hi</p>', { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
 
   it('counts a page load by a browser and nothing else', () => {

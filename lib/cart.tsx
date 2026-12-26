@@ -39,7 +39,8 @@ type CartAction =
   | { type: 'remove'; productId: number; size: string | undefined }
   | { type: 'clear' };
 
-const STORAGE_KEY = '3d4u_cart_v1';
+// Shared by old and new tabs throughout the site-key rollout.
+export const STORAGE_KEY = '3d4u_cart_v1';
 
 /** The line key: `variant` for 4U3D pieces, `size` for lines saved by older code. */
 export function lineKey(i: CartItem): string | undefined {

@@ -1,0 +1,124 @@
+/* The product form (admin-ui.module.css is shared, so its own layout lives here): one column of questions that
+   scrolls with the page, and a bar with the save buttons that is always on screen while something is changed. */
+.form { max-width: 760px; min-width: 0; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-bottom: 20px; }
+/* Tabbing to a control must not leave it behind the bar. */
+.body :is(button, summary, a, select, input, textarea, [tabindex]) { scroll-margin-block: 90px 200px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; align-items: start; }
+.words { min-height: 84px; }
+.state { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.state[data-on] { color: var(--ok-text); font-weight: 600; }
+.state a { display: inline-flex; align-items: center; min-height: 44px; margin-left: 6px; color: var(--accent-hover); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.ask { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ask legend { padding: 0; margin-bottom: 7px; }
+.number { max-width: 160px; }
+.places { display: flex; flex-wrap: wrap; gap: 8px; }
+.places label { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px 0 12px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 12px; font: 500 17px/1.3 var(--font-ui); color: var(--text-strong); cursor: pointer; }
+.places label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.places label:has(:focus-visible) { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.places input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper input { width: 96px; height: 52px; text-align: center; }
+.stepper button { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 12px; color: var(--text-strong); background: transparent; cursor: pointer; }
+.stepper button:hover:not(:disabled) { background: rgba(127, 127, 127, 0.12); }
+.stepper button[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.stepper button:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 48px; font: 500 16px/1.35 var(--font-ui); color: var(--text-strong); cursor: pointer; }
+.tick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.tick input:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+
+/* One slim row the color of the page, with a clear line over it: what is under it goes on below. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* A little wider than the form: its line never looks like the edge of a box behind it. */
+  margin-inline: -20px;
+  padding: 10px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--field-outline, var(--border-strong));
+}
+.bar > :is(button, a) { flex: none; padding-inline: 20px; }
+.barNote { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: 15px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+/* A word of what is missing goes to its box. The space around it makes it easy to press. */
+.goThere { margin: -11px -3px; padding: 11px 3px; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.goThere:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: -6px; border-radius: 10px; }
+.barNote [data-tone='error'] { font-weight: 600; color: var(--form-error-text); }
+/* Above the tab bar on a phone. */
+@media (max-width: 767px) {
+  /* From edge to edge: the line, then the buttons. */
+  .bar { bottom: calc(60px + env(safe-area-inset-bottom)); flex-wrap: wrap; margin-inline: -16px; padding: 8px 16px 10px; }
+  /* A form that adds something has the bottom of the screen to itself: one bar, not two (admin-layout.module.css). */
+  .form:is([data-adding], [data-new]) .bar { bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  /* What goes on under the bar fades: it is more to scroll, not something broken off. */
+  .bar::before { content: ''; position: absolute; inset: auto 0 100%; height: 28px; pointer-events: none; background: linear-gradient(to top, var(--bg), transparent); }
+  .barNote { flex-basis: 100%; }
+  .barNote:empty { display: none; }
+  .safeToo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar > :is(button, a) { flex: 1 1 auto; padding-inline: 14px; }
+}
+
+/* "Unsaved changes" in the bar. */
+.unsaved {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--warn-text);
+  white-space: nowrap;
+}
+.unsaved::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--warn-text);
+}
+
+/* One fold for the optional parts. */
+.more { display: grid; }
+.moreSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 16px 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--field-outline, var(--border-strong));
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.moreSummary::-webkit-details-marker { display: none; }
+/* A chevron that points right when closed and turns down when open, like the shop's accordions. */
+.moreSummary::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.2s var(--ease-out);
+}
+.more[open] > .moreSummary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .moreSummary::before { transition: none; } }
+.moreSummary:hover { border-color: var(--border-strong); }
+.moreSummary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.moreTitle {
+  font: 600 18px/1.4 var(--font-ui);
+  color: var(--text-strong);
+}
+.moreHint { font-size: 15px; color: var(--text-muted); }
+.moreBody { display: grid; gap: 20px; margin-top: 20px; }
+.moreBody h2 { font: 650 18px/1.3 var(--font-ui); }
+
+@media (max-width: 640px) {
+  .moreSummary { padding: 14px; }
+}

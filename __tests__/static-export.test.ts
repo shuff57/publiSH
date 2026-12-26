@@ -138,6 +138,14 @@ describe('pointing a page at the copy', () => {
     return { doc, ...r };
   };
 
+  it('a drop shop’s links that still say /piece/ go to its /product/ pages, which are what the copy holds', () => {
+    const doc = parse(page('<a id="a" href="/piece/red-hoodie#photos">A</a><a id="b" href="/product/red-hoodie">B</a><a id="c" href="/piece/gone">C</a>'));
+    rewriteDoc(doc, { path: '/', origin: ORIGIN, pages: new Set(['/', '/product/red-hoodie']), resolve: () => null });
+    expect(doc.getElementById('a')?.getAttribute('href')).toBe('product/red-hoodie/index.html#photos');
+    expect(doc.getElementById('b')?.getAttribute('href')).toBe('product/red-hoodie/index.html');
+    expect(doc.getElementById('c')).toBeNull();
+  });
+
   it('makes links to copied pages relative, keeping #fragments, and removes links to pages that are not in the copy', () => {
     const { doc } = rewrite(page('<a id="h" href="/">Home</a><a id="m" href="/maker#bio">Maker</a><a id="w" href="/menus/winter">W</a><a id="c" href="/cart">Cart</a><a id="p" href="/privacy">Privacy</a><a id="a" href="/account">Me</a><a id="x" href="https://other.example/">Out</a><a id="e" href="mailto:a@b.co">Mail</a><a id="t" href="#top">Top</a>'), '/menus/winter');
     expect(doc.getElementById('h')?.getAttribute('href')).toBe('../../index.html');
@@ -163,6 +171,15 @@ describe('pointing a page at the copy', () => {
     expect(missing).toEqual(['/gone.png']);
     expect(imgs[2].getAttribute('src')).toBe('https://cdn.example/x.png');
     expect(pageRefs(doc).length).toBeGreaterThan(3);
+  });
+
+  it('keeps the still SVG fragment on a reduced-motion picture source', () => {
+    const { doc } = rewrite(
+      page('<picture><source media="(prefers-reduced-motion: reduce)" srcset="/templates/filament.svg#still"><img src="/templates/filament.svg"></picture>'),
+      '/maker', { '/templates/filament.svg': 'assets/img/filament.svg' },
+    );
+    expect(doc.querySelector('source')?.getAttribute('srcset')).toBe('../assets/img/filament.svg#still');
+    expect(doc.querySelector('img')?.getAttribute('src')).toBe('../assets/img/filament.svg');
   });
 
   it('serialises a whole document', () => {

@@ -9,18 +9,34 @@
 .palette input, .font input, .shape input { position: absolute; inset: 0; z-index: 1; opacity: 0; margin: 0; cursor: pointer; }
 .palette input:focus-visible + span, .font input:focus-visible + span, .shape input:focus-visible + span { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 
-.palettes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.palette { display: grid; gap: 6px; }
+.selected { margin: 0; font: 400 13px/1.4 var(--font-ui); color: var(--text-muted); }
+.selected strong { color: var(--text-strong); font-weight: 600; }
+.paletteGroup { margin: 4px 0 10px; font: 600 13px/1.4 var(--font-ui); color: var(--text-strong); }
+.palettes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.palette { display: grid; align-content: start; gap: 6px; }
+.palette[hidden] { display: none; }
 .swatch { position: relative; display: block; height: 64px; border: 1px solid; overflow: hidden; }
 .palette input:checked + .swatch { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
-.swatchAa { position: absolute; left: 10px; top: 8px; font-family: var(--font-cormorant-garamond), Georgia, serif; font-size: 26px; line-height: 1; }
-.swatchBtn { position: absolute; right: 10px; bottom: 10px; width: 34px; height: 14px; }
-.swatchLine { position: absolute; left: 10px; bottom: 12px; width: 46px; height: 3px; opacity: 0.8; }
-.paletteName { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--text); }
-.paletteName small { font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-subtle); }
+.sample { display:grid; place-items:center; min-height:62px; padding:5px 0; line-height:1.2; font-weight:600; font-size:clamp(15px,4.8vw,19px); }
+.sample b { padding:3px 9px; font-size:13px; line-height:1.2; }
+.swatch { container-type:inline-size; }
+.swatch .sample { font-size:clamp(12px,18cqi,18px); }
+.swatch .sample b { padding-inline:5px; font-size:clamp(11px,15cqi,13px); }
+.night { position:absolute; right:0; top:0; width:20px; height:20px; clip-path:polygon(0 0,100% 0,100% 100%); }
+.paletteName { display: block; font-size: 13px; line-height: 1.35; color: var(--text); }
+.paletteName small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-subtle); }
+.palette input:checked ~ .paletteName { font-weight: 600; color: var(--accent-hover); }
+.palette input:checked:focus-visible + .swatch { outline: 3px double var(--text-strong); }
 
 .check { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.check input {
+  appearance: none; flex: none; margin: 0; width: 48px; height: 28px; padding: 3px;
+  border-radius: 20px; background: #908e99; cursor: pointer;
+}
+.check input::before { content: ''; display: block; width: 22px; height: 22px; background: white; border-radius: 50%; }
+.check input:checked { background: var(--accent-hover); }
+.check input:checked::before { transform: translateX(20px); }
+@media (forced-colors: active) { .check input { appearance: auto; } .check input::before { display: none; } }
 .accent { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; }
 .accent input[type='color'] { width: 48px; height: 40px; padding: 2px; background: var(--bg-secondary); border: 1px solid var(--border-strong); cursor: pointer; }
 .hex { min-height: 40px; padding: 0 12px; background: var(--bg-secondary); border: 1px solid var(--border-strong); color: var(--text-strong); font: 15px var(--font-ui); text-transform: uppercase; }
@@ -42,3 +58,39 @@
 .shapeBtn { padding: 8px 14px; font: 600 10px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bg); background: var(--accent); }
 
 :is(.link):focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+
+/* Your own colours: exact codes by day and by night. */
+.own { display: grid; gap: 10px; }
+.ownHead { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.ownSet { display: grid; gap: 6px; }
+.ownField { display: grid; grid-template-columns: 4.5em 40px minmax(0, 1fr); gap: 8px; align-items: center; }
+.ownField input[type='color'] { width: 40px; height: 36px; padding: 2px; background: var(--bg-secondary); border: 1px solid var(--border-strong); cursor: pointer; }
+.ownField .hex { min-height: 36px; min-width: 0; width: 100%; }
+.ownLabel { font-size: 13px; color: var(--text); }
+.ownLabel small { display: block; font-size: 10.5px; color: var(--text-subtle); }
+.radius { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.radius input { accent-color: var(--accent); }
+.radiusValue { font-size: 13px; color: var(--text-strong); min-width: 3.5em; text-align: right; }
+.shapeBtn[data-style='offset'] { color: var(--bg); background: var(--text-strong); box-shadow: 3px 3px 0 var(--accent); }
+.fontList { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.fontList li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--text); }
+.fontList small { color: var(--text-subtle); font-size: 11.5px; }
+.fontAdd { display: grid; gap: 8px; }
+.fontAdd input[type='file'] { font-size: 12.5px; color: var(--text-muted); }
+
+.palettes { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.paletteName { display:grid; font-size:15px; gap:3px; }
+.paletteName small { font-size:13px; text-transform:none; letter-spacing:normal; color:var(--text-muted); }
+.check { min-height:50px; padding:8px 10px; border:1px solid var(--field-outline,var(--border-strong)); border-radius:10px; background:var(--bg); font-size:16px; }
+.check:focus-within { outline:2px solid var(--accent-hover); outline-offset:2px; }
+.palette { align-content:start; }
+.check small { font-weight:600; color:var(--text-muted); }
+.group:has(.palettes) { gap:8px; }
+/* Show the three starting swatches in one row. Keep the same radio groups and
+   keyboard order as the expanded list, where each background has its own row. */
+.group[data-featured] { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:12px; }
+.group[data-featured] > :not([role="group"]) { grid-column:1 / -1; }
+.group[data-featured] > [role="group"]:not([hidden]),
+.group[data-featured] .palettes { display:contents; }
+.group[data-featured] .paletteGroup { display:none; }
+.group[data-featured] .paletteName { overflow-wrap:anywhere; }

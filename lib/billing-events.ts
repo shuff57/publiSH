@@ -6,8 +6,10 @@
 // subscription, `plan`) in their metadata (a later step makes them). After the first subscription event
 // the ledger also remembers the Stripe subscription and customer ids, so later invoices find the site
 // even when Stripe leaves the metadata off them.
-import type { BillingEvent } from '@/lib/billing';
+import type { BillingEvent, BillingPatch } from '@/lib/billing';
+import { addonOfProduct } from '@/lib/billing-addons';
 import type { HostedSite } from '@/lib/trials';
+import { resolveSiteKey } from '@/lib/sites';
 
 /** The part of a Stripe event this file reads; everything else on it is ignored. */
 export interface StripeEvent {
@@ -26,6 +28,12 @@ interface StripeObject {
   // Invoices: the subscription they bill, in the older shape and in the newer one.
   subscription?: string | null;
   parent?: { subscription_details?: { subscription?: string | null; metadata?: Record<string, string> | null } | null } | null;
+  // Read for the renewal date only (periodOf): the subscription's period, its items, an invoice's lines. `unknown`
+  // where the shape differs between Stripe API versions; periodOf checks each field before it trusts it.
+  current_period_end?: unknown;
+  cancel_at_period_end?: unknown;
+  items?: { data?: unknown } | null;
+  lines?: { data?: unknown } | null;
 }
 
 export type Mapped =
@@ -43,6 +51,85 @@ export function watermarkFor(site: HostedSite, mapped: Extract<Mapped, { kind: '
   return site.stripeSubscriptionId || mapped.event.type === 'subscribed' ? { billingEventAt: mapped.at } : null;
 }
 
+/** The renewal fields an event says (migration 0134). A missing key means "leave it". */
+export type Period = Pick<BillingPatch, 'currentPeriodEnd' | 'billingInterval' | 'cancelAtPeriodEnd'>;
+
+/**
+ * The renewal fields to write with an applied event, or null. Only where the event moves the site's watermark (so the
+ * late-event rule protects them: an older event never overwrites a newer period end), and outside billingChange's rules,
+ * because the events that carry a new period (a renewal's invoice.paid on a paid-up site, an "updated" with the same plan)
+ * change nothing else.
+ */
+export function periodFor(site: HostedSite, mapped: Extract<Mapped, { kind: 'apply' }>, event: StripeEvent): Period | null {
+  if (!watermarkFor(site, mapped)) return null;
+  if (mapped.event.type === 'canceled') return { currentPeriodEnd: null, billingInterval: null, cancelAtPeriodEnd: false };
+  const p = periodOf(event);
+  if (mapped.event.type === 'payment_recovered') {
+    if (site.billing === 'canceled') return null;
+    // An older invoice can be paid after the current one. A subscription update can still shorten the period.
+    if (p?.currentPeriodEnd && site.currentPeriodEnd && Date.parse(p.currentPeriodEnd) < Date.parse(site.currentPeriodEnd)) return null;
+  }
+  return p && Object.keys(p).length ? p : null;
+}
+
+const unixIso = (v: unknown): string | undefined => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? new Date(v * 1000).toISOString() : undefined);
+const asInterval = (v: unknown): 'month' | 'year' | undefined => (v === 'month' || v === 'year' ? v : undefined);
+const stripeId = (v: unknown): string | undefined => (typeof v === 'string' ? v : typeof (v as { id?: unknown } | null)?.id === 'string' ? (v as { id: string }).id : undefined);
+/** The hosting item is the one whose Product is not one of our add-ons (the same test as lib/billing-addons.ts intervalOf). */
+const isHosting = (product: string | undefined) => product !== undefined && addonOfProduct(product) === null;
+
+interface InvoiceLine {
+  type?: unknown;
+  subscription_item?: unknown;
+  parent?: { subscription_item_details?: { subscription_item?: unknown } | null } | null;
+  amount?: unknown;
+  period?: { end?: unknown } | null;
+  price?: { product?: unknown } | null;
+  pricing?: { price_details?: { product?: unknown } | null } | null;
+}
+
+/**
+ * What a subscription or invoice event says about the hosting plan's current period, in either Stripe API shape. The
+ * request header pins 2025-02-24.acacia (period end on the subscription), but a webhook's payload is rendered in the API
+ * version set on the webhook endpoint, and from 2025-03-31.basil the period end lives on each item
+ * (items.data[].current_period_end): the hosting item's own value wins when it is there.
+ *
+ * - customer.subscription.created/updated: period end, interval (hosting price's recurring.interval) and cancel_at_period_end.
+ * - invoice.paid / invoice.payment_succeeded: the latest period.end of the hosting lines that charge (not a credit), never
+ *   the invoice's own period_end (the period just billed in arrears, not the one paid for). Newer invoice lines carry no interval, so it is left alone.
+ * Nothing it cannot read is written.
+ */
+export function periodOf(event: StripeEvent): Period | null {
+  const obj = event.data?.object ?? {};
+  if (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated') {
+    const items = Array.isArray(obj.items?.data) ? (obj.items.data as { current_period_end?: unknown; price?: { product?: unknown; recurring?: { interval?: unknown } | null } | null }[]) : [];
+    const hosting = items.find((i) => isHosting(stripeId(i?.price?.product)));
+    const out: Period = {};
+    const end = unixIso(hosting?.current_period_end) ?? unixIso(obj.current_period_end);
+    if (end) out.currentPeriodEnd = end;
+    const interval = asInterval(hosting?.price?.recurring?.interval);
+    if (interval) out.billingInterval = interval;
+    if (typeof obj.cancel_at_period_end === 'boolean') out.cancelAtPeriodEnd = obj.cancel_at_period_end;
+    return out;
+  }
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded') {
+    const lines = Array.isArray(obj.lines?.data) ? (obj.lines.data as InvoiceLine[]) : [];
+    let end: number | undefined;
+    for (const l of lines) {
+      // Acacia prorations can have type invoiceitem but still identify the subscription item that generated them.
+      if (l?.type !== 'subscription' && !stripeId(l?.subscription_item) && !stripeId(l?.parent?.subscription_item_details?.subscription_item)) continue;
+      if (!isHosting(stripeId(l?.price?.product) ?? stripeId(l?.pricing?.price_details?.product))) continue;
+      // A credit (a switch from yearly to monthly refunds the unused year) runs to the OLD period's end: not the one paid for.
+      if (typeof l?.amount === 'number' && l.amount < 0) continue;
+      const e = l?.period?.end;
+      if (typeof e === 'number' && Number.isFinite(e) && (end === undefined || e > end)) end = e;
+    }
+    const at = unixIso(end);
+    return at ? { currentPeriodEnd: at } : null;
+  }
+  return null;
+}
+
 const iso = (unix: number) => new Date(unix * 1000).toISOString();
 const isPlan = (p: unknown): p is 'site' | 'shop' => p === 'site' || p === 'shop';
 
@@ -54,7 +141,8 @@ const isPlan = (p: unknown): p is 'site' | 'shop' => p === 'site' || p === 'shop
 export function toBillingEvent(event: StripeEvent, ledger: Map<string, HostedSite>): Mapped {
   const obj = event.data?.object ?? {};
   const sub = obj.subscription ?? obj.parent?.subscription_details?.subscription ?? (event.type.startsWith('customer.subscription.') ? obj.id : null) ?? null;
-  const metaKey = obj.metadata?.site_key || obj.parent?.subscription_details?.metadata?.site_key || '';
+  // An old key in metadata (a customer made while 4U3D was 3d4u) means the site under its current key.
+  const metaKey = resolveSiteKey(obj.metadata?.site_key || obj.parent?.subscription_details?.metadata?.site_key || '');
 
   // The site: by its metadata, else by the subscription or customer the ledger already knows.
   let key = metaKey;

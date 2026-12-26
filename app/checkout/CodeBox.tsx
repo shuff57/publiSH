@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppliedDiscount } from '@/lib/checkout/discount';
 import type { ApiResponse } from '@/lib/types';
 import { rateLimitedMessage } from '@/lib/rate-limit-message';
@@ -11,14 +11,18 @@ type Line = { productId: number; qty: number };
 
 /**
  * The discount code at checkout: typed, or kept from a share link. Checked by the server for this cart
- * (again whenever the cart changes, since the amount depends on it); the checkout checks it once more.
+ * (again whenever the cart changes, since the amount depends on it: free, with the pass it holds); the checkout checks
+ * it once more.
  */
 export function useDiscount(lineItems: Line[]) {
-  const [applied, setApplied] = useState<AppliedDiscount | null>(null);
+  // The checked code, with the pass the previews take in its place (lib/checkout/code-token.ts).
+  const [applied, setApplied] = useState<(AppliedDiscount & { pass?: string | null }) | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const key = JSON.stringify(lineItems);
   const current = useRef('');
+  // The pass for the code held now: sent when it is checked again, so a cart change costs no try.
+  const heldPass = useRef<string | null>(null);
 
   async function apply(raw: string, quiet = false) {
     const code = raw.trim().toUpperCase();
@@ -26,16 +30,19 @@ export function useDiscount(lineItems: Line[]) {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/checkout/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, items: lineItems }) });
+      const pass = code === current.current ? heldPass.current : null;
+      const res = await fetch('/api/checkout/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, items: lineItems, ...(pass ? { pass } : {}) }) });
       if (res.status === 429) throw new Error(rateLimitedMessage(res.headers.get('Retry-After')));
-      const json = (await res.json().catch(() => ({}))) as ApiResponse<AppliedDiscount>;
+      const json = (await res.json().catch(() => ({}))) as ApiResponse<AppliedDiscount & { pass?: string | null }>;
       if (!res.ok || !json.success || !json.data) throw new Error(json.error || 'That code could not be checked. Try again.');
       current.current = json.data.code;
+      heldPass.current = json.data.pass ?? null;
       setApplied(json.data);
       storeCode(json.data.code);
     } catch (e) {
       setApplied(null);
       current.current = '';
+      heldPass.current = null;
       // A code from a share link that does not fit this cart says why, but never blocks paying.
       setError(e instanceof Error ? e.message : 'That code could not be checked.');
       if (quiet) storeCode(null);
@@ -46,10 +53,20 @@ export function useDiscount(lineItems: Line[]) {
 
   function remove() {
     current.current = '';
+    heldPass.current = null;
     setApplied(null);
     setError('');
     storeCode(null);
   }
+
+  /** Pay couldn't use the code (too many tries from here): off the order, with Pay's reason under the box. */
+  const drop = useCallback((message: string) => {
+    current.current = '';
+    heldPass.current = null;
+    setApplied(null);
+    setError(message);
+    storeCode(null);
+  }, []);
 
   // A code from a share link, and again after the cart changes.
   useEffect(() => {
@@ -59,7 +76,7 @@ export function useDiscount(lineItems: Line[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return { applied, error, busy, apply, remove };
+  return { applied, error, busy, apply, remove, drop };
 }
 
 export function CodeBox({ d }: { d: ReturnType<typeof useDiscount> }) {

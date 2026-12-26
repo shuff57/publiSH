@@ -120,31 +120,31 @@ describe('a copy reads exactly as the ready-made page', () => {
         expect(await copyLines(page), `${key} ${page}`).toEqual(lines(await real(page)));
       }
     }
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     const t = (await copyLines('shipping')).join('\n');
     expect(t).toContain('Ask at the side door.');
     expect(t).toContain('flat $6 per order, and free on orders of $80 or more');
   });
 
   it('with the mailing address set, the address reads as on the page; unset it is left out with its comma', async () => {
-    setSiteKey('3d4u');
-    const original = SITE_DATA['3d4u'].legal.mailingAddress;
+    setSiteKey('4u3d');
+    const original = SITE_DATA['4u3d'].legal.mailingAddress;
     try {
-      SITE_DATA['3d4u'].legal.mailingAddress = '12 Elm St, Chico, CA 95926';
+      SITE_DATA['4u3d'].legal.mailingAddress = '12 Elm St, Chico, CA 95926';
       expect(await copyLines('terms')).toEqual(lines(await real('terms')));
       expect((await copyLines('terms')).join('\n')).toContain('12 Elm St, Chico, CA 95926');
-      SITE_DATA['3d4u'].legal.mailingAddress = '[Mailing address: still to come]';
+      SITE_DATA['4u3d'].legal.mailingAddress = '[Mailing address: still to come]';
       expect(await copyLines('terms')).toEqual(lines(await real('terms')));
       expect((await copyLines('terms')).join('\n')).not.toMatch(/\[Mailing|, \.|\{\{/);
     } finally {
-      SITE_DATA['3d4u'].legal.mailingAddress = original;
+      SITE_DATA['4u3d'].legal.mailingAddress = original;
     }
   });
 });
 
 describe('tokens', () => {
   it('a copy keeps the site’s details as tokens, so a later change flows in', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     const { blocks } = await readyMadeBlocks(db(), 'terms');
     const all = JSON.stringify(blocks);
     expect(all).toContain('{{supportEmail}}');
@@ -159,8 +159,8 @@ describe('tokens', () => {
   });
 
   it('two details with the same number never mix: each keeps its own token', async () => {
-    setSiteKey('3d4u');
-    const l = SITE_DATA['3d4u'].legal as Record<string, number>;
+    setSiteKey('4u3d');
+    const l = SITE_DATA['4u3d'].legal as Record<string, number>;
     const saved = [l.damageReportDays, l.pickupHoldDays, l.inStockShipDays];
     try {
       l.damageReportDays = 14;
@@ -181,7 +181,7 @@ describe('tokens', () => {
   });
 
   it('token mode ends when the call does, even after an error, and refuses an async function', () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect(() => withPolicyTokens(() => { throw new Error('boom'); })).toThrow('boom');
     expect(LEGAL.supportEmail).not.toContain('{{');
     expect(() => withPolicyTokens((async () => 1) as unknown as () => number)).toThrow(/synchronous/);

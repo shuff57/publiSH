@@ -7,6 +7,7 @@
 #
 # Production is on 4u3d.lefthanddev.com (custom domain, no workers.dev; 3d4u.lefthanddev.com redirects). Until the maker flips the
 # Go Live switch (Admin → Settings), visitors only see /offline and /custom (lib/shop-gate.ts).
+# The Worker keeps its name after the site key became 4u3d: a Worker cannot be renamed in place (stage 2).
 name = "3d4u"
 # Left Hand Dev's Cloudflare account (lefthanddev.com). Pinned so a deploy can never land on the
 # example account, which the same login can also see.
@@ -16,6 +17,8 @@ compatibility_date = "2025-03-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 workers_dev = false
+# Disable direct access to earlier versions that share this Worker’s D1.
+preview_urls = false
 # lefthanddev.com is a zone on this account; wrangler creates the DNS record and certificate.
 # 4u3d is the address since the rename (2026-12-06); 3d4u redirects to it (custom-worker.js, previousHosts).
 routes = [{ pattern = "4u3d.lefthanddev.com", custom_domain = true }, { pattern = "3d4u.lefthanddev.com", custom_domain = true }]
@@ -26,7 +29,12 @@ enabled = true
 # Daily retention cleanup and owner digest (scheduled() in custom-worker.js). /privacy promises the
 # cleanup runs once a day. Staging turns it off ([env.staging.triggers]).
 [triggers]
-crons = ["17 3 * * *"]
+# "17 3 * * *": the daily jobs (purge, reminders, digests). "*/5 * * * *": the email-campaign run only (lib/crons.ts,
+# lib/campaign-run.ts), which does nothing until the site has a mail server and every lock passes; the first run of each
+# hour does the hourly work, the rest only send (caps above 200 an hour).
+# "23 * * * *": the abandoned-cart reminder only (lib/crons.ts CART_CRON, lib/cart-reminders.ts); it reads its switch first
+# and does nothing more while the site has cart reminders off.
+crons = ["17 3 * * *", "*/5 * * * *", "23 * * * *", "*/10 * * * *"]
 
 [assets]
 directory = ".open-next/assets"
@@ -37,22 +45,32 @@ run_worker_first = ["/whats-new/*"]
 
 # Production values. `next dev` reads .dev.vars / .env.local instead, which point at localhost.
 [vars]
-# Which site this Worker is (lib/sites.ts): name, logos, emails, legal details.
-SITE = "3d4u"
+# Switch the Worker var after the compatibility release and migration 0137.
+# See docs/RUNBOOK.md for the site-key rollout.
+SITE = "4u3d"
 # Go Live needs Stripe LIVE keys only where SHOP_ENV is production (lib/go-live.ts).
 SHOP_ENV = "production"
+STRIPE_CONNECT_WEBHOOK_RELAY = "publish"
+# The cart reminder runs here: this Worker has its hourly trigger ("23 * * * *", lib/crons.ts CART_CRON). Only a Worker
+# with that trigger sets this; elsewhere the switch can't be turned on and no tick is ever kept (lib/cart-reminders.ts).
+CART_REMINDERS_CRON = "1"
+# Gift cards "send on a date" run here: this Worker has the daily trigger ("17 3 * * *"). Only a Worker with a daily
+# trigger sets this; elsewhere buyers can send a card now or to themselves only (lib/gift-cards.ts giftCardsScheduled).
+GIFT_CARDS_DAILY = "1"
 NEXT_PUBLIC_SITE_URL = "https://4u3d.lefthanddev.com"
 AUTH_URL = "https://4u3d.lefthanddev.com"
 AUTH_TRUST_HOST = "true"
 R2_PUBLIC_URL = "/api/images"
 AUTH_COOKIE_DOMAIN = ""
 
-# Created 2026-11-27 (wrangler d1 create 3d4u --location wnam). Local dev uses its own local copy.
+# Created 2026-11-27 (wrangler d1 create 3d4u --location wnam). Local dev uses its own local copy. Keeps its name after the
+# site key became 4u3d: a D1 database can't be renamed (stage 2 makes a new one).
 [[d1_databases]]
 binding = "DB"
 database_name = "3d4u"
 database_id = "YOUR_D1_DATABASE_ID"
 
+# Keeps its name after the site key became 4u3d (an R2 bucket can't be renamed; stage 2).
 [[r2_buckets]]
 binding = "IMAGES"
 bucket_name = "3d4u-images"
@@ -77,18 +95,20 @@ name = "EMAIL"
 [env.staging]
 # Renamed 2026-12-06 (the business's filed name is 4U3D): the Worker, so its address, is 4u3d-staging.
 # Internal names stay as they are: the production Worker `3d4u`, the D1 databases (`3d4u`, `3d4u-staging`), the R2
-# bucket, SITE = "3d4u" (and so the Rauthy group `3d4u-admin` unless AUTH_LHD_ADMIN_GROUP says otherwise) and the
-# Rauthy client ids. A new Worker name is a NEW Worker: it has no secrets until each is put again
-# (`wrangler secret put NAME --env staging`), and the old `3d4u-staging` Worker keeps running until deleted.
+# bucket, the Rauthy group `3d4u-admin` (lib/sites.ts adminGroup, unless AUTH_LHD_ADMIN_GROUP says otherwise) and the
+# Rauthy client ids. See docs/RUNBOOK.md for the site-key rollout. Stage 2 makes new Cloudflare resources,
+# since a Worker, D1 database or R2 bucket can't be renamed in place. A new Worker name is a NEW Worker: it
+# has no secrets until each is put again (`wrangler secret put NAME --env staging`), and the old `3d4u-staging` Worker
+# keeps running until deleted.
 name = "4u3d-staging"
 workers_dev = true
+preview_urls = false
 # routes is inherited from the top level unless set: staging must never claim the production domain.
 routes = []
 
-# Triggers are inherited from the top level unless overridden; staging must not email the
-# owner digest about test orders.
+# Retry Connect's staging webhook inbox without running daily jobs or sending the owner digest.
 [env.staging.triggers]
-crons = []
+crons = ["*/10 * * * *"]
 
 [env.staging.observability]
 enabled = true
@@ -99,7 +119,7 @@ binding = "ASSETS"
 run_worker_first = ["/whats-new/*"]
 
 [env.staging.vars]
-SITE = "3d4u"
+SITE = "4u3d"
 SHOP_ENV = "staging"
 NEXT_PUBLIC_SITE_URL = "https://4u3d-staging.your-account.workers.dev"
 AUTH_URL = "https://4u3d-staging.your-account.workers.dev"
@@ -129,10 +149,11 @@ name = "EMAIL"
 [env.example-staging]
 name = "example-staging"
 workers_dev = true
+preview_urls = false
 routes = []
 
 [env.example-staging.triggers]
-crons = []
+crons = ["*/10 * * * *"]
 
 [env.example-staging.observability]
 enabled = true
@@ -140,7 +161,8 @@ enabled = true
 [env.example-staging.assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
-run_worker_first = ["/whats-new/*"]
+# /favicon.ico is 4U3D's file (app/favicon.ico); the Worker answers with this site's own (custom-worker.js).
+run_worker_first = ["/whats-new/*", "/favicon.ico"]
 
 [env.example-staging.vars]
 SITE = "example"
@@ -170,18 +192,19 @@ name = "EMAIL"
 # ---------------------------------------------------------------------------
 # publiSH's own site and template demos (lib/showcase.ts): Worker "publish-demo", the same build with
 # SITE=showcase. publiSH's own Worker (publish-site/) forwards publish.lefthanddev.com to it through a
-# service binding. No bucket or route. Its small D1 only counts the editor sandbox's Ask AI requests
-# (rate_limits), purged daily by the cron; its one secret is AI_API_KEY (wrangler secret put AI_API_KEY --env showcase).
+# service binding. No route; one bucket, MARKET (the makers directory's free card photos). Its small D1 holds
+# publiSH's own tables (rate_limits, purged daily by the cron, and more); its one secret is AI_API_KEY (wrangler secret put AI_API_KEY --env showcase).
 #   bash scripts/deploy-demo.sh
 # Not a "-staging" env, so `deploy-staging.sh all` never touches it.
 # ---------------------------------------------------------------------------
 [env.showcase]
 name = "publish-demo"
 workers_dev = true
+preview_urls = false
 routes = []
 
 [env.showcase.triggers]
-crons = ["41 4 * * *"]
+crons = ["41 4 * * *", "*/10 * * * *", "*/5 * * * *"]
 
 [env.showcase.observability]
 enabled = true
@@ -205,6 +228,12 @@ PREVIEW_LOGIN_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwuPCKGeb
 [[env.showcase.send_email]]
 name = "EMAIL"
 
+# The makers directory's free cards keep their photos here (lib/market-cards.ts, served at /makers/photo). NOT CREATED
+# YET: `wrangler r2 bucket create publish-market` before the next deploy of this Worker.
+[[env.showcase.r2_buckets]]
+binding = "MARKET"
+bucket_name = "publish-market"
+
 # Created 2026-12-05 (wrangler d1 create publish-demo --location wnam).
 [[env.showcase.d1_databases]]
 binding = "DB"
@@ -220,6 +249,7 @@ database_id = "495280c6-05e6-4e3f-9088-c0e2eda9d693"
 [env.showcase-stage]
 name = "publish-staging"
 workers_dev = true
+preview_urls = false
 routes = []
 
 [env.showcase-stage.triggers]
@@ -243,6 +273,12 @@ PREVIEW_LOGIN_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqr8QNjB2
 
 [[env.showcase-stage.send_email]]
 name = "EMAIL"
+
+# The free cards' photos on staging (lib/market-cards.ts). NOT CREATED YET: `wrangler r2 bucket create
+# publish-market-staging` before the next deploy of this Worker.
+[[env.showcase-stage.r2_buckets]]
+binding = "MARKET"
+bucket_name = "publish-market-staging"
 
 # Created 2026-12-08 (wrangler d1 create publish-staging --location wnam).
 [[env.showcase-stage.d1_databases]]

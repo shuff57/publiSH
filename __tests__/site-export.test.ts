@@ -88,6 +88,7 @@ describe('site export', () => {
     photos.clear();
     photos.set('products/lantern/1-lantern.jpg', new Uint8Array([9, 9, 9]));
     photos.set('products/hero/2-hero.webp', new Uint8Array([7, 7]));
+    photos.set('products/mock/4-shot.webp', new Uint8Array([5]));
     sqlite.exec(`
       INSERT INTO site_pages (key, published) VALUES ('home', '{"sections":[{"type":"hero","image":"/api/images/products/hero/2-hero.webp"}]}');
       INSERT INTO products (id, slug, name, price, stock_qty, images)
@@ -97,6 +98,7 @@ describe('site export', () => {
         (2, 'Gone', 'deleted-2@deleted.invalid', '2026-10-02'),
         (3, '=cmd()', 'x@example.com', '2026-10-03');
       INSERT INTO orders (id, customer_id, status, total_amount) VALUES (1, 1, 'delivered', 80);
+      INSERT INTO html_snippets (id, name, html) VALUES ('mock', 'Mockup', '<figure class="m"><img src="/api/images/products/mock/4-shot.webp" alt="" /></figure>');
     `);
   });
 
@@ -117,9 +119,12 @@ describe('site export', () => {
     expect(JSON.parse(text(find(files, '/data/products.json')))[0].slug).toBe('lantern');
     expect([...find(files, '/images/products/lantern/1-lantern.jpg')]).toEqual([9, 9, 9]);
     expect([...find(files, '/images/products/hero/2-hero.webp')]).toEqual([7, 7]);
+    // HTML snippets go with the pages, and the pictures in their markup with the photos.
+    expect(JSON.parse(text(find(files, '/data/html_snippets.json')))).toEqual([expect.objectContaining({ id: 'mock', name: 'Mockup', html: expect.stringContaining('/api/images/products/mock/4-shot.webp') })]);
+    expect([...find(files, '/images/products/mock/4-shot.webp')]).toEqual([5]);
     expect(Object.keys(files).some((n) => n.includes('lost'))).toBe(false);
     const info = JSON.parse(text(find(files, '/site.json')));
-    expect(info.photos).toBe(2);
+    expect(info.photos).toBe(3);
     expect(info.missingPhotos).toEqual(['products/lost/3-lost.png']);
     expect(text(find(files, '/README.txt'))).toContain('products/lost/3-lost.png');
   });

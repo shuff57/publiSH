@@ -196,6 +196,7 @@ export type EmailKind =
   | 'admin_alert'
   | 'status_update'
   | 'password_reset'
+  | 'admin_invite'
   | 'welcome'
   | 'back_in_stock'
   | 'back_in_stock_confirm'
@@ -204,14 +205,44 @@ export type EmailKind =
   | 'review_request_class'
   | 'review_link'
   | 'review_alert'
+  | 'review_photo_alert'
+  // The contact form's "we have your message" note (lib/form-autoreply.ts).
+  | 'form_autoreply'
+  // The owner's answer from Admin → Messages (lib/contact-replies.ts).
+  | 'contact_reply'
+  // A quote emailed to the person it is for (lib/quotes.ts).
+  | 'quote'
+  // A gift card with its code, to its recipient (or the buyer), and the buyer's receipt (lib/gift-cards.ts).
+  | 'gift_card'
+  | 'gift_card_receipt'
+  // To the buyer when their receipt's link changed the card or sent it (app/api/gift-cards/manage).
+  | 'gift_card_changed'
   | 'newsletter_confirm'
+  // A campaign's test send to the signed-in admin (lib/campaigns.ts); also its daily limit.
+  | 'campaign_test'
   | 'intake_done'
+  | 'payment_setup'
+  // The owner of a site still being made asks the team to open it (lib/open-site.ts).
+  | 'open_site'
   | 'join_request'
+  // To Left Hand Dev: a site owner switched selling on or off (app/api/publish/selling).
+  | 'plan_change'
+  // A free card's sign-in link on the makers directory (lib/market-cards.ts).
+  | 'card_signin'
   | 'booking_confirmation'
   | 'booking_alert'
   | 'booking_cancelled'
   | 'booking_reminder'
-  | 'waitlist_seat';
+  | 'waitlist_seat'
+  // A maker's answer to an idea on publiSH's collab board (lib/collab-relay.ts), sent to the poster.
+  | 'collab_reply'
+  // To the platform owner: a maker reported a post on the collab board (app/api/makers/collab).
+  | 'collab_report'
+  // A maker asking another to be credited on a piece they made together (lib/credits.ts), sent to the partner.
+  | 'credit_request'
+  // A class pass with its code (sent when paid, and again with a new code on request), and its refund (lib/class-passes.ts).
+  | 'class_pass'
+  | 'class_pass_refund';
 
 export interface EmailLog {
   id: number;

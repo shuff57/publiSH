@@ -1,10 +1,11 @@
+import Choices from '@/components/admin-ui/Choices';
 import Link from 'next/link';
 import { CaretRight, Plus } from '@phosphor-icons/react/dist/ssr';
 import { getD1 } from '@/lib/db';
 import { listListings, type ListingStatus } from '@/lib/private-listings';
 import { menuPrice } from '@/lib/format';
 import ui from '../admin-ui.module.css';
-import styles from '../orders/orders.module.css';
+import styles from '@/components/admin-ui/OrdersList.module.css';
 
 export const metadata = { title: 'Custom' };
 export const dynamic = 'force-dynamic';
@@ -21,18 +22,18 @@ export default async function CustomPage() {
           <h1 className={ui.title}>Custom</h1>
           <p className={ui.sub}>Private listings for custom prints. Quote by email, then send the customer the link to pay.</p>
         </div>
-        <Link href="/admin/custom/new" className={`${ui.primary} ${ui.headActions}`}>
+        {listings.length > 0 && <Link href="/admin/custom/new" className={`${ui.primary} ${ui.headActions}`}>
           <Plus size={16} aria-hidden="true" /> New listing
-        </Link>
+        </Link>}
       </div>
 
       {listings.length === 0 ? (
         <div className={ui.empty}>
           <p>No private listings yet. When you have agreed a custom print with someone, make one here and send them its link.</p>
-          <Link href="/admin/custom/new" className={ui.primary}>Make the first one</Link>
+          <Link href="/admin/custom/new" className={ui.primary}><Plus size={16} aria-hidden="true" /> New listing</Link>
         </div>
       ) : (
-        <ul className={ui.rows}>
+        <Choices as="ul" noun="listings" className={ui.rows} labels={listings.map(l => l.piece.name)}>
           {listings.map((l) => (
             <li key={l.piece.id} className={ui.row}>
               <Link href={`/admin/custom/${l.piece.id}`} className={`${ui.rowLink} ${styles.order}`}>
@@ -50,12 +51,9 @@ export default async function CustomPage() {
               <CaretRight size={16} aria-hidden="true" className={styles.caret} />
             </li>
           ))}
-        </ul>
+        </Choices>
       )}
 
-      <Link href="/admin/custom/new" className={`${ui.primary} ${ui.fab}`}>
-        <Plus size={16} aria-hidden="true" /> New listing
-      </Link>
     </div>
   );
 }

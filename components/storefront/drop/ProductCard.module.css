@@ -1,0 +1,114 @@
+.noImage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-secondary);
+  color: var(--text-subtle);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hoverHint {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.backName {
+  font-family: var(--font-cormorant-garamond), 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(14px, 2vw, 18px);
+  font-weight: 400;
+  color: var(--btn-text);
+  letter-spacing: 0.04em;
+  text-align: center;
+  margin: 0 0 16px;
+  line-height: 1.2;
+}
+
+.divider {
+  width: 32px;
+  height: 1px;
+  background-color: var(--btn-text);
+  opacity: 0.35;
+  margin-bottom: 16px;
+}
+
+.factsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.fact {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--btn-text);
+  opacity: 0.85;
+  text-align: center;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.fact:last-child { border-bottom: none; }
+
+.backPrice {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--btn-text);
+  letter-spacing: 0.06em;
+  margin-top: 16px;
+}
+
+.backPrice[data-soldout='true'] { opacity: 0.8; }
+
+.backCta {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--btn-text);
+  opacity: 0.9;
+  margin-top: 6px;
+}
+
+.cardInfo { padding-top: 12px; }
+
+.cardName {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+
+.cardPrice {
+  font-size: 12px;
+  font-weight: 300;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.cardPrice[data-soldout='true'] { color: var(--text-muted); }
+
+.finalSaleBadge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--btn-bg, #222);
+  color: var(--btn-text, #fff);
+  border-radius: 2px;
+}

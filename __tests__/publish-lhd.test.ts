@@ -11,6 +11,12 @@ import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
 
+// These tests are about one site publiSH hands off to (4U3D). Any other built-in site with publishLogin (a client's) is
+// set aside here, so adding one never changes what they check.
+{
+  const { SITES } = await import('@/lib/sites');
+  for (const [k, v] of Object.entries(SITES)) if (k !== '4u3d') delete (v as { publishLogin?: boolean }).publishLogin;
+}
 const { IdTokenError, verifyIdToken, publishLhdConfig, PUBLISH_LHD_COOKIE } = await import('@/lib/publish-lhd');
 const { LHD_ISSUER } = await import('@/lib/auth/lefthanddev');
 const { askSitesByLhd } = await import('@/lib/publish-login');
@@ -22,6 +28,7 @@ const callbackRoute = await import('@/app/api/publish/login/callback/route');
 const passwordRoute = await import('@/app/api/publish/login/route');
 const handoffRoute = await import('@/app/api/auth/handoff/route');
 const { default: PublishLogin } = await import('@/components/showcase/PublishLogin');
+const { siteHandoffSecret } = await import('@/lib/handoff-secret');
 
 const SECRET = 'a'.repeat(64);
 const CLIENT = 'publish';
@@ -144,7 +151,7 @@ function pretendNetwork() {
         tokenCalls.push({ body, auth: new Headers(init?.headers).get('authorization') });
         return Response.json({ id_token: await idTokenFor(lastNonce), access_token: 'x', token_type: 'Bearer' });
       }
-      if (url === 'https://4u3d.lefthanddev.com/api/auth/handoff') {
+      if (['https://4u3d.lefthanddev.com/api/auth/handoff', 'https://4u3d-staging.your-account.workers.dev/api/auth/handoff'].includes(url)) {
         siteCalls.push({ url, headers: Object.fromEntries(new Headers(init?.headers)), body: JSON.parse(String(init?.body)) });
         return siteAnswer();
       }
@@ -192,6 +199,14 @@ afterEach(() => {
 });
 
 describe('/api/publish/login/start', () => {
+  it('will not begin a scoped sign-in using the old login-origin secret', async () => {
+    vi.stubEnv('PUBLISH_LOGIN_SITES', '{}');
+    vi.stubEnv('PUBLISH_LOGIN_ORIGIN', ORIGIN);
+    const res = await startRoute.GET(get(`${ORIGIN}/api/publish/login/start`));
+    expect(where(res)).toContain('error=lhd_not_set_up');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
   it('sends the browser to LeftHandDev with PKCE, state, nonce and the groups scope', async () => {
     const { res, location, setCookie, state } = await start();
     expect(res.status).toBe(302);
@@ -218,7 +233,7 @@ describe('/api/publish/login/start', () => {
   });
 
   it('is not an endpoint on a real site, only on publiSH', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await startRoute.GET(get('https://4u3d.lefthanddev.com/api/publish/login/start'))).status).toBe(404);
   });
 
@@ -244,28 +259,33 @@ describe('/api/publish/login/callback', () => {
     expect(tokenCalls[0].body.get('redirect_uri')).toBe(`${ORIGIN}/api/publish/login/callback`);
     expect(tokenCalls[0].body.get('code_verifier')).toMatch(/^[A-Za-z0-9_-]{43,}$/);
     expect(tokenCalls[0].auth).toMatch(/^Basic /);
-    // The site is asked server to server, with the shared secret, about the VERIFIED email and groups only.
+    // The site is asked server to server, with its own secret (lib/handoff-secret.ts), about the VERIFIED email and groups only.
     expect(siteCalls).toHaveLength(1);
-    expect(siteCalls[0].headers['x-publish-handoff']).toBe(SECRET);
+    expect(siteCalls[0].headers['x-publish-handoff']).toBe(await siteHandoffSecret(SECRET, '4u3d'));
     expect(siteCalls[0].body).toEqual({ lhd: { email: 'owner@example.com', groups: ['3d4u-admin'] } });
     // The state cookie is spent.
     expect(res.headers.get('set-cookie')).toMatch(/Max-Age=0/i);
   });
 
-  it('with several sites it comes back to the login page with the choices in the #fragment', async () => {
+  it('with several sites it comes back to the login page with the choices in a short HttpOnly cookie, never the address (#101 review)', async () => {
     const sites = (await import('@/lib/sites')).SITES as Record<string, { publishLogin?: boolean }>;
+    const second = (await import('@/lib/sites')).SITES.example.legal.siteUrl;
     sites.example.publishLogin = true;
-    vi.stubEnv('PUBLISH_LOGIN_SITES', '{"example":"https://jt.example"}');
     const realFetch = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input) === 'https://jt.example/api/auth/handoff' ? Response.json({ ok: true, path: goodPass }) : realFetch(input, init)));
+      String(input) === `${second}/api/auth/handoff` ? Response.json({ ok: true, path: goodPass }) : realFetch(input, init)));
     try {
       const { state, cookie } = await start();
       const res = await callback(`code=abc&state=${state}`, cookie);
-      const to = new URL(where(res));
-      expect(to.origin + to.pathname).toBe(`${ORIGIN}/login`);
-      const choices = JSON.parse(Buffer.from(to.hash.replace('#sites=', ''), 'base64url').toString()) as { name: string; url: string }[];
-      expect(choices.map((c) => c.url).sort()).toEqual(['https://4u3d.lefthanddev.com' + goodPass, 'https://jt.example' + goodPass].sort());
+      expect(where(res)).toBe(`${ORIGIN}/login?choose=1`);
+      const set = res.headers.getSetCookie().find((c) => c.startsWith('__Host-publish_choices='))!;
+      expect(set).toMatch(/; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=120$/);
+      const { readChoices } = await import('@/lib/publish-login-sites');
+      const value = set.split(';')[0].split('=')[1];
+      const choices = readChoices(value, ['https://4u3d.lefthanddev.com', second]);
+      expect(choices.map((c) => c.url).sort()).toEqual(['https://4u3d.lefthanddev.com' + goodPass, second + goodPass].sort());
+      // Checked on the server: a site publiSH doesn't hand off to is dropped.
+      expect(readChoices(value, ['https://4u3d.lefthanddev.com']).map((c) => c.url)).toEqual(['https://4u3d.lefthanddev.com' + goodPass]);
     } finally {
       delete sites.example.publishLogin;
     }
@@ -344,7 +364,7 @@ describe('/api/publish/login/callback', () => {
   });
 
   it('is only on publiSH, and counts attempts per visitor (10 in 15 minutes)', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await callbackRoute.GET(get(`https://4u3d.lefthanddev.com/api/publish/login/callback?code=a&state=b`))).status).toBe(404);
     setSiteKey('showcase');
     for (let i = 0; i < 10; i++) await callback('code=abc&state=x', null);
@@ -359,8 +379,8 @@ describe("a hosted site's handoff endpoint, LeftHandDev body", () => {
   const lhd = (over: Record<string, unknown> = {}) => ({ lhd: { email: ' Owner@Example.com ', groups: ['3d4u-admin'], ...over } });
 
   beforeEach(() => {
-    setSiteKey('3d4u');
-    vi.stubEnv('SITE', '3d4u');
+    setSiteKey('4u3d');
+    vi.stubEnv('SITE', '4u3d');
     vi.stubEnv('AUTH_LHD_ADMIN_GROUP', '');
   });
 
@@ -405,7 +425,7 @@ describe("a hosted site's handoff endpoint, LeftHandDev body", () => {
   it('publiSH asks with the verified email and groups, never a password', async () => {
     const fetchImpl = vi.fn(async () => Response.json({ ok: true, path: goodPass }));
     const out = await askSitesByLhd('owner@example.com', ['3d4u-admin'], '203.0.113.7', { env: { PUBLISH_HANDOFF_SECRET: SECRET }, fetchImpl });
-    expect(out).toMatchObject({ ok: true, sites: [{ key: '3d4u' }] });
+    expect(out).toMatchObject({ ok: true, sites: [{ key: '4u3d' }] });
     const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ lhd: { email: 'owner@example.com', groups: ['3d4u-admin'] } });
   });

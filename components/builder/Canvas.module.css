@@ -1,5 +1,22 @@
 /* Selection frames, the move bar and the drop line in the editor's preview. */
 .wrap { position: relative; }
+:global(html:not([data-arranging])) .wrap[data-canvas-section] > [data-section] { padding-top:max(calc(52px * var(--editor-tool-scale, 1)), var(--pt)); }
+/* Arranging shows the page as visitors get it, to the pixel: the section's own tools step aside (Arrange.tsx). */
+:global(html[data-arranging]) :is(.bar, .track),
+:global(html[data-arranging]) .plus,
+:global(html[data-arranging]) .insertMark { display: none; }
+:global(html[data-arranging]) .when { pointer-events: none; }
+/* Sections that slide into view (components/ScrollReveal.tsx) are in their places at once: blocks are measured there. */
+:global(html[data-arranging]) .wrap [style*='transition: opacity'] { opacity: 1 !important; transform: none !important; transition: none !important; }
+/* Blocks show they can be moved (Arrange.tsx draws the chosen one's frame and handles). */
+:global(html[data-arranging]) .wrap [data-block] { cursor: move; user-select: none; -webkit-touch-callout: none; }
+:global(html[data-arranging]) .wrap [data-block] * { user-select: none; -webkit-user-drag: none; }
+:global(html[data-arranging]) .wrap [data-block]:hover { outline: 1px dashed #7448D6; outline-offset: 2px; }
+:global(html[data-arranging]) .wrap [data-block]:focus-visible { outline: 2px dashed #7448D6; outline-offset: 4px; }
+/* A finger scrolls past blocks until one is chosen. */
+:global(html[data-arranging]) .wrap [data-block][data-arrange-selected] { touch-action: none; }
+.wrap[data-canvas-section] { scroll-margin-block-start:132px; }
+.wrap [contenteditable], .wrap [role=textbox] { scroll-margin-block:100px; }
 .wrap::after {
   content: '';
   position: absolute;
@@ -12,62 +29,168 @@
 }
 .wrap:hover::after { outline-color: rgba(116, 72, 214, 0.45); }
 .wrap[data-selected]::after { outline: 2px solid #7448D6; outline-offset: -2px; }
-.wrap[data-dragging] { opacity: 0.35; }
+.wrap[data-dragging] { opacity: 0.65; }
 .wrap[data-dragging]::after { outline: 2px dashed #7448D6; outline-offset: -2px; }
 
-/* The section's name, a grip and up/down: shown on hover, when selected, and to the keyboard. */
+/*
+ * The section's tab: its name on a grip (drag it, or the arrow keys move it; the side panel has Move up and Move down),
+ * shown on hover, when selected, and to the keyboard. The editor shrinks a computer-wide preview to fit
+ * (--editor-zoom, from the editor): the tab is drawn back at full size, so it stays 28px (44px on touch) on screen.
+ */
 .bar {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: 4px;
+  right: 6px;
+  border-radius:10px;
+  box-shadow:0 0 0 1px #ffffffa8, 0 3px 12px #0003;
   z-index: 4;
   display: flex;
   align-items: stretch;
   color: #FBFBF9;
-  background: #7448D6;
+  background: #302841;
   opacity: 0;
   pointer-events: none;
+  transform: scale(calc(1 / var(--editor-zoom, 1)));
+  transform-origin: top right;
   transition: opacity 0.15s ease;
 }
 .wrap:hover > .bar,
 .wrap[data-selected] > .bar,
 .wrap:focus-within > .bar { opacity: 1; pointer-events: auto; }
 
-.grip,
-.barBtn {
+/* The page editor's own section bar: four plain buttons that stay in sight. */
+.track { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.easyBar {
+  position: sticky;
+  top: calc(var(--site-top, 0px) + 4px * var(--editor-tool-scale, 1));
+  width: max-content;
+  /* Within the room kept over the section's own words and photos (52px, above), so it covers none of them. */
+  margin: 4px 6px 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  color: #302841;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px #7448D6, 0 6px 20px rgba(0, 0, 0, 0.25);
+  scale: var(--editor-tool-scale, 1);
+  transform-origin: top right;
+  opacity: 0;
+  visibility: hidden;
+}
+.wrap[data-selected] > .track > .easyBar { opacity: 1; visibility: visible; pointer-events: auto; }
+.easyBar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 12px;
+  font: 600 16px/1 var(--font-ui); letter-spacing: normal; text-transform: none; color: #302841; background: none; border: 0; border-radius: 10px; cursor: pointer;
+}
+.easyBar button:hover:not(:disabled) { background: #eee6fc; }
+.easyBar button:disabled { opacity: 0.35; cursor: default; }
+.easyBar button:focus-visible { outline: 3px solid #7448D6; outline-offset: 1px; }
+.wrap:has([contenteditable]:focus) .easyBar > :not(.doneTyping) { display: none; }
+.wrap:has([contenteditable]:focus) .easyBar { padding: 0; }
+.easyBar .doneTyping { display: none; }
+/* The buttons come back a moment after Done typing, so a second tap on the same spot never lands on Delete. */
+.easyBar > :not(.doneTyping) { animation: easySettle 0.6s step-end; }
+@keyframes easySettle { from { visibility: hidden; } }
+/* An outline, like the bar it stands in for: the steps above have the one filled button. */
+.wrap:has([contenteditable]:focus) .easyBar .doneTyping { display: inline-flex; color: #302841; background: #fff; border-radius: 14px; }
+.partName { padding: 0 6px 0 12px; font: 500 15px/1.2 var(--font-ui); letter-spacing: normal; text-transform: none; color: #5d5470; white-space: nowrap; }
+/* A narrow window that is not yet a phone's: the five buttons fit, the words before them do not. */
+@media (min-width: 481px) and (max-width: 640px) { .partName { display: none; } }
+/* Something is being added: only the place it goes to is of interest. */
+.canvasDoc:has([data-insert-mark]) .wrap > .track > .easyBar { visibility: hidden; }
+/* Half of it past the edge of the window: a dark stripe nobody can read. */
+.wrap[data-easy] > .plus[data-cut]:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.wrap[data-easy] > .plus { width: auto; padding: 0 14px; border-radius: 14px; display: flex; align-items: center; gap: 6px; }
+/* Outlined like "Add a question": the filled button is the one that goes on. */
+.wrap[data-easy] > .plus, .wrap[data-easy][data-canvas-section] > .plus:not(:hover, :focus-visible) { color: #4d2a94; background: #fff; border: 2px solid #7448D6; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.wrap[data-easy][data-canvas-section] > .plus:is(:hover, :focus-visible) { color: #4d2a94; background: #eee6fc; border: 2px solid #7448D6; }
+.wrap[data-easy] > .plus span { display: inline; font: 600 16px/1.2 var(--font-ui); white-space: nowrap; }
+@media (max-width: 480px) {
+  /* A phone: the picked part's buttons are a strip along the bottom, so the page itself stays free. */
+  .wrap[data-selected]:not(:has([contenteditable]:focus)) > .track { position: fixed; inset: auto 0 0; z-index: 2147482000; }
+  .wrap[data-selected]:not(:has([contenteditable]:focus)) > .track > .easyBar {
+    position: static; width: 100%; height: 64px; margin: 0; padding: 0 4px; justify-content: space-between; scale: none;
+    border-radius: 0; box-shadow: 0 -2px 0 #7448D6;
+  }
+  .easyBar button:not(.doneTyping) { flex: 1; flex-direction: column; gap: 5px; min-height: 56px; padding: 0 4px; font-size: 14px; }
+  .partName { padding: 0 4px 0 8px; font-size: 14px; }
+  :global(html:not([data-arranging])) .wrap[data-canvas-section][data-easy] > [data-section] { padding-top: var(--pt); }
+  :global(html:not([data-calm='touch'])) .canvasDoc:has([data-easy][data-selected]) { padding-bottom: 64px; }
+  /* A message lies over the bottom of the page: no button half under it. */
+  :global(html[data-message]) .wrap[data-easy] > .plus:not(:focus-visible) { opacity: 0; pointer-events: none; }
+}
+/* "Done typing" stands on the frame of the words being typed, at its upper right corner: part of that frame, not something lying on
+   the page. A line above is seldom full to the end, a line below begins full. (Browsers that can't: in the corner of the part.) */
+@supports (anchor-name: --words) {
+  .wrap[data-easy] [contenteditable]:focus { anchor-name: --words; }
+  .wrap[data-easy]:has([contenteditable]:focus) > .track { position: static; }
+  .wrap[data-easy]:has([contenteditable]:focus) > .track > .easyBar {
+    position: absolute; position-anchor: --words; inset: calc(anchor(top) - 50px) anchor(right) anchor(bottom) auto; z-index: 6; scale: none;
+    /* The frame is drawn 2px and 0.12em outside the words (Editable.module.css). The box is as tall as the words, so that in a long text the tab
+       stays in sight while the page is scrolled; only the tab can be pressed. */
+    margin: 0 -8px 0 0; align-items: flex-start; background: none; box-shadow: none; pointer-events: none;
+  }
+  .wrap[data-easy]:has([contenteditable]:focus) .easyBar .doneTyping {
+    position: sticky; top: calc(var(--site-top, 0px) + 48px * var(--editor-tool-scale, 1) - 44px); height: 44px; padding: 0 16px; scale: var(--editor-tool-scale, 1);
+    transform-origin: bottom right; pointer-events: auto; border-radius: 12px 12px 0 0; color: #fff; background: #7448D6;
+  }
+  .wrap[data-easy]:has([contenteditable]:focus) .easyBar .doneTyping:hover { background: #5f36bd; }
+}
+
+/* The first steps are open above the editor (TourBar.tsx): while they are about a photo or words, touching one is all there is to
+   do, so the frame and the buttons of the whole part wait. "Add a part here" waits for the end of the steps: their own step has the list. */
+:global(html[data-calm]) .wrap[data-easy] > .plus { display: none; }
+:global(html[data-calm='touch']) .wrap[data-easy]:not(:has([contenteditable]:focus)) > .track { display: none; }
+:global(html[data-calm='touch']) .wrap[data-easy][data-selected]::after { outline-color: transparent; }
+
+.grip {
   display: inline-flex;
   align-items: center;
   border: 0;
   margin: 0;
   color: inherit;
   background: none;
-  font: 600 10px var(--font-ui);
+  font: 600 12px var(--font-ui);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .grip {
   gap: 6px;
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 10px 0 6px;
   cursor: grab;
   /* A drag by the grip must not scroll the page on a touch screen. */
   touch-action: none;
   user-select: none;
 }
-.grip span { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grip span { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grip span { font:600 15px/1.2 var(--font-ui); text-transform:none; letter-spacing:normal; }
+.grip small { display:none; font:500 14px var(--font-ui); letter-spacing:normal; text-transform:none; }
+@media(min-width:701px) {
+  .bar:not([data-moving]) .grip small { display:inline; }
+}
+@media(max-width:400px) {
+  .grip { padding:0 5px; gap:2px; }
+  .grip span { font-size:14px; max-width:calc(100vw - 188px); }
+}
 .barBtn {
   justify-content: center;
-  width: 28px;
-  min-height: 28px;
+  flex-direction: column;
+  letter-spacing: normal;
+  text-transform: none;
+  font: 600 13px/1.2 var(--font-ui);
+  width: 48px;
+  min-height: 44px;
   border-left: 1px solid rgba(251, 251, 249, 0.3);
   cursor: pointer;
 }
-.barBtn:disabled { opacity: 0.35; cursor: default; }
-:is(.grip, .barBtn):hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
-:is(.grip, .barBtn):focus-visible { outline: 2px solid #FBFBF9; outline-offset: -3px; }
+.grip:hover { background: rgba(255, 255, 255, 0.22); }
+.grip:focus-visible { outline: 2px solid #FBFBF9; outline-offset: -3px; }
 
 /* An item being dragged inside its section. */
-.wrap [data-item-drag] { opacity: 0.35; outline: 2px dashed #7448D6; outline-offset: 2px; }
+.wrap [data-item-drag] { opacity: 0.68; outline: 2px dashed #7448D6; outline-offset: 2px; }
 .wrap [data-item] { cursor: grab; }
 
 /* The + between sections: add one right there. */
@@ -78,29 +201,34 @@
   z-index: 6;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   padding: 0;
   border: 2px solid #FBFBF9;
   border-radius: 50%;
   color: #FBFBF9;
-  background: #7448D6;
+  background: #302841;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  transform: translate(-50%, 50%);
+  transform: translate(-50%, 50%) scale(var(--editor-tool-scale, 1));
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
-.plusTop { bottom: auto; top: 0; transform: translate(-50%, -50%); }
 .wrap:hover > .plus,
 .wrap[data-selected] > .plus,
 .plus:focus-visible { opacity: 1; pointer-events: auto; }
-.plus:hover { transform: translate(-50%, 50%) scale(1.1); }
-.plusTop:hover { transform: translate(-50%, -50%) scale(1.1); }
+.plus span { display:none; }
+@media (min-width:701px) and (hover:hover) {
+  .plus { width:auto; padding:0 12px; border-radius:12px; display:flex; align-items:center; gap:6px; }
+  .plus span { display:inline; font:600 14px/1.2 var(--font-ui); white-space:nowrap; }
+}
+.plus:hover { transform: translate(-50%, 50%) scale(calc(1.1 * var(--editor-tool-scale, 1))); }
 .plus:focus-visible { outline: 2px solid #1B1E23; outline-offset: 2px; box-shadow: 0 0 0 4px #FBFBF9; }
-.dragging .plus { opacity: 0 !important; }
+.dragging .plus, :global(html[data-plain]) .plus { opacity: 0 !important; pointer-events: none; }
+/* Not only out of sight: the Tab key must not land on it either. */
+:global(html[data-plain]) .plus { visibility: hidden; }
 
 /* Grips on the selected section's items (photos, columns, questions): drawn over the page. */
 .itemGrip {
@@ -110,16 +238,113 @@
   z-index: 2147482000;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 44px;
+  height: 44px;
   color: #FBFBF9;
-  background: #7448D6;
+  background: #302841;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
-.dragging .itemGrip { visibility: hidden; }
+.itemGrip { border:1px solid white; border-radius:10px; padding:0; scale:var(--editor-tool-scale,1); transform-origin:top left; }
+.itemGrip span { font:600 13px/1 var(--font-ui); letter-spacing:normal; text-transform:none; }
+.itemGrip[data-card] { display:flex; align-items:center; justify-content:center; width:100px; gap:3px; }
+.itemGrip[data-card] span { font-size:14px; }
+.itemGrip small { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  .itemGrip[data-card] { display:grid; grid-template-columns:auto 1fr; gap:0 2px; padding:3px; width:116px; background:#292532; box-shadow:none; border-color:#9994a6; }
+  .itemGrip[data-card]:is(:focus-visible,:hover) { background:#50279a; border-color:white; box-shadow:0 0 0 2px #50279a; }
+  .itemGrip[data-card] svg { grid-row:1/3; }
+  .itemGrip[data-card] small { display:block; font:500 13px/1 var(--font-ui); }
+  .itemGrip[data-card]:not([data-current]) {
+    display:flex; width:44px; color:#f7f3ff; background:#292532; border-color:#a69db8;
+  }
+  .itemGrip[data-card]:not([data-current]) :is(span, small) { display:none; }
+  .itemGrip[data-card]:not([data-current])::after {
+    content:""; width:0; height:0; border:4px solid transparent; border-bottom:0; border-top:5px solid currentColor;
+  }
+  .itemGrip[data-card]:focus-visible { outline:2px solid white; outline-offset:2px; }
+}
+/* Keep the card names still while the grips give way to a row of move choices. */
+:global(html:not([data-arranging])) .wrap[data-selected]:not([data-guided-passive], [data-easy]) [data-cols] > [data-item]:has([data-part="items.title"]) {
+  --card-tools:calc(72px * var(--editor-tool-scale,1));
+  position:relative;
+  padding-block-start:var(--card-tools);
+}
+:global(html:not([data-arranging])) .wrap[data-selected]:not([data-guided-passive], [data-easy]) [data-cols] > [data-item]:has([data-part="items.title"])::before {
+  content:""; pointer-events:none; position:absolute; inset:-5px;
+  border:2px solid #a7a4ae; border-radius:8px; box-shadow:0 0 0 1px #14121d55;
+}
+:global(html:not([data-arranging])) .wrap[data-selected]:not([data-guided-passive], [data-easy]) [data-cols] > [data-item]:has([data-part="items.title"]):is([data-active-card],:focus-within)::before {
+  border-color:#b994ff;
+  box-shadow:0 0 0 1px #6537be;
+}
+/* canvasDoc is on <html> itself. The outline starts under the row of move choices. */
+.canvasDoc:not([data-arranging]):has(.moveItem) .wrap[data-selected]:not([data-guided-passive], [data-easy]) [data-cols] > [data-item]:has([data-part="items.title"])::before {
+  top:calc(var(--card-tools) - 6px);
+}
+.dragging .itemGrip { visibility:hidden; }
+.insertMark {
+  position:absolute; inset:0 0 auto; height:4px; background:#713ce0; box-shadow:0 0 0 2px white;
+  pointer-events:none; z-index:7;
+}
+.insertMark[data-end] { top:auto; bottom:0; }
+.insertMark span {
+  position:absolute; left:50%; bottom:6px; transform:translateX(-50%);
+  padding:4px 8px; background:#fff; color:#241736;
+  border-left:4px solid #713ce0; font:600 17px/1.3 var(--font-ui);
+}
+.dragging .insertMark { display:none; }
+.dragging .wrap > :is(.bar, .track) { opacity:0; pointer-events:none; transition:none; }
+.insertMark span { left:10px; transform:none; max-width:calc(50% - 54px); }
+.doneTyping, .undoTyping { display:none; }
+.wrap:has([contenteditable]:focus) .bar > :not(.doneTyping,.undoTyping) { display:none; }
+.bar:has(.previewHere) .undoTyping,
+.wrap:has([contenteditable]:focus) .undoTyping {
+  display:block; cursor:pointer; min-height:44px; padding:8px 16px; margin-left:6px;
+  color:#302841; font:600 16px/1.25 var(--font-ui); border:0; background:white; border-radius:10px;
+}
+.wrap:has([contenteditable]:focus) .doneTyping {
+  display:block; cursor:pointer; min-height:44px; padding:8px 14px;
+  color:white; font:600 16px/1.25 var(--font-ui); border:0; background:#6537be; border-radius:10px;
+}
+.canvasDoc:has([data-insert-mark]) .wrap > :is(.bar,.track,.plus),
+.wrap:has([contenteditable]:focus) > .plus,
+.wrap:has([contenteditable]:focus) [data-no-drag],
+.canvasDoc:has([contenteditable]:focus) .itemGrip { visibility:hidden; }
+.quickAdd, .moveItem {
+  display:flex; gap:4px; background:#302841; color:white; border:2px solid white; padding:4px;
+  border-radius:12px; box-shadow:0 3px 10px #0004; pointer-events:auto; cursor:default;
+}
+.quickAdd { position:absolute; left:50%; top:8px; transform:translateX(-50%); scale:var(--editor-tool-scale,1); transform-origin:left top; }
+.moveItem {
+  position:fixed;
+  z-index:2147482001;
+  scale:var(--editor-tool-scale,1);
+  box-sizing:border-box;
+}
+.canvasDoc:has(.moveItem) .wrap > :is(.bar,.plus) { visibility:hidden; }
+.moveItem button:has(small) { flex:1 1 148px; min-width:0; padding:2px 4px; flex-direction:column; }
+.moveItem button small { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:500 13px/1.2 var(--font-ui); }
+.moveItem span { align-self:center; flex:0 0 auto; min-width:0; max-width:26%; padding-inline:4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:600 15px/1.2 var(--font-ui); }
+.moveItem span small { display:block; font-size:13px; line-height:1.2; }
+.moveItem button { flex:1 0 auto; min-width:44px; }
+.moveItem button:last-child { flex:0 0 72px; margin-left:4px; background:transparent; border:1px solid #cfcbdb; color:white; }
+.moveItem button:last-child:enabled:hover { background:#554d67; }
+
+.dragging .moveItem { display:none; }
+.quickAdd button, .moveItem button {
+  display:flex; justify-content:center; align-items:center; gap:4px; font:600 16px/1.25 var(--font-ui);
+  border:0; border-radius:7px; min-height:44px; padding:6px 10px; color:#302841; background:white; cursor:pointer;
+}
+.moveItem button { padding-inline:5px; font-size:15px; }
+.quickAdd button:hover, .moveItem button:enabled:hover { background:#eee6fc; }
+@media(max-width:700px) {
+  .quickAdd { max-width:96%; }
+  .quickAdd button { min-width:0; padding:4px; font-size:14px; }
+  .quickAdd button svg { display:none; }
+}
 
 /* Empty parts of a section can be dragged with a mouse. */
 .wrap:hover { cursor: grab; }
@@ -127,7 +352,6 @@
 .wrap :is(button, input, select, textarea, label, summary, video, [role='button']) { cursor: revert; }
 .wrap :is([contenteditable], [role='textbox']) { cursor: text; }
 .wrap .grip { cursor: grab; }
-.wrap .barBtn:not(:disabled) { cursor: pointer; }
 
 /* Put on <html> while a section is dragged. */
 .dragging,
@@ -141,10 +365,18 @@
   width: 100%;
   z-index: 2147483000;
   height: 4px;
-  background: #7448D6;
-  box-shadow: 0 0 0 1px rgba(17, 19, 24, 0.6), 0 0 16px rgba(116, 72, 214, 0.6);
+  background: #713ce0;
+  box-shadow: 0 0 0 2px white, 0 0 16px rgba(116, 72, 214, 0.6);
   pointer-events: none;
 }
+.dropLine::after {
+  content:attr(data-label); position:absolute; left:10px; bottom:7px;
+  max-width:min(440px, 84vw); width:max-content; padding:8px 12px; border-radius:8px;
+  color:white; background:#50279a; border:2px solid white; font:600 17px/1.3 var(--font-ui);
+}
+.dropLine[data-right=true][data-vertical=false]::after { right:10px; left:auto; }
+.dropLine[data-below=true][data-vertical=false]::after { bottom:auto; top:9px; }
+.dropLine[data-vertical=true]::after { left:50%; transform:translateX(-50%); bottom:calc(100% + 6px); }
 .dropLine[hidden], .chip[hidden] { display: none; }
 
 /* The section's name, under the pointer while it is dragged. */
@@ -153,12 +385,15 @@
   top: 0;
   left: 0;
   z-index: 2147483001;
-  padding: 6px 12px;
-  font: 600 11px var(--font-ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  padding: 7px 12px;
+  max-width:min(250px,70vw);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font: 600 16px var(--font-ui);
+  border: 2px solid white;
+  border-radius: 10px;
   color: #FBFBF9;
-  background: #7448D6;
+  background: #302841;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   white-space: nowrap;
@@ -191,3 +426,209 @@
 .canvasDoc [data-nav-item] { cursor: grab; }
 .canvasDoc [data-nav]:hover { outline: 1px dashed rgba(116, 72, 214, 0.6); outline-offset: 6px; }
 .canvasDoc [data-item-drag][data-nav-item] { opacity: 0.4; }
+
+/* A section shown between dates (lib/builder/when.ts): its dates in a tag at the top right, and the
+   section faded while visitors don't see it. The tag stays readable. */
+.when {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font: 600 11px/1.4 var(--font-ui, system-ui, sans-serif);
+  color: #FBFBF9;
+  background: #7448D6;
+  pointer-events: none;
+}
+.when[data-off] { color: #2B2440; background: #E9E4F5; border: 1px solid #7448D6; }
+.wrap[data-off] > :not(.bar):not(.when):not(.plus) { opacity: 0.45; filter: grayscale(0.6); }
+
+.pick { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; background: transparent; cursor: pointer; border: 0; }
+.pick:focus-visible { outline: 4px solid #7448D6; outline-offset: -4px; }
+
+.canvasDoc:has([data-insert-mark]) .wrap [data-no-drag] { visibility:hidden; }
+@media (hover:none), (max-width:700px) {
+  .wrap:has([data-picture-tools]) > :is(.plus,.bar) { visibility:hidden; }
+}
+
+@media (min-width:701px) {
+  .bar { left:12px; right:auto; transform-origin:top left; }
+  /* Undo stays in the same spot as Done typing changes back to Edit heading. */
+  .bar .doneTyping, .bar:has(.previewHere) .editHeading { box-sizing:border-box; width:134px; }
+  .bar:has(.previewHere) { background:transparent; box-shadow:none; }
+  .bar:has(.previewHere) .editHeading { border:none; border-radius:9px 0 0 9px; }
+  .bar:has(.previewHere) .undoTyping {
+    color:white; background:#302841;
+    border:2px solid #d4cde0; border-radius:0 9px 9px 0;
+  }
+  .bar:has(.previewHere) .grip { margin-inline:10px; background:#302841; border:1px solid #a79eb7; border-radius:9px; }
+  .bar:has(.previewHere) .grip small { display:none; }
+  .bar .previewHere { border-color:#d4c2ff; }
+}
+
+.previewHere, .undoMove {
+  min-height:46px; padding-inline:12px; font:600 16px/1.25 var(--font-ui);
+  color:#261541; background:white; border:1px solid #301848; border-radius:9px; cursor:pointer;
+  white-space:nowrap;
+}
+.previewHere { background:#6235be; color:white; border-color:white; }
+.undoMove { margin-left:6px; min-height:48px; }
+.wrap:has(> .bar .moveResult) { padding-top:56px; }
+.bar:has(.moveResult) { top:60px; }
+.moveResult {
+  position:absolute; bottom:calc(100% + 6px); right:0; width:calc(100vw - 12px);
+  display:flex; align-items:center; justify-content:space-between; padding-left:9px;
+  color:white; background:#302841; border-radius:10px; font:600 14px/1.25 var(--font-ui);
+}
+.moveResult strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.moveResult .undoMove { flex:none; }
+@media(min-width:701px) {
+  .moveResult { left:0; right:auto; width:max(100%,365px); }
+}
+.editHeading {
+  display:none; padding:6px; min-height:44px; cursor:pointer; color:white; background:#302841;
+  font:600 14px/1.2 var(--font-ui); border:0; border-right:1px solid #ffffff55; border-radius:8px 0 0 8px;
+}
+.wrap[data-selected]:has([data-part=title][contenteditable]:not([contenteditable=false])):not(:has([contenteditable]:focus)) .bar:not([data-moving]) .editHeading {
+  display:block;
+}
+.wrap[data-selected]:has([contenteditable]:focus) .bar .editHeading { display:none; }
+@media (max-width:700px) {
+  .wrap[data-selected]:has([data-part=title][contenteditable]:not([contenteditable=false])) .grip { min-width:44px; justify-content:center; }
+  .position { display:none; }
+  .wrap[data-selected] .grip span { width:56px; }
+  .wrap[data-selected] .editHeading { max-width:78px; }
+}
+.wrap[data-guided-passive] > :is(.bar,.plus) { visibility:hidden; }
+/* Reveal a single typing shortcut in the reserved strip above the section. */
+@media (hover:hover) and (pointer:fine) {
+  .wrap[data-guided-passive]:is(:hover,[data-first-heading]):has([data-part=title][contenteditable]:not([contenteditable=false])) > .bar {
+    visibility:visible; opacity:1; pointer-events:auto;
+  }
+  .wrap[data-guided-passive] > .bar > :not(.editHeading) { display:none; }
+  .wrap[data-guided-passive]:is(:hover,[data-first-heading]) .bar .editHeading {
+    display:block; padding-inline:12px; font-size:15px; border:0; border-radius:10px;
+  }
+}
+
+.position { font-weight:inherit; }
+/* Keep the insertion point inside its own section above a neighbouring toolbar. */
+.wrap:has(+ .wrap:is([data-selected],:focus-within,:hover)) > .plus {
+  bottom:6px;
+  transform-origin:bottom center;
+  transform:translateX(-50%) scale(var(--editor-tool-scale,1));
+}
+/* Reserve a full-size insertion target below the picture, clear of its resize handles. */
+@media (min-width:701px) and (hover:hover) {
+  .wrap[data-canvas-section]:has([data-section="scene"]) {
+    padding-bottom:calc(56px * var(--editor-tool-scale, 1));
+  }
+  .wrap[data-canvas-section]:has([data-section="scene"]) > .plus {
+    bottom:calc(28px * var(--editor-tool-scale, 1));
+    transform-origin:center;
+    transform:translate(-50%, 50%) scale(var(--editor-tool-scale, 1));
+  }
+}
+.canvasDoc:has([contenteditable]:focus) .wrap:not(:focus-within) > :is(.bar,.plus) { visibility:hidden; }
+
+.quickAdd { display:grid; grid-template-columns:repeat(3,auto); }
+.insertOptions { display:flex; justify-content:center; gap:8px; grid-column:1/-1; }
+.insertOptions button { border:1px solid #b5afbf; color:white; background:transparent; font-size:15px; }
+.insertOptions button:hover { color:#302841; }
+
+.quickAdd > button:first-child { color:white; background:#663eb1; box-shadow:inset 0 0 0 1px #dccdf9; }
+.quickAdd > button:first-child:hover { background:#512c91; }
+.insertOptions kbd { font:inherit; border:1px solid currentColor; padding:1px 4px; border-radius:5px; }
+@media (pointer:coarse) { .insertOptions kbd { display:none; } }
+
+
+.bar:not([data-moving]) .barBtn { display:none; }
+.wrap[data-selected] .bar:not([data-moving]) .grip span { width:auto; max-width:none; }
+.plus:not(:hover,:focus-visible) { background:#18181be6; border:1px dashed #b6adb9; color:#eeeaf1; box-shadow:none; }
+
+.wrap[data-selected] .bar[data-moving] .grip span { width:auto; max-width:none; }
+.bar[data-moving] .grip svg { width:20px; height:20px; flex:none; }
+.bar[data-moving] .grip small { display:none; }
+@media(min-width:701px) {
+  /* Keep Undo under the pointer when focus leaves the grip on pointerdown. */
+  .bar[data-moving] .grip small { display:inline; }
+  .bar[data-moving] .position { margin-left:5px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .wrap:not([data-selected]) .plus:not(:hover,:focus-visible) { width:46px; padding:0; justify-content:center; border-radius:50%; }
+  .wrap:not([data-selected]) .plus:not(:hover,:focus-visible) span { display:none; }
+  .wrap[data-selected] .plus:not(:hover,:focus-visible) { background:#292532; border:2px solid #c1bbc9; }
+  .wrap[data-selected] .plus:is(:hover,:focus-visible) { background:#faf8ff; color:#352254; border:2px solid #684392; box-shadow:0 2px 5px #0003; }
+}
+@media(max-width:700px) {
+  .bar[data-moving] .position { display:block; font-size:13px; }
+  .bar[data-moving] .grip span { line-height:1.1; }
+}
+
+.finishMove {
+  background:#6235be; color:white; min-height:44px; border:0; border-left:1px solid #ffffff88;
+  border-radius:0 10px 10px 0; padding:0 10px; font:650 15px/1.2 var(--font-ui);
+  white-space:nowrap; cursor:pointer;
+}
+.moveGroup { display:contents; }
+.bar[data-moving] { gap:11px; background:transparent; box-shadow:none; filter:drop-shadow(0 2px 4px #0004); }
+.bar[data-moving] .moveGroup {
+  display:flex; gap:5px; color:white; background:#302841; border-radius:9px;
+  box-shadow:0 0 0 1px #ffffff90;
+}
+.bar[data-moving] :is(.grip, .barBtn, .finishMove) { border:0; border-radius:9px; min-height:48px; }
+.bar[data-moving] :is(.grip, .barBtn) { background:transparent; box-shadow:none; }
+.bar[data-moving] :is(.grip, .barBtn):hover:not(:disabled) { background:#554d67; }
+.bar[data-moving] .barBtn:disabled { opacity:1; color:#b5afbf; }
+.bar[data-moving] .barBtn { position:relative; }
+.bar[data-moving] .barBtn::before {
+  content:""; position:absolute; inset:6px auto 6px -3px; width:1px; background:#ffffff60; pointer-events:none;
+}
+@media(max-width:700px) {
+  .bar[data-moving] { gap:9px; }
+  .bar[data-moving] .moveGroup { gap:4px; }
+  .bar[data-moving] .finishMove { white-space:nowrap; width:auto; padding-inline:8px; font-size:14px; }
+  .bar[data-moving] .grip { padding-inline:4px; }
+}
+@media(min-width:365px) and (max-width:700px) {
+  .bar[data-moving] [data-move="up"], .bar[data-moving] [data-move="down"] { width:56px; }
+}
+.wrap [contenteditable]:focus { caret-color:currentColor; }
+/* See-through, so tight lines of a big heading never cover each other. */
+.wrap [contenteditable]::selection { background:rgb(113 60 224 / 0.3); }
+.finishMove:focus-visible { outline:2px solid white; outline-offset:-4px; }
+.bar[data-moving] .grip { min-width:44px; white-space:nowrap; }
+@media(max-width:400px) {
+  .finishMove { padding-inline:6px; font-size:14px; }
+}
+
+/* Over a scene picture in Preview while it loads, or when it did not (ScenePhotoStatus). Under the scene's words (z 3). */
+.photoStatus { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #302841; color: white; font: 600 16px/1.4 var(--font-ui); text-align: center; padding: 12px; }
+.photoStatus button { font: inherit; min-height: 48px; padding: 8px 16px; background: white; color: #302841; border: 0; border-radius: 8px; cursor: pointer; }
+
+/* While a picture link is resized with a finger (SceneEdit), the section's own bar is out of the way. */
+@media (hover: none), (max-width: 700px) {
+  .wrap[data-canvas-section]:has([data-resizing]) > :is(.track, .bar, .plus) { display: none; }
+}
+
+/* While words are typed: their size, at the bottom of the window, clear of the words and of "Done typing" above them. */
+.textSize {
+  position: fixed; left: 50%; bottom: calc(8px * var(--editor-tool-scale, 1)); z-index: 2147482000;
+  translate: -50% 0; scale: var(--editor-tool-scale, 1); transform-origin: bottom center;
+  display: flex; align-items: center; gap: 2px; width: max-content; padding: 4px;
+  background: #fff; border-radius: 14px; box-shadow: 0 0 0 2px #7448D6, 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.textSize span { padding: 0 8px; font: 500 15px/1.2 var(--font-ui); letter-spacing: normal; text-transform: none; color: #5d5470; }
+.textSize button { min-height: 44px; min-width: 44px; padding: 0 12px; font: 600 16px/1 var(--font-ui); letter-spacing: normal; text-transform: none; color: #302841; background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.textSize button:hover { background: #eee6fc; }
+.textSize button[aria-pressed='true'] { color: #fff; background: #7448D6; }
+.textSize button:focus-visible { outline: 3px solid #7448D6; outline-offset: 1px; }
+/* Room under the last part, so its words can be scrolled clear too. */
+.canvasDoc:has(.textSize) { padding-bottom: calc(72px * var(--editor-tool-scale, 1)); }
+@media (max-width: 480px) {
+  .textSize span { display: none; }
+  .textSize button { font-size: 15px; padding: 0 10px; }
+}

@@ -1,7 +1,9 @@
 // A site provisioned without a build: its SiteConfig arrives as JSON in the Worker's SITE_CONFIG var instead
 // of being an entry in lib/sites.ts. This file only checks it. Fail closed: anything wrong throws, so a
 // bad config can never serve another site's name and legal details. A config can never take the place of a
-// built-in site (SITES), and it can't carry the platform-only fields (showcase, publishLogin, previousHosts).
+// built-in site (SITES), and it can't carry the platform-only fields (showcase, publishLogin, previousHosts, publicDomain, and a built-in site's
+// previousKeys, stableKey and adminGroup: another site's old key, derivation key or admin group must never be claimed),
+// nor storefront, contactIntro and shippingNote (a drop store is set up in lib/sites.ts).
 // Relative imports only: custom-worker.js bundles this file outside Next.js.
 import { SITES, type ContactField, type OrderBy, type PreviewHomes, type SiteConfig, type SiteLegal } from './sites';
 import { isBusinessKind } from './privacy-kinds';
@@ -20,6 +22,11 @@ const KEY_RE = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/;
 export const RESERVED_SITE_KEYS: ReadonlySet<string> = new Set([
   'publish', 'showcase', 'lefthanddev', 'lhd', 'login', 'contact', 'mail', 'webmail', 'smtp', 'imap', 'cloud', 'drive', 'www', 'api',
   'admin', 'auth', 'autoconfig', 'autodiscover', 'mta-sts', 'demo', 'status', 'support', 'staging', 'platform',
+  // Names every JavaScript object already has: a site key is looked up in plain objects, so these never become one
+  // (#101 review: a "Constructor" site took down publiSH's login).
+  'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty', 'isprototypeof', 'propertyisenumerable', 'tolocalestring',
+  // Old keys of built-in sites (lib/sites.ts previousKeys): they still name that site, so no new site may take one.
+  '3d4u',
 ]);
 
 /** True for a key that is safe to become a Worker, database and bucket name (not checked against built-in sites). */
@@ -32,19 +39,19 @@ export function isSafeSiteKey(key: unknown): key is string {
  * (a test keeps them equal). Null is refused: it means 4U3D's own built-in Home page.
  */
 export const RUNTIME_TEMPLATE_KEYS: readonly string[] = [
-  'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
-  'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight', 'boosters',
+  'kiln', 'workbench', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
+  'florist', 'barber', 'photographer', 'mend', 'hoops', 'tutor', 'calculator', 'nightmarket', 'workshop', 'launch', 'gignight', 'boosters',
   'shop', 'studio', 'portfolio', 'local', 'soon',
 ];
 
 /** Top-level and legal keys a config may carry. Any other key is refused, so a new SiteConfig field can never be silently dropped. */
 const TOP_KEYS = new Set([
-  'key', 'name', 'description', 'logo', 'wordmark', 'emailFrom', 'emailTagline', 'contactForm', 'contactFields', 'contactButton',
-  'contactCopy', 'businessKind', 'aiCredits', 'homeTemplate', 'footerTagline', 'shopWords', 'orderBy', 'legal', 'photoTone', 'classes', 'timeZone', 'stageFromBoard', 'noShop', 'previewHomes',
+  'key', 'name', 'description', 'logo', 'wordmark', 'emailFrom', 'emailTagline', 'contactForm', 'contactFields', 'contactButton', 'contactPath',
+  'contactCopy', 'contactServiceNote', 'businessKind', 'aiCredits', 'homeTemplate', 'footerTagline', 'shopWords', 'orderBy', 'legal', 'photoTone', 'classes', 'timeZone', 'stageFromBoard', 'noShop', 'previewHomes',
 ]);
 const LEGAL_KEYS = new Set(['businessName', 'supportEmail', 'mailingAddress', 'damageReportDays', 'inStockShipDays', 'pickupHoldDays', 'siteUrl', 'updated', 'termsUpdated', 'formAnswers']);
 
-const FORBIDDEN = ['showcase', 'publishLogin', 'previousHosts'] as const;
+const FORBIDDEN = ['showcase', 'publishLogin', 'previousHosts', 'icons', 'publicDomain', 'otherPaths', 'previousKeys', 'stableKey', 'adminGroup'] as const;
 
 const fail = (msg: string): never => {
   throw new Error(`Bad SITE_CONFIG: ${msg}`);
@@ -94,7 +101,10 @@ export function parseRuntimeSiteConfig(raw: string): SiteConfig {
   // 'menu' is 4U3D's wording alone.
   if (v.shopWords !== undefined && v.shopWords !== 'food') fail('shopWords may only be food');
   if (v.contactButton !== undefined) str(v.contactButton, 'contactButton');
+  // A fixed list (lib/contact-path.ts): /custom is the default, so only /contact is ever written.
+  if (v.contactPath !== undefined && v.contactPath !== '/contact') fail('contactPath may only be /contact');
   if (v.contactCopy !== undefined && typeof v.contactCopy !== 'boolean') fail('contactCopy must be true or false');
+  if (v.contactServiceNote !== undefined && typeof v.contactServiceNote !== 'boolean') fail('contactServiceNote must be true or false');
   if (v.aiCredits !== undefined) num(v.aiCredits, 'aiCredits');
   if (v.photoTone !== undefined && v.photoTone !== 'moody') fail('photoTone must be moody');
   if (v.classes !== undefined && typeof v.classes !== 'boolean') fail('classes must be true or false');
@@ -168,7 +178,9 @@ export function parseRuntimeSiteConfig(raw: string): SiteConfig {
     contactForm: v.contactForm === key ? key : null,
     contactFields,
     ...(v.contactButton !== undefined ? { contactButton: v.contactButton as string } : {}),
+    ...(v.contactPath === '/contact' ? { contactPath: '/contact' as const } : {}),
     ...(v.contactCopy !== undefined ? { contactCopy: v.contactCopy as boolean } : {}),
+    ...(v.contactServiceNote !== undefined ? { contactServiceNote: v.contactServiceNote as boolean } : {}),
     businessKind,
     ...(v.aiCredits !== undefined ? { aiCredits: v.aiCredits as number } : {}),
     ...(v.photoTone !== undefined ? { photoTone: 'moody' as const } : {}),

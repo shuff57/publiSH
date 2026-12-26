@@ -9,11 +9,11 @@ import * as gs from '../scripts/google-search';
 import { indexNowBody, indexNowKey, pingIndexNow } from '@/lib/indexnow';
 
 describe('the Search Console script', () => {
-  it('takes a domain (cleaned up), an optional client owner, and acts only with --apply', () => {
-    expect(gs.parseArgs(['https://www.Example.com/shop'])).toEqual({ domain: 'example.com', owner: null, apply: false });
-    expect(gs.parseArgs(['example.com', '--owner', 'Client@Gmail.com', '--apply'])).toEqual({ domain: 'example.com', owner: 'client@gmail.com', apply: true });
+  it('takes a domain (cleaned up) and acts only with --apply; there is no client owner (the API gives them no access)', () => {
+    expect(gs.parseArgs(['https://www.Example.com/shop'])).toEqual({ domain: 'example.com', apply: false });
+    expect(gs.parseArgs(['example.com', '--apply'])).toEqual({ domain: 'example.com', apply: true });
     expect(() => gs.parseArgs(['not a domain'])).toThrow(/domain/);
-    expect(() => gs.parseArgs(['example.com', '--owner', 'nope'])).toThrow(/email/);
+    expect(() => gs.parseArgs(['example.com', '--owner', 'client@example.com'])).toThrow(/Unknown argument/);
     expect(() => gs.parseArgs(['example.com', '--force'])).toThrow(/Unknown argument/);
   });
 
@@ -41,9 +41,9 @@ beforeEach(() => {
 
 describe('IndexNow', () => {
   it('has a fixed key per site and sends full page addresses', () => {
-    expect(indexNowKey('3d4u')).toMatch(/^[0-9a-f]{32}$/);
-    expect(indexNowKey('3d4u')).toBe(indexNowKey('3d4u'));
-    expect(indexNowKey('3d4u')).not.toBe(indexNowKey('showcase'));
+    expect(indexNowKey('4u3d')).toMatch(/^[0-9a-f]{32}$/);
+    expect(indexNowKey('4u3d')).toBe(indexNowKey('4u3d'));
+    expect(indexNowKey('4u3d')).not.toBe(indexNowKey('showcase'));
     expect(indexNowBody('https://example.com', 'k', ['/', '/maker', '/'])).toEqual({ host: 'example.com', key: 'k', keyLocation: 'https://example.com/indexnow.txt', urlList: ['https://example.com/', 'https://example.com/maker'] });
   });
 

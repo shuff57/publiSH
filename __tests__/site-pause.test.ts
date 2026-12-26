@@ -14,7 +14,7 @@ import './helpers/test-sites';
 const app = vi.spyOn(stub, 'fetch');
 vi.mock('../lib/shop-gate.ts', () => ({ gateResponse: async () => null }));
 
-const CUSTOMER = { SITE: '3d4u', BILLING: 'live' };
+const CUSTOMER = { SITE: '4u3d', BILLING: 'live' };
 const TRIAL = { PREVIEW: 'open', TRIAL: 'live' };
 
 describe('which requests ask publiSH first', () => {
@@ -36,6 +36,7 @@ describe('which requests ask publiSH first', () => {
       '/orders/abc123', '/checkout/success/abc123', // order links buyers already hold
       '/privacy', // the policy's address keeps working (a Live Meta app needs it)
       '/booking/tok123', '/review/tok123', '/account', // a paid class booking, an emailed review link, their account
+      '/pass/7.0123456789abcdef0123456789abcdef', '/classes/passes/thanks/7.0123456789abcdef0123456789abcdef', '/classes/passes/lost', // a class pass already bought
       '/builder/home', // the owner's page editor
       '/_next/static/chunks/main.js', '/brand/logo.svg', '/placeholders/a.png',
       '/favicon.ico', '/robots.txt', '/sitemap.xml',
@@ -48,7 +49,7 @@ describe('which requests ask publiSH first', () => {
   });
 
   it('a site without BILLING = "live" never asks, whatever it is', () => {
-    for (const env of [{ SITE: '3d4u' }, { SITE: '3d4u', BILLING: '' }, { SITE: '3d4u', BILLING: 'on' }, { SITE: '3d4u', BILLING: 'LIVE' }]) {
+    for (const env of [{ SITE: '4u3d' }, { SITE: '4u3d', BILLING: '' }, { SITE: '4u3d', BILLING: 'on' }, { SITE: '4u3d', BILLING: 'LIVE' }]) {
       expect(pauseKind(env, '/'), JSON.stringify(env)).toBeNull();
     }
   });
@@ -72,18 +73,22 @@ const STAYS_OPEN = [
   'admin', 'builder', 'login', 'forgot-password', 'reset-password', // the owner
   'api', // machines (Stripe webhook, owner handoff, images, health)
   'orders', 'booking', 'review', 'account', // buyers who already paid
+  'pass', // a class pass already bought: the holder's page
   'privacy', // the policy's address (a Live Meta app needs it to answer)
 ];
 const PAUSED_PAGES = [
-  'accessibility', 'cart', 'classes', 'custom', 'maker', 'menus', 'piece', 'returns', 'shipping', 'signup', 'terms',
+  'accessibility', 'cart', 'classes', 'contact', 'custom', 'maker', 'menus', 'piece', 'product', 'products', 'returns', 'shipping', 'signup', 'terms',
   'offline', // the Go Live notice: the paused notice replaces it
   'p', // a private product link with a buy button: public face
   'demo', // publiSH's own template demos; not on a customer's site
   'join', // publiSH's invite-only intake: a 404 on every customer's site
+  'makers', // publiSH's makers directory; on a customer's site, the owner's own /makers page if they made one
   '[slug]', // the owner's built pages
+  'feeds', // the product feeds (/feeds/google.xml): the products for sale, a public face
+  'quote', // a quote's pay page (lib/quotes.ts): a checkout, paused like /checkout
 ];
 // Only part of these stays open: /checkout/success/ (the page after paying) but not the checkout itself.
-const SPLIT = { checkout: { open: '/checkout/success/abc', paused: '/checkout' } };
+const SPLIT = { checkout: { open: '/checkout/success/abc', paused: '/checkout' }, 'gift-cards': { open: '/gift-cards/balance', paused: '/gift-cards' } };
 
 describe('every route in app/ has been decided', () => {
   const NOT_ROUTES = /^(layout|loading|error|not-found|global-error|template|default)\.(tsx|ts|js)$|\.css$/;
@@ -145,14 +150,14 @@ describe('the notice', () => {
 describe('a failed status check is not silent', () => {
   it('says so in the logs, without anything secret, and still leaves the site up', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await trialState({}, '3d4u', (async () => { throw Object.assign(new Error('boom https://secret.example'), { name: 'TimeoutError' }); }) as typeof fetch)).toBe('open');
+    expect(await trialState({}, '4u3d', (async () => { throw Object.assign(new Error('boom https://secret.example'), { name: 'TimeoutError' }); }) as typeof fetch)).toBe('open');
     expect(log).toHaveBeenLastCalledWith(expect.stringContaining('[pause]'), 'TimeoutError');
-    expect(await trialState({}, '3d4u', (async () => new Response('x', { status: 503 })) as typeof fetch)).toBe('open');
+    expect(await trialState({}, '4u3d', (async () => new Response('x', { status: 503 })) as typeof fetch)).toBe('open');
     expect(log).toHaveBeenLastCalledWith(expect.stringContaining('[pause]'), 503);
     expect(JSON.stringify(log.mock.calls)).not.toContain('secret.example');
     // A good answer logs nothing.
     log.mockClear();
-    expect(await trialState({}, '3d4u', (async () => Response.json({ state: 'paused' })) as typeof fetch)).toBe('paused');
+    expect(await trialState({}, '4u3d', (async () => Response.json({ state: 'paused' })) as typeof fetch)).toBe('paused');
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
   });
@@ -181,6 +186,7 @@ describe('the real Worker', () => {
   it('serves the site when publiSH says open, and asks about the right site', async () => {
     const res = await go('/menus');
     expect(await res.text()).toBe('app');
+    // 4U3D asks with its stable key (lib/sites.ts stableKey), which a publiSH on older code still knows.
     expect(asked).toEqual(['https://publish.lefthanddev.com/api/publish/trial-status?site=3d4u']);
   });
 

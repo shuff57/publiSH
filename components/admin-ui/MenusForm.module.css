@@ -1,6 +1,11 @@
 .rows { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
 .rows legend { margin-bottom: 8px; }
-.row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center; background: var(--bg); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
+/* Each link: its words and tools on one line, then where it goes (the picker) on its own line under them. */
+.row > .grip { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+.row > .words { grid-column: 2; grid-row: 1; }
+.row > .tools { grid-column: 3; grid-row: 1; }
+.row > .pick { grid-column: 2 / -1; grid-row: 2; min-width: 0; }
 .row[data-dragging] { position: relative; z-index: 2; box-shadow: 0 8px 24px var(--shadow, rgba(0, 0, 0, 0.35)); }
 .grip { width: 28px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; color: var(--text-subtle); background: none; cursor: grab; touch-action: none; }
 .grip:active { cursor: grabbing; }
@@ -8,13 +13,49 @@
 .tools { display: flex; gap: 4px; }
 .save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 @media (max-width: 600px) {
-  .row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-  .tools { grid-column: 1 / -1; justify-content: flex-end; }
+  .row { grid-template-columns: auto minmax(0, 1fr); }
+  .row > .grip { grid-row: 1 / span 3; }
+  .row > .tools { grid-column: 2; grid-row: 3; justify-content: flex-end; }
 }
 
-/* The page editor's narrow Menus panel: each link's two boxes one above the other. */
+/* The page editor's narrow Menus panel: the words, the picker and the tools one above the other. */
 .compact { display: grid; gap: 18px; }
-.compact .row { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.compact .grip { grid-row: span 3; align-self: start; }
-.compact .tools { justify-content: flex-end; }
+.compact .row { grid-template-columns: auto minmax(0, 1fr); }
+.compact .row > .grip { grid-row: 1 / span 3; }
+.compact .row > .tools { grid-column: 2; grid-row: 3; justify-content: flex-end; }
 .compact .save { position: sticky; bottom: -16px; padding: 12px 0; background: var(--bg); justify-content: space-between; }
+
+.tools { align-items: center; }
+.tools .showOn { width: auto; min-width: 0; font-size: 12px; padding: 4px 22px 4px 6px; }
+/* Too narrow beside the other tools in the editor's panel: the "shows on" choice gets its own line above them. */
+.compact .tools { flex-wrap: wrap; }
+.compact .tools .showOn { order: -1; flex: 1 0 100%; width: 100%; }
+.asButton { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+.fieldRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+/* A note's link (the picker) gets its own line under its label and words. */
+.fieldRow .fieldHref { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+.inline { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.inline input[type='number'] { width: 5.5em; }
+.optional { font-weight: 400; text-transform: none; letter-spacing: normal; color: var(--text-subtle); }
+@media (max-width: 480px) {
+  .row { grid-template-columns: auto minmax(0, 1fr); }
+  .grip { grid-row: span 2; }
+  .tools, .compact .tools { flex-wrap: wrap; }
+  .fieldRow { grid-template-columns: minmax(0, 1fr); }
+}
+.recoveryLock { min-width: 0; padding: 0; margin: 0; border: 0; }
+
+/* The page editor's panel already has this heading. */
+:global([data-designer]) .logoTitle { display:none; }
+:global([data-designer]) .logo { display:grid; gap:16px; font:400 16px/1.45 var(--font-ui); }
+:global([data-designer]) .logo > p { margin:0; }
+.logo > .logoSaid { font-size:16px; line-height:1.45; font-weight:600; }
+.logo > .logoSaid:empty { display:none; }
+.logoSaid svg { display:inline; margin-right:6px; vertical-align:-4px; }
+/* The picture, its size and the name: three choices, so there is room between them. */
+.logoSize { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; padding:0; border:0; }
+.logoSize legend { margin-bottom:8px; }
+.logoSize button { min-height:48px; padding-inline:6px; }
+.logoSize button[aria-pressed=true] { border-color:var(--accent-hover); outline:2px solid var(--accent-hover); font-weight:650; }
+.logoName { display:flex; align-items:center; gap:12px; min-height:48px; font:500 17px/1.35 var(--font-ui); cursor:pointer; }
+.logoName input { flex:none; width:24px; height:24px; accent-color:var(--accent); }

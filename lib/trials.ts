@@ -1,3 +1,4 @@
+import { siteStatement } from './site-key-db';
 // The owner's ledger of hosted sites (migration 0063, shown on publiSH's /admin): who each site is for,
 // whether their free two months are running, and whether they pay. Pure rules first (dates, wording),
 // then the few D1 reads and writes. Showcase Worker only; no passwords or tokens are kept here.
@@ -5,6 +6,8 @@ import { clearPreviewLogin } from './preview-login';
 import { LAPSE_GRACE_DAYS, lapseOf } from '@/lib/billing';
 import { previewEmail } from '@/lib/preview';
 import { cleanEmail } from '@/lib/owner-input';
+import { daysLeft } from './hosted-stage';
+import { resolveSiteKey } from './sites';
 
 export const STATUSES = ['preview', 'trial', 'paused', 'customer', 'taken_down'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -15,7 +18,6 @@ export type Plan = (typeof PLANS)[number];
 export const TRIAL_MONTHS = 2;
 /** Days left at which the owner is told to send a reminder (about day 45 and day 55 of 60). */
 export const REMIND_AT = [15, 5] as const;
-const DAY = 86_400_000;
 
 export interface HostedSite {
   key: string;
@@ -35,6 +37,10 @@ export interface HostedSite {
   pausedAt: string | null;
   /** When (Stripe's clock) the last billing event applied to this site happened: older ones that arrive late are ignored. Migration 0066. */
   billingEventAt: string | null;
+  /** When the hosting plan's current period ends, its interval, and whether it is set to end then instead of renewing (migration 0134; filled by lib/billing-events.ts). Null/false until the next Stripe event says. */
+  currentPeriodEnd: string | null;
+  billingInterval: 'month' | 'year' | null;
+  cancelAtPeriodEnd: boolean;
   /** "Mark as sent" (migration 0073): when the owner last said they sent the card's message, and which one (`Stage.sentKey`). */
   messageSentAt: string | null;
   messageSentKind: string;
@@ -51,12 +57,11 @@ export function addMonths(from: Date, n: number): Date {
   return d;
 }
 
-/** Whole days until `endsAt` (rounded up: the last day counts as 0 left only once it has passed). */
-export function daysLeft(endsAt: string, now: Date): number {
-  return Math.ceil((new Date(endsAt).getTime() - now.getTime()) / DAY);
-}
+export { daysLeft } from './hosted-stage';
 
 export const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+/** longDate without the year: "January 12". */
+export const monthDay = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 export type Tone = 'quiet' | 'ok' | 'warn' | 'alert';
 export interface Stage {
@@ -125,6 +130,16 @@ function stageOnly(s: HostedSite, now: Date): Stage {
       message: null,
     };
   }
+  // A cancelled subscription is its own state (decided 2026-12-13): the site is paused and nothing is deleted,
+  // but it is not an unpaid bill. No non-payment wording, no hold, and nothing for the daily check to do.
+  if (s.billing === 'canceled' && s.status === 'paused') {
+    return {
+      label: 'Cancelled, nothing deleted',
+      next: `They ended their subscription, so the site is paused. Nothing is deleted. It comes back when they subscribe again, or press Make it live if they pay another way.${CUSTOMER_SITE_NOTE}`,
+      tone: 'quiet',
+      message: null,
+    };
+  }
   switch (s.status) {
     case 'preview':
       return { label: 'Preview, not sent', next: 'When you send it, start the free trial.', tone: 'quiet', message: 'invite' };
@@ -159,6 +174,8 @@ export interface MessageInput {
   endsAt: string | null;
   /** Only the setup note reads it: a shop plan also covers hooking up the shop. */
   plan?: Plan;
+  /** The card's status. A preview's invite is worded for a site that is not live yet: its two months have not started. */
+  status?: Status;
   /** The first failed payment, for the payment reminder's date. */
   pastDueSince?: string | null;
   /** The hosting terms page, only when it is public (lib/hosting-terms.ts termsPublic): the setup note then links it. */
@@ -221,6 +238,16 @@ export function messageFor(kind: MessageKind, m: MessageInput): string {
       'If you’d like to keep going, just say so and I’ll switch it back on and we’ll finish it together.',
     ].join('\n');
   }
+  if (m.status === 'preview') {
+    // Still a preview: the trial has not started, so this says only what is true now (and is just as true after the trial starts).
+    return [
+      `Hi! Your ${m.siteName} site is ready to look at. It’s free to try for two months, and the two months start when I switch your trial on. I’ll tell you the date.`,
+      '',
+      'You can change the words and photos yourself with the login below. The trial is limited on purpose: it’s there to see whether you like it and whether people find it. If you do, we’ll make it fully yours and set up your domain and email.',
+      '',
+      loginBlock(m),
+    ].join('\n');
+  }
   return [
     `Hi! Your ${m.siteName} site is ready to look at. It’s live and free for two months${until ? `, until ${until}` : ''}.`,
     '',
@@ -251,13 +278,17 @@ interface Row {
   past_due_since?: string | null;
   paused_at?: string | null;
   billing_event_at?: string | null;
+  // Added by migration 0134: undefined until it is applied, which reads as "no renewal date known".
+  current_period_end?: string | null;
+  billing_interval?: string | null;
+  cancel_at_period_end?: number | null;
   // Added by migration 0073: undefined until it is applied, which reads as "not marked sent".
   message_sent_at?: string | null;
   message_sent_kind?: string | null;
 }
 
 const fromRow = (r: Row): HostedSite => ({
-  key: r.site_key,
+  key: resolveSiteKey(r.site_key),
   client: r.client,
   editorEmail: r.editor_email,
   status: r.status,
@@ -272,6 +303,9 @@ const fromRow = (r: Row): HostedSite => ({
   pastDueSince: r.past_due_since ?? null,
   pausedAt: r.paused_at ?? null,
   billingEventAt: r.billing_event_at ?? null,
+  currentPeriodEnd: r.current_period_end ?? null,
+  billingInterval: r.billing_interval === 'month' || r.billing_interval === 'year' ? r.billing_interval : null,
+  cancelAtPeriodEnd: r.cancel_at_period_end === 1,
   messageSentAt: r.message_sent_at ?? null,
   messageSentKind: r.message_sent_kind ?? '',
 });
@@ -291,7 +325,13 @@ export async function readLedger(db: Db): Promise<Map<string, HostedSite>> {
  */
 export async function readLedgerStrict(db: Db): Promise<Map<string, HostedSite>> {
   const { results } = await db.prepare('SELECT * FROM hosted_sites').bind().all<Row>();
-  return new Map(results.map((r) => [r.site_key, fromRow(r)]));
+  const out = new Map<string, HostedSite>();
+  for (const row of results) {
+    const site = fromRow(row);
+    if (out.has(site.key)) throw new Error('Conflicting hosted_sites keys: 3d4u and 4u3d');
+    out.set(site.key, site);
+  }
+  return out;
 }
 
 /** A site with no row yet. */
@@ -311,6 +351,9 @@ export const blankSite = (key: string): HostedSite => ({
   pastDueSince: null,
   pausedAt: null,
   billingEventAt: null,
+  currentPeriodEnd: null,
+  billingInterval: null,
+  cancelAtPeriodEnd: false,
   messageSentAt: null,
   messageSentKind: '',
 });
@@ -341,18 +384,16 @@ export function readFields(form: FormData): SaveFields | null {
 /** Applies one owner action. `start` (re)starts the two months from `now`; the others change the status only. */
 export async function applyAction(db: Db, key: string, action: TrialAction, fields: SaveFields | null, now: Date = new Date()): Promise<void> {
   if (action === 'sent') return markSent(db, key, now);
-  await db.prepare('INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?)').bind(key).run();
+  await siteStatement(db, 'INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?site)', key).run();
   const stamp = now.toISOString();
   if (action === 'track') return;
   if (action === 'preview') {
     // Back to a preview: hidden from search again, the two months' dates kept for the record.
-    await db.prepare("UPDATE hosted_sites SET status = 'preview', updated_at = ? WHERE site_key = ?").bind(stamp, key).run();
+    await siteStatement(db, "UPDATE hosted_sites SET status = 'preview', updated_at = ? WHERE site_key = ?site", stamp, key).run();
     return;
   }
   if (action === 'start') {
-    await db
-      .prepare("UPDATE hosted_sites SET status = 'trial', trial_started_at = ?, trial_ends_at = ?, updated_at = ? WHERE site_key = ?")
-      .bind(stamp, addMonths(now, TRIAL_MONTHS).toISOString(), stamp, key)
+    await siteStatement(db, "UPDATE hosted_sites SET status = 'trial', trial_started_at = ?, trial_ends_at = ?, updated_at = ? WHERE site_key = ?site", stamp, addMonths(now, TRIAL_MONTHS).toISOString(), stamp, key)
       .run();
   } else if (action === 'pause' || action === 'takedown' || action === 'customer') {
     const status: Status = action === 'pause' ? 'paused' : action === 'takedown' ? 'taken_down' : 'customer';
@@ -363,9 +404,9 @@ export async function applyAction(db: Db, key: string, action: TrialAction, fiel
       // Pausing a customer whose payment failed is how the 14 days end: note when, so the hold before a
       // take-down is counted and a payment that arrives later brings the site back (lib/billing.ts). Read
       // first, and only then name the newer column, so this still works before migration 0065.
-      const cur = await db.prepare('SELECT * FROM hosted_sites WHERE site_key = ?').bind(key).first<Row>();
+      const cur = await siteStatement(db, 'SELECT * FROM hosted_sites WHERE site_key = ?site', key).first<Row>();
       if (cur?.status === 'customer' && cur.billing === 'past_due') {
-        await db.prepare("UPDATE hosted_sites SET status = 'paused', paused_at = ?, updated_at = ? WHERE site_key = ?").bind(stamp, stamp, key).run();
+        await siteStatement(db, "UPDATE hosted_sites SET status = 'paused', paused_at = ?, updated_at = ? WHERE site_key = ?site", stamp, stamp, key).run();
         return;
       }
     }
@@ -373,17 +414,21 @@ export async function applyAction(db: Db, key: string, action: TrialAction, fiel
       // Switching a lapsed customer back on by hand gives them a fresh grace. Left alone, their old failed-payment
       // date would still be more than 14 days back, and the daily check (lib/billing-lapse.ts) would pause the
       // site again overnight, with no word to anyone. Same read-first care as the pause above.
-      const cur = await db.prepare('SELECT * FROM hosted_sites WHERE site_key = ?').bind(key).first<Row>();
+      const cur = await siteStatement(db, 'SELECT * FROM hosted_sites WHERE site_key = ?site', key).first<Row>();
       if (cur?.billing === 'past_due') {
-        await db.prepare("UPDATE hosted_sites SET status = 'customer', past_due_since = ?, paused_at = NULL, updated_at = ? WHERE site_key = ?").bind(stamp, stamp, key).run();
+        await siteStatement(db, "UPDATE hosted_sites SET status = 'customer', past_due_since = ?, paused_at = NULL, updated_at = ? WHERE site_key = ?site", stamp, stamp, key).run();
+        return;
+      }
+      // A cancelled site made live by hand: billing stays 'canceled' (there is no subscription to bill), but the date its
+      // pause began has to go, or the row says it is both a customer and paused since a cancellation.
+      if (cur?.billing === 'canceled') {
+        await siteStatement(db, "UPDATE hosted_sites SET status = 'customer', paused_at = NULL, updated_at = ? WHERE site_key = ?site", stamp, key).run();
         return;
       }
     }
-    await db.prepare('UPDATE hosted_sites SET status = ?, updated_at = ? WHERE site_key = ?').bind(status, stamp, key).run();
+    await siteStatement(db, 'UPDATE hosted_sites SET status = ?, updated_at = ? WHERE site_key = ?site', status, stamp, key).run();
   } else if (action === 'save' && fields) {
-    await db
-      .prepare('UPDATE hosted_sites SET client = ?, editor_email = ?, plan = ?, setup_paid = ?, notes = ?, updated_at = ? WHERE site_key = ?')
-      .bind(fields.client, fields.editorEmail, fields.plan, fields.setupPaid ? 1 : 0, fields.notes, stamp, key)
+    await siteStatement(db, 'UPDATE hosted_sites SET client = ?, editor_email = ?, plan = ?, setup_paid = ?, notes = ?, updated_at = ? WHERE site_key = ?site', fields.client, fields.editorEmail, fields.plan, fields.setupPaid ? 1 : 0, fields.notes, stamp, key)
       .run();
   }
 }
@@ -395,42 +440,15 @@ export async function applyAction(db: Db, key: string, action: TrialAction, fiel
  * with nothing to send, is refused (it throws) and nothing changes.
  */
 async function markSent(db: Db, key: string, now: Date): Promise<void> {
-  const cur = await db.prepare('SELECT * FROM hosted_sites WHERE site_key = ?').bind(key).first<Row>();
+  const cur = await siteStatement(db, 'SELECT * FROM hosted_sites WHERE site_key = ?site', key).first<Row>();
   if (!cur) throw new Error('not tracked');
   const sentKey = stageOf(fromRow(cur), now).sentKey;
   if (!sentKey) throw new Error('nothing to send');
   const stamp = now.toISOString();
-  await db.prepare('UPDATE hosted_sites SET message_sent_at = ?, message_sent_kind = ?, updated_at = ? WHERE site_key = ?').bind(stamp, sentKey, stamp, key).run();
+  await siteStatement(db, 'UPDATE hosted_sites SET message_sent_at = ?, message_sent_kind = ?, updated_at = ? WHERE site_key = ?site', stamp, sentKey, stamp, key).run();
 }
 
 // --- what the site itself does ---------------------------------------------------------------------
 
-/** What a trial site shows: its pages, or a "this preview has ended" page (503 either way: it can come back). */
-export type SiteState = 'open' | 'paused' | 'down';
-
-/**
- * The state a site should be in right now. A trial whose last day has passed is paused with no click
- * (the owner is still reminded and decides what next); paused and taken down stay until the owner
- * restarts the two months or marks them a customer. A site with no row, a preview not yet sent, and a
- * customer are open. Nothing is deleted in any state.
- */
-export function siteState(s: HostedSite | null | undefined, now: Date = new Date()): SiteState {
-  if (!s) return 'open';
-  if (s.status === 'taken_down') return 'down';
-  if (s.status === 'paused') return 'paused';
-  if (s.status === 'trial' && s.trialEndsAt && daysLeft(s.trialEndsAt, now) < 0) return 'paused';
-  return 'open';
-}
-
-/**
- * The stage a site whose stage comes from the board shows (lib/site-stage.ts): preview, trial, or live for a
- * customer. A paused or taken-down site keeps the stage it was paused in (a customer's is live, so only its
- * public pages wait); the pause itself is siteState's. null: no row, so the site keeps what it has.
- */
-export function stageFor(s: HostedSite | null | undefined): 'preview' | 'trial' | 'live' | null {
-  if (!s) return null;
-  if (s.status === 'preview') return 'preview';
-  if (s.status === 'trial') return 'trial';
-  if (s.status === 'customer') return 'live';
-  return s.billing || s.stripeSubscriptionId ? 'live' : 'trial';
-}
+// The site's state and stage, and daysLeft, live in lib/hosted-stage.ts (the cron reads them too).
+export { siteState, stageFor, type SiteState } from './hosted-stage';

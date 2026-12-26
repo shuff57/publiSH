@@ -4,7 +4,9 @@
 //   2. When the order is paid, the calculation becomes a tax transaction (what Stripe's tax reports use).
 //   3. A refund reverses that transaction (in full, or the refunded amount).
 // Shipping is sent separately so Stripe applies each state's rule for it (California: not taxed).
-import { getStripeEnv } from './stripe';
+import { fetchStripeShop, getStripeEnv, stripeShopHeaders } from './stripe';
+import { site } from './site';
+import { stableSiteKey } from './sites';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 /** General tangible goods. */
@@ -57,17 +59,17 @@ export const pickupAddressComplete = (a: TaxAddress) => Boolean(a.line1 && a.cit
 
 type Params = Record<string, string | number>;
 
-async function stripe(path: string, method: 'GET' | 'POST', params?: Params, idempotencyKey?: string): Promise<Record<string, unknown>> {
-  const { secretKey } = getStripeEnv();
+async function stripe(path: string, method: 'GET' | 'POST', params?: Params, idempotencyKey?: string, key?: string | null): Promise<Record<string, unknown>> {
+  const secretKey = key || getStripeEnv().secretKey;
   if (!secretKey) throw new Error('STRIPE_SECRET_KEY not configured');
-  const headers: Record<string, string> = { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': '2025-02-24.acacia' };
+  const headers = await stripeShopHeaders(secretKey);
   let body: string | undefined;
   if (params) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     body = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
   }
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  const res = await fetch(`${STRIPE_API}${path}`, { method, headers, body });
+  if (idempotencyKey || (method === 'POST' && (headers['Stripe-Account'] || headers['x-publish-stripe-transport']))) headers['Idempotency-Key'] = idempotencyKey ?? crypto.randomUUID();
+  const res = await fetchStripeShop(`${STRIPE_API}${path}`, { method, headers, body });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const message = ((json.error as { message?: string } | undefined)?.message ?? `HTTP ${res.status}`).slice(0, 300);
@@ -88,6 +90,8 @@ export interface TaxLine {
 export interface TaxQuote {
   taxCents: number;
   calculationId: string;
+  /** The part of taxCents on the shipping (Stripe's shipping_cost.amount_tax); 0 where shipping isn't taxed. */
+  shippingTaxCents?: number;
 }
 
 /** Ask Stripe Tax for the tax on these lines and this shipping, delivered to (or picked up at) `address`. */
@@ -104,7 +108,10 @@ export async function calculateTax(lines: TaxLine[], shippingCents: number, addr
     'shipping_cost[tax_code]': SHIPPING_TAX_CODE,
   };
   if (address.line2) p['customer_details[address][line2]'] = address.line2;
-  lines.forEach((l, i) => {
+  // Stripe asks for positive amounts. A line a discount made free (buy X get 1's free piece) carries no tax: left out.
+  // (If every line is 0, they go as before: that is a code's case, unchanged here.)
+  const paid = lines.filter((l) => l.amountCents > 0);
+  (paid.length ? paid : lines).forEach((l, i) => {
     p[`line_items[${i}][amount]`] = l.amountCents;
     // Stripe wants each reference unique within a calculation.
     p[`line_items[${i}][reference]`] = `${l.reference}-${i}`;
@@ -112,7 +119,8 @@ export async function calculateTax(lines: TaxLine[], shippingCents: number, addr
     p[`line_items[${i}][tax_behavior]`] = 'exclusive';
   });
   const c = await stripe('/tax/calculations', 'POST', p);
-  return { taxCents: Number(c.tax_amount_exclusive ?? 0), calculationId: String(c.id) };
+  const ship = c.shipping_cost as { amount_tax?: unknown } | null | undefined;
+  return { taxCents: Number(c.tax_amount_exclusive ?? 0), calculationId: String(c.id), shippingTaxCents: Math.max(0, Number(ship?.amount_tax ?? 0) || 0) };
 }
 
 /** Classes (looked up in Stripe's tax codes, 2026-12-08): "Training", and "Training Services - Live Virtual". */
@@ -131,13 +139,49 @@ export async function reverseBookingTax(transactionId: string, bookingId: number
   return String(r.id);
 }
 
-/** Record a paid order's calculation as a tax transaction. Idempotent per order. */
-export async function recordTaxTransaction(calculationId: string, orderId: number): Promise<string> {
+/**
+ * Record a paid class pass's calculation as a tax transaction (lib/class-passes.ts). Idempotent per site and pass: sites
+ * can share a Stripe account (the sandbox), so the site is in the key and the reference: its stable key (lib/sites.ts
+ * stableKey), so a renamed site's retries still match what Stripe already has.
+ */
+export async function recordPassTax(calculationId: string, passId: number, secretKey?: string | null): Promise<string> {
+  const t = await stripe(
+    '/tax/transactions/create_from_calculation',
+    'POST',
+    { calculation: calculationId, reference: `${stableSiteKey(site().key)}-class-pass-${passId}`, 'metadata[class_pass_id]': String(passId) },
+    `tax-tx-${stableSiteKey(site().key)}-class-pass-${passId}`,
+    secretKey
+  );
+  return String(t.id);
+}
+
+/**
+ * Reverse `refundCents` (tax included; Stripe spreads it) of a class pass's tax, bringing its reversals up to `upToCents`
+ * refunded in all. Partial, so a pass refunded in parts adds up. Idempotent per pass and refunded total: whichever path
+ * records a refund (the refund itself, the webhook, the daily job) asks the same, once.
+ */
+export async function reversePassTax(transactionId: string, passId: number, refundCents: number, upToCents: number, secretKey?: string | null): Promise<string> {
+  const r = await stripe(
+    '/tax/transactions/create_reversal',
+    'POST',
+    { original_transaction: transactionId, reference: `${stableSiteKey(site().key)}-class-pass-${passId}-refund-to-${upToCents}`, mode: 'partial', flat_amount: -Math.abs(Math.round(refundCents)) },
+    `tax-rev-${stableSiteKey(site().key)}-class-pass-${passId}-to-${upToCents}`,
+    secretKey
+  );
+  return String(r.id);
+}
+
+/**
+ * Record a paid order's calculation as a tax transaction. Idempotent per order. The `3d4u-order-` prefix stays after the
+ * site's rename to 4u3d: Stripe already holds these references for past orders and their refunds.
+ */
+export async function recordTaxTransaction(calculationId: string, orderId: number, secretKey?: string | null): Promise<string> {
   const t = await stripe(
     '/tax/transactions/create_from_calculation',
     'POST',
     { calculation: calculationId, reference: `3d4u-order-${orderId}`, 'metadata[order_id]': String(orderId) },
-    `tax-tx-${orderId}`
+    `tax-tx-${orderId}`,
+    secretKey
   );
   return String(t.id);
 }
@@ -147,7 +191,8 @@ export async function reverseTaxTransaction(
   transactionId: string,
   orderId: number,
   refund: { full: true } | { full: false; refundCents: number },
-  refundKey: string
+  refundKey: string,
+  secretKey?: string | null
 ): Promise<string> {
   const p: Params = { original_transaction: transactionId, reference: `3d4u-order-${orderId}-refund-${refundKey}` };
   if (refund.full) p.mode = 'full';
@@ -155,7 +200,7 @@ export async function reverseTaxTransaction(
     p.mode = 'partial';
     p.flat_amount = -Math.abs(Math.round(refund.refundCents));
   }
-  const r = await stripe('/tax/transactions/create_reversal', 'POST', p, `tax-rev-${orderId}-${refundKey}`);
+  const r = await stripe('/tax/transactions/create_reversal', 'POST', p, `tax-rev-${orderId}-${refundKey}`, secretKey);
   return String(r.id);
 }
 
@@ -181,12 +226,20 @@ export async function stripeTaxProblems(): Promise<string[]> {
  * Stripe spreads it across the lines). Always partial, so several partial refunds add up to the whole.
  * Best effort: a failure is logged and never undoes the refund. No transaction (tax was off) = nothing.
  */
-export async function reverseTaxForRefund(db: D1Database, orderId: number, refundedNowCents: number, refundedTotalCents: number): Promise<void> {
+export async function reverseTaxForRefund(
+  db: D1Database,
+  orderId: number,
+  refundedNowCents: number,
+  refundedTotalCents: number,
+  secretKey?: string | null,
+  /** Its own key (the first-order refund's 'first-order'); otherwise the refunded total, as the admin refund keys it. */
+  refundKey?: string
+): Promise<void> {
   if (refundedNowCents <= 0) return;
   try {
     const row = await db.prepare('SELECT tax_transaction_id FROM orders WHERE id = ?').bind(orderId).first<{ tax_transaction_id: string | null }>();
     if (!row?.tax_transaction_id) return;
-    await reverseTaxTransaction(row.tax_transaction_id, orderId, { full: false, refundCents: refundedNowCents }, String(refundedTotalCents));
+    await reverseTaxTransaction(row.tax_transaction_id, orderId, { full: false, refundCents: refundedNowCents }, refundKey ?? String(refundedTotalCents), secretKey);
   } catch (err) {
     console.error('[tax] reversal failed', { orderId, err: err instanceof Error ? err.message : err });
   }

@@ -19,7 +19,7 @@ beforeEach(() => {
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   session = { user: { role: 'admin' } };
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 
 describe('the page list', () => {
@@ -35,7 +35,7 @@ describe('the page list', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as { siteName: string; key: string; paths: string[] };
-    expect(body).toMatchObject({ key: '3d4u', siteName: '4U3D' });
+    expect(body).toMatchObject({ key: '4u3d', siteName: '4U3D' });
     expect(body.paths).toEqual(expect.arrayContaining(['/', '/maker', '/menus', '/custom']));
     // The copy itself leaves the policy pages out.
     const { paths, leftOut } = exportPaths(body.paths);

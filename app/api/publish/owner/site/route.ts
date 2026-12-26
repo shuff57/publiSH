@@ -1,5 +1,5 @@
 import { currentOwner, sameOrigin } from '@/lib/publish-owner';
-import { SITES } from '@/lib/sites';
+import { resolveSiteKey, SITES } from '@/lib/sites';
 import { isSafeSiteKey } from '@/lib/site-config';
 import { trackProvisionedSite } from '@/lib/join';
 import { getD1 } from '@/lib/db';
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const owner = await currentOwner(req.headers.get('cookie'));
   if (!owner) return back(origin, '?error=signed_out');
   const form = await req.formData().catch(() => null);
-  const key = String(form?.get('site') ?? '').trim();
+  const key = resolveSiteKey(String(form?.get('site') ?? '').trim());
   if (!form || !isSafeSiteKey(key) || Object.prototype.hasOwnProperty.call(SITES, key)) return back(origin, '?error=add_failed');
   try {
     await trackProvisionedSite(getD1(), key, String(form.get('name') ?? ''));

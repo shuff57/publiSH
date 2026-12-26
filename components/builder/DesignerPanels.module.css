@@ -1,0 +1,116 @@
+/* What the page editor's panels hold: the section pictures, the list of sections, one section's settings and Publish. */
+.panelHead { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 10px 0 6px; background: var(--bg); }
+.panelHead h2 { margin: 0; min-width: 0; font: 650 22px/1.25 var(--font-ui); color: var(--text-strong); }
+.done { flex: none; width: 48px; height: 48px; display: grid; place-items: center; margin-right: -10px; padding: 0; color: var(--text-strong); background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.done:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
+.help { margin: 0 0 12px; font: 400 16px/1.45 var(--font-ui); color: var(--text-muted); }
+.wideButton {
+  width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 8px 14px;
+  font: 600 16px/1.25 var(--font-ui); color: var(--text-strong); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer;
+}
+.wideButton:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
+:is(.done, .wideButton, .tile, .grip, .rowName, .arrow, .tools button, .main, .second, .quiet, .close, .warn button):focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+
+/* ── Add a section ── */
+.picker { display: grid; gap: 14px; }
+.where { margin: 0; padding: 10px 12px; font: 600 16px/1.35 var(--font-ui); color: var(--text-strong); background: color-mix(in srgb, #713ce0 10%, var(--bg)); border-left: 4px solid #713ce0; border-radius: 0 10px 10px 0; }
+.search { display: flex; align-items: center; gap: 8px; padding-left: 12px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 12px; background: var(--bg); color: var(--text-muted); }
+.search:focus-within { outline: 3px solid var(--accent-hover); outline-offset: 1px; }
+.search input { flex: 1; min-width: 0; min-height: 48px; font: 400 16px var(--font-ui); color: var(--text-strong); background: none; border: 0; outline: 0; }
+.pickerGroup h3 { margin: 6px 0 10px; font: 650 17px var(--font-ui); color: var(--text-strong); }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile {
+  width: 100%; height: 100%; display: grid; align-content: start; padding: 0 0 10px; text-align: center; overflow: hidden;
+  font: 600 15px/1.25 var(--font-ui); color: var(--text-strong); background: var(--bg-secondary); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer;
+}
+.tile strong { padding: 9px 6px 0; font-weight: 600; overflow-wrap: anywhere; }
+.tile small { padding: 2px 6px 0; font: 400 13px var(--font-ui); color: var(--text-muted); }
+.tile:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+.tile:disabled { opacity: 0.55; cursor: default; }
+.tile[data-dragging] { opacity: 0.5; }
+/* A kind's designs, one under another, as big as the panel allows. */
+.designs { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 8px; font: 600 16px var(--font-ui); color: var(--text-strong); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer; }
+.back:hover { border-color: var(--accent); }
+.back:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+.pickerGroup h3:focus { outline: none; }
+
+/* ── Sections ── */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; min-height: 60px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; }
+.row[data-selected] { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+.row[data-dragging] { position: relative; z-index: 2; box-shadow: 0 8px 24px var(--shadow, rgba(0, 0, 0, 0.35)); }
+.grip { flex: none; width: 44px; min-height: 48px; display: grid; place-items: center; color: var(--text-muted); background: none; border: 0; border-radius: 10px; cursor: grab; touch-action: none; }
+.rowName { flex: 1; min-width: 0; display: grid; gap: 2px; align-content: center; min-height: 56px; padding: 6px 4px; text-align: left; color: var(--text-strong); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.rowName strong { font: 600 16px/1.25 var(--font-ui); }
+.rowName small { font: 400 14px/1.3 var(--font-ui); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrow { flex: none; width: 44px; height: 48px; display: grid; place-items: center; color: var(--text-strong); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.arrow:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.arrow:disabled { opacity: 0.3; cursor: default; }
+
+/* ── One section's settings: what to do with the whole section, at the end ── */
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.tools button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px;
+  font: 600 15px/1.2 var(--font-ui); color: var(--text-strong); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer;
+}
+.tools button:hover:not(:disabled) { border-color: var(--accent); }
+.tools button:disabled { opacity: 0.45; cursor: default; }
+.tools button[data-danger] { color: var(--form-error-text, #b42318); }
+.fold { border-top: 1px solid var(--border); }
+.fold > summary { display: flex; align-items: center; min-height: 52px; font: 600 16px var(--font-ui); color: var(--text-strong); cursor: pointer; }
+.fold > div { display: grid; gap: 16px; padding-bottom: 16px; }
+
+/* ── Publish ── */
+.publish {
+  position: relative; margin: auto; width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 28px;
+  font: 400 17px/1.5 var(--font-ui); color: var(--text); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 20px;
+}
+.publish[open] { display: grid; gap: 14px; }
+.publish::backdrop { background: rgba(17, 19, 24, 0.62); }
+.publish h2 { margin: 0; text-wrap: balance; font: 650 25px/1.25 var(--font-ui); color: var(--text-strong); outline: none; }
+.publish p { margin: 0; }
+.publish .small { font-size: 15px; color: var(--text-muted); }
+.publish p a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* What is done, and what comes next: three short lines after Publish. */
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.stages li { position: relative; display: flex; align-items: flex-start; gap: 12px; line-height: 28px; color: var(--text); }
+.stages li > span { flex: none; width: 28px; height: 28px; display: grid; place-items: center; font: 650 15px/1 var(--font-ui); color: var(--accent); border: 2px solid var(--accent); border-radius: 50%; }
+.stages li[data-done] { color: var(--text-strong); font-weight: 600; }
+.stages li[data-done] > span { color: var(--bg); background: var(--accent); }
+.stages li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: -12px; border-left: 2px solid var(--accent); }
+.close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--text-strong); background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.close:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* The big tick stands beside the title, its round edge on the same line as the text under it. */
+.publishHead { display: flex; align-items: center; gap: 10px; }
+.tick { flex: none; margin-left: -4px; color: var(--accent); }
+/* The second is as wide as its words and the first has the rest, so nothing moves when its words change to "Publishing…". */
+.dialogActions { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 8px; }
+.dialogActions > :only-child { grid-column: 1 / -1; }
+.main, .second { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 8px 16px; font: 650 17px/1.2 var(--font-ui); text-align: center; border-radius: 14px; cursor: pointer; }
+.main { color: var(--bg); background: var(--accent); border: 1px solid var(--accent); }
+.open { margin-top: 8px; }
+.main:hover:not(:disabled) { background: var(--accent-hover); color: var(--bg); }
+.main:disabled { opacity: 0.7; cursor: default; }
+/* While it works, the other ways on wait: they stay where they are, so the box does not jump. */
+:is(.second, .quiet):disabled { opacity: 0.45; cursor: default; }
+.second { color: var(--text-strong); background: var(--bg); border: 1px solid var(--field-outline, var(--border-strong)); }
+.quiet { min-height: 44px; padding: 4px 8px; font: 500 15px/1.4 var(--font-ui); color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+.warn { display: grid; gap: 8px; padding: 14px 16px; background: color-mix(in srgb, var(--warn-text, #b7791f) 10%, var(--bg)); border-radius: 14px; }
+.warn > strong { display: flex; align-items: center; gap: 8px; color: var(--text-strong); }
+.warn ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.warn li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 1.4; }
+.warn button { flex: none; min-height: 44px; padding: 0 14px; font: 600 15px var(--font-ui); color: var(--text-strong); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; }
+.error { color: var(--form-error-text, #b42318); }
+@media (max-width: 480px) {
+  .publish { padding: 24px 18px 18px; }
+  .dialogActions { grid-template-columns: 1fr; }
+  .warn li { flex-wrap: wrap; }
+}
+
+/* "Move and resize" is on: what to do, and the way out. */
+.arranging {
+  position: absolute; left: 50%; bottom: 24px; z-index: 19; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 6px 6px 6px 18px;
+  font: 600 16px/1.35 var(--font-ui); color: #fff; background: #50279a; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.arranging button { min-height: 44px; padding: 0 18px; font: 700 16px var(--font-ui); color: #302841; background: #fff; border: 0; border-radius: 10px; cursor: pointer; }

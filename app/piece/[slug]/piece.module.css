@@ -6,18 +6,26 @@
   gap: 8px;
   padding: 10px 0;
   margin-bottom: 20px;
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.2em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.2em);
   text-transform: uppercase;
   color: var(--text-muted);
 }
 .back:hover { color: var(--accent-hover); }
+:where(:global(html:not([data-own-css]))) .back { min-height: 48px; }
+/* Read as the way back it is, like the one over a class. */
+:global(html:not([data-own-css])) .back { font: 500 15px var(--font-ui); letter-spacing: 0; text-transform: none; }
 
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 72px;
   align-items: start;
+}
+
+/* On a computer the whole photo is on the first screen, whatever the height of the window: it gets narrower, never cut. */
+@media (min-width: 961px) {
+  :global(html:not([data-own-css])) .grid { grid-template-columns: clamp(340px, calc((100svh - 220px) * .8), calc((100% - 72px) * .584)) minmax(0, 620px); }
 }
 
 /* ── Gallery ── */
@@ -38,8 +46,8 @@
 
 .course {
   margin: 0 0 12px;
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.24em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.24em);
   text-transform: uppercase;
   color: var(--season-text);
 }
@@ -59,6 +67,19 @@
   font-size: 21px;
   line-height: 1.4;
   color: var(--text-muted);
+}
+
+/* "Made with <partner>": a credit from publiSH's makers market (lib/credits-site.ts). */
+.offers { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.madeWith {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.madeWith a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .buy { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--border); }
@@ -86,8 +107,8 @@
   align-items: baseline;
   padding: 0;
   margin-bottom: 12px;
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.2em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.2em);
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -147,7 +168,7 @@
 .input:focus { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 1px var(--accent-hover); }
 .input[aria-invalid='true'] { border-color: var(--form-error-text); }
 
-.help { margin: 6px 0 0; font-size: 12px; color: var(--text-subtle); }
+.help { margin: 6px 0 0; font-size: max(var(--read-min), 12px); color: var(--text-subtle); }
 .error { margin: 6px 0 0; font-size: 13px; color: var(--form-error-text); }
 
 .actions { display: flex; gap: 12px; margin-top: 32px; }
@@ -188,14 +209,17 @@
   display: flex;
   justify-content: space-between;
   padding: 18px 0;
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.2em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.2em);
   text-transform: uppercase;
   color: var(--text);
 }
 .info summary::-webkit-details-marker { display: none; }
 .info summary::after { content: '+'; font-size: 16px; font-weight: 300; color: var(--accent-hover); }
 .info details[open] summary::after { content: '\2212'; }
+/* The same sign for "there is more" as on the rest of the site. */
+:global(html:not([data-own-css])) .info summary::after { content: ''; flex: none; width: 9px; height: 9px; align-self: center; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:global(html:not([data-own-css])) .info details[open] summary::after { content: ''; margin-top: 4px; transform: rotate(225deg); }
 .info p {
   margin: 0 0 20px;
   font-family: var(--font-display);
@@ -259,8 +283,32 @@
 .review { padding: 22px 0; border-top: 1px solid var(--border); }
 .reviewMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font: 13px var(--font-ui); color: var(--text-muted); }
 .reviewName { color: var(--text-strong); font-weight: 500; }
-.verified { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-hover); }
+.verified { font-size: max(var(--read-min), 11px); letter-spacing: min(var(--track-max), 0.12em); text-transform: uppercase; color: var(--accent-hover); }
+.reviewPhoto { display: block; width: 240px; max-width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; margin-top: 14px; border: 1px solid var(--border); background: var(--bg-secondary); }
 .reviewText { margin: 12px 0 0; font-family: var(--font-display); font-size: 19px; line-height: 1.55; color: var(--text); white-space: pre-line; }
 .reviewHidden { margin: 10px 0 0; font-size: 13px; font-style: italic; color: var(--text-subtle); }
 .reviewReply { margin: 12px 0 0; padding-left: 14px; border-left: 2px solid var(--accent-hover); font-family: var(--font-display); font-size: 17px; color: var(--text-muted); }
-.reviewReply span { font: 500 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-hover); }
+.reviewReply span { font: 500 max(var(--read-min), 11px) var(--font-ui); letter-spacing: min(var(--track-max), 0.14em); text-transform: uppercase; color: var(--accent-hover); }
+
+/* How ordering works, on a site that takes orders by message: as big as the words around it. */
+.orderWays { display: grid; justify-items: start; gap: 12px; margin-top: 24px; }
+.orderOther { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+:where(:global(html:not([data-own-css]))) .orderOther { font-size: 15px; color: var(--text-muted); }
+.orderOther:hover { color: var(--accent-hover); }
+.orderNote { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-muted); }
+/* The choices, and minus and plus: 44px or more, with an edge as clear as the boxes to write in. */
+:global(html:not([data-own-css])) .swatch span[aria-hidden] { width: 44px; height: 44px; }
+:where(:global(html:not([data-own-css]))) .size > span, :where(:global(html:not([data-own-css]))) .qty { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+/* On a phone the photo is a little wide and the gaps are small, so the name, the price and the button show without scrolling. */
+@media (max-width: 600px) {
+  :global(html:not([data-own-css])) .mainImage { --photo-shape: 8 / 7; }
+  :global(html:not([data-own-css])) .page { padding-top: 6px; }
+  :global(html:not([data-own-css])) .back { margin-bottom: 6px; }
+  :global(html:not([data-own-css])) .grid { gap: 20px; }
+  :global(html:not([data-own-css])) .course { margin-bottom: 4px; }
+  :global(html:not([data-own-css])) .title { font-size: 36px; }
+  :global(html:not([data-own-css])) .short { margin-top: 8px; }
+  :global(html:not([data-own-css])) .buy { margin-top: 16px; padding-top: 14px; }
+  :global(html:not([data-own-css])) .orderWays { margin-top: 8px; }
+  :global(html:not([data-own-css])) .orderWays .addBtn { width: 100%; }
+}

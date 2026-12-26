@@ -5,7 +5,7 @@ import { accountRedirect } from '@/lib/auth/landing';
 // and the admin is sent on to the catalog from there.
 describe('where /account sends a visitor', () => {
   it('admins go to the catalog', () => {
-    expect(accountRedirect('admin')).toBe('/admin/pieces');
+    expect(accountRedirect('admin')).toBe('/admin');
   });
   it('customers stay on /account', () => {
     expect(accountRedirect('customer')).toBeNull();

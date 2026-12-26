@@ -11,6 +11,11 @@ export function isAvailable(piece: Piece, menu: Menu | null | undefined): boolea
   return true;
 }
 
+/** Use the same shipping promise in the editor preview and on the product page. */
+export function madeToOrderLine(days: number): string {
+  return `Made when you order. Ships in about ${days} ${days === 1 ? 'day' : 'days'}.`;
+}
+
 /** The stock line shown on the piece page. */
 export function stockLine(piece: Piece, menu: Menu | null | undefined, words?: Pick<ShopWords, 'noLonger'>): string {
   if (menu?.status !== 'current') return words ? words.noLonger(menu?.title ?? '') : `From ${menu?.title ?? 'a past menu'}. No longer available.`;
@@ -19,7 +24,7 @@ export function stockLine(piece: Piece, menu: Menu | null | undefined, words?: P
     case 'limited':
       return s.remaining > 0 ? `Only ${s.total} made. ${s.remaining} remain.` : `All ${s.total} are gone.`;
     case 'made-to-order':
-      return `Made when you order. Ships in about ${s.leadDays} days.`;
+      return madeToOrderLine(s.leadDays);
     case 'in-stock':
       return s.qty > 0 ? 'Ready to ship.' : 'Sold out.';
   }

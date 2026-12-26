@@ -1,0 +1,79 @@
+/* Admin → Settings layout: labelled groups, a jump list, and a save bar that stays in the form column.
+   Own classes only; the shared admin-ui.module.css is left alone. */
+
+.page { display: grid; gap: 32px; max-width: 760px; padding-bottom: 24px; }
+
+.form { display: grid; gap: 32px; }
+
+/* A labelled group of cards: the heading first, then the cards one card-gap apart. */
+.group { display: grid; gap: 20px; scroll-margin-top: 5rem; }
+.groupTitle {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font: 500 12px var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Jump list: plain anchor links, reachable by keyboard. */
+.jump { display: block; }
+.jumpList { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jumpLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+.jumpLink:hover { border-color: var(--accent-hover); }
+.jumpLink:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+
+.salesShare {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.salesShare h3 { font: 600 16px var(--font-ui); color: var(--text-strong); }
+.salesShare p { margin: 10px 0 0; }
+.salesShare summary {
+  margin-top: 6px;
+  padding: 11px 0;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--accent-hover);
+  font-weight: 600;
+  scroll-margin-block: 6rem 10rem;
+}
+.salesShare summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.salesShare details p { margin: 0 0 12px; }
+.salesShare details p:last-child { margin-bottom: 0; }
+
+/* Save bar: sticks to the bottom of the screen while the form is in view, as wide as the cards, button at their
+   right edge. */
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 767px) {
+  .page, .form { gap: 24px; }
+  /* Above the phone tab bar. */
+  .saveBar { bottom: calc(60px + env(safe-area-inset-bottom)); padding: 10px 14px; }
+}

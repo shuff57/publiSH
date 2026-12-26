@@ -2,11 +2,12 @@ import Link from 'next/link';
 import LegalPage from '@/components/LegalPage';
 import { LEGAL } from '@/lib/legal';
 import { menuPrice } from '@/lib/format';
+import { CHARGE_SHOWN, QUOTED_RATE } from '@/lib/policy-blocks';
 
 /** The rate sentence, from the live shipping settings. */
-export function shippingRate(s: { shippingFlat: number; freeShippingOver: number | null }): string {
+export function shippingRate(s: { shippingFlat: number; freeShippingOver: number | null }, quoted = false): string {
   return s.shippingFlat === 0
-    ? 'Shipping is free on every order.'
+    ? quoted ? QUOTED_RATE : 'Shipping is free on every order.'
     : `Shipping is a flat ${menuPrice(s.shippingFlat)} per order${s.freeShippingOver !== null ? `, and free on orders of ${menuPrice(s.freeShippingOver)} or more (before shipping)` : ''}.`;
 }
 
@@ -15,7 +16,8 @@ export function shippingRate(s: { shippingFlat: number; freeShippingOver: number
  * both read from the live shipping settings by the page (so this page always matches what checkout charges);
  * the policy picker's copy keeps them as tokens and fills them in from the same settings (lib/policy-convert.ts).
  */
-export function ShippingBody({ maker, items, rate, pickupEnabled, pickupNote }: { maker: boolean; items: string; rate: string; pickupEnabled: boolean; pickupNote: string }) {
+/** `quoted`: the site quotes shipping after the order, so nothing says the charge is shown at checkout. */
+export function ShippingBody({ maker, items, rate, pickupEnabled, pickupNote, quoted = false }: { maker: boolean; items: string; rate: string; pickupEnabled: boolean; pickupNote: string; quoted?: boolean }) {
   return (
   <LegalPage title="Shipping and pickup">
     <h2>Where we ship</h2>
@@ -23,7 +25,7 @@ export function ShippingBody({ maker, items, rate, pickupEnabled, pickupNote }: 
 
     <h2>Cost</h2>
     <p>
-      {rate} The shipping charge is shown in your cart and at checkout, and it is part of the total you pay.
+      {rate}{quoted || rate === QUOTED_RATE ? '' : ` ${CHARGE_SHOWN}`}
       {pickupEnabled ? ' Local pickup is free.' : ''}
     </p>
 

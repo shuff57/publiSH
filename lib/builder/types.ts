@@ -4,11 +4,15 @@
 // This folder (lib/builder, components/builder) is the engine and knows nothing about the shop. The
 // site's own section types live in components/site-sections and are passed in as a SectionDefs map.
 
+import type { Adjust, ItemAdjust } from './adjust';
+import type { ShowWhen } from './when';
+
 export const DOC_VERSION = 1;
 
 export type LinkValue = { label: string; href: string };
 export type FieldValue = string | boolean | LinkValue | ListItem[];
-export type ListItem = Record<string, string | boolean | LinkValue>;
+/** A list item's fields. `_adjust` (lib/builder/adjust.ts) is where it was moved or resized to. */
+export type ListItem = Record<string, string | boolean | LinkValue | ItemAdjust>;
 export type Content = Record<string, FieldValue>;
 
 /**
@@ -31,8 +35,26 @@ export interface Section {
   id: string;
   type: string;
   hidden?: boolean;
+  /** Shows only between these dates on the site's clock, once or every year (lib/builder/when.ts). */
+  show?: ShowWhen;
+  /**
+   * A shared section's id (lib/builder/shared.ts): the words, photos, layout and dates come from it, and
+   * are the same on every page that uses it. Stored pages keep only { id, type, shared, hidden }.
+   */
+  shared?: string;
+  /** A name to link to the section by (/page#name): lower-case letters, digits and hyphens, once a page (validate.ts). */
+  anchor?: string;
   content: Content;
   layout: Layout;
+  /** Blocks moved or resized on top of the preset, per computer and phone (lib/builder/adjust.ts). */
+  adjust?: Adjust;
+}
+
+/** An uploaded logo, `height` in px. `name`: the business name beside it. */
+export interface PageLogo {
+  src: string;
+  height: number;
+  name?: boolean;
 }
 
 export interface PageDoc {
@@ -43,6 +65,13 @@ export interface PageDoc {
    * published, e.g. from a template. Opaque to the engine: the site checks it (ValidateOptions.look).
    */
   look?: Record<string, unknown>;
+  /**
+   * The logo at the top of every page, changed when this page is published. `null` takes the logo away, so the business
+   * name shows; left out, nothing changes. The site checks it (ValidateOptions.logo).
+   */
+  logo?: PageLogo | null;
+  /** The logo that was on the site when `logo` was picked (logoKey in ./logo.ts): one changed since then is newer, and stays. */
+  logoFrom?: string;
   /**
    * The kind of business a template is for (e.g. 'food'). Publishing it as the Home page switches the
    * site's privacy policy wording to that kind. Opaque to the engine: the site checks it
@@ -73,8 +102,17 @@ interface FieldBase {
   key: string;
   label: string;
   help?: string;
+  /** Few people need it: the page editor keeps it under More options until it is used. */
+  rare?: true;
   /** Text can be edited by clicking it on the page preview, not only in the side panel. */
   inline?: boolean;
+  /** A top-level value edited using a control on the preview and preserved during AI edits. */
+  canvasOnly?: true;
+  /**
+   * The box holds a template for data ({field} from a feed, lib/feed.ts), not the owner's words: site facts never
+   * fill it and Checks never asks about its braces (lib/builder/facts.ts).
+   */
+  notWords?: true;
 }
 
 export type FieldDef =
@@ -132,6 +170,8 @@ export interface SectionStarter {
 export interface SectionDef {
   type: string;
   label: string;
+  /** The web designer's name for it, shown small after the label where there is room: "Top banner (Hero)". Display only. */
+  alias?: string;
   /** One line, shown in the "Add a section" list. */
   description: string;
   /** "content" sections hold their own words and photos; "shop" ones show live shop data. */
@@ -141,6 +181,8 @@ export interface SectionDef {
   layout: Partial<Record<LayoutKey, string>>;
   /** Its own names for layout choices, e.g. "Map shape" instead of "Photo shape". */
   layoutLabels?: Partial<Record<LayoutKey, string>>;
+  /** Its blocks can be moved and resized in the Designer view (lib/builder/adjust.ts). */
+  adjustable?: boolean;
   /** At most this many on one page (e.g. one menu card). */
   maxPerPage?: number;
   /** Only on these kinds of page (e.g. the piece layout); any page when left out. */
@@ -149,12 +191,17 @@ export interface SectionDef {
   required?: boolean;
   /** The field used as the section's name in the list (falls back to the label). */
   titleField?: string;
+  /** Whether the rendered heading is a link destination, e.g. a template's #studio-steps-title. */
+  hasLinkedHeading?: (content: Content) => boolean;
   /** Extra checks on the whole section (e.g. a video link must be one the site can play): an error
    *  sentence, or null. `strict` is true when publishing. */
   check?: (content: Content, strict: boolean) => string | null;
   defaults: () => Content;
   /** Extra tiles in the Add panel that start this section another way (SectionStarter). */
   starters?: SectionStarter[];
+  /** Ready-made designs of it, picked by their picture in the page editor's "Add a part" (never listed by name alone).
+   *  `plain` names the kind's own start as one of them. */
+  designs?: { plain?: string; more: SectionStarter[] };
 }
 
 export type SectionDefs = Record<string, SectionDef>;

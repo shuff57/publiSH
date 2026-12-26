@@ -1,3 +1,5 @@
+import { resolveSiteKey } from './sites';
+import { siteStatement } from './site-key-db';
 // Preview passwords the owner can see again on the board and resend (decided 2026-12-08: previews and
 // trials only). scripts/preview-owner.ts seals each new password with the board's public key (wrangler var
 // PREVIEW_LOGIN_PUBLIC_KEY) into hosted_sites.preview_login; only a Worker holding the private key (secret
@@ -45,7 +47,7 @@ type Db = { prepare: (sql: string) => { bind: (...v: unknown[]) => { all: <T>() 
 export async function readSealedLogins(db: Db): Promise<Map<string, string>> {
   try {
     const { results } = await db.prepare("SELECT site_key, preview_login FROM hosted_sites WHERE preview_login != ''").bind().all<{ site_key: string; preview_login: string }>();
-    return new Map(results.map((r) => [r.site_key, r.preview_login]));
+    return new Map(results.map((r) => [resolveSiteKey(r.site_key), r.preview_login]));
   } catch {
     return new Map();
   }
@@ -53,7 +55,7 @@ export async function readSealedLogins(db: Db): Promise<Map<string, string>> {
 
 /** Forgets a site's preview password (it became a customer, or was taken down). Quiet before migration 0067. */
 export async function clearPreviewLogin(db: Db, key: string): Promise<void> {
-  await db.prepare("UPDATE hosted_sites SET preview_login = '' WHERE site_key = ?").bind(key).run().catch(() => undefined);
+  await siteStatement(db, "UPDATE hosted_sites SET preview_login = '' WHERE site_key = ?site", key).run().catch(() => undefined);
 }
 
 /** The SQL the script runs on the board's database (base64 and a checked site key, so nothing to escape). */
@@ -65,6 +67,6 @@ export function storePreviewLoginSql(key: string, sealed: string): string {
 /** Keeps a site's sealed password on the board (the board's own "New password"). */
 export async function storePreviewLogin(db: Db, key: string, sealed: string): Promise<void> {
   storePreviewLoginSql(key, sealed); // the same checks on the key and the sealed value
-  await db.prepare('INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?)').bind(key).run();
-  await db.prepare('UPDATE hosted_sites SET preview_login = ? WHERE site_key = ?').bind(sealed, key).run();
+  await siteStatement(db, 'INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?site)', key).run();
+  await siteStatement(db, 'UPDATE hosted_sites SET preview_login = ? WHERE site_key = ?site', sealed, key).run();
 }

@@ -95,10 +95,10 @@ export const LAYOUT_OPTIONS: Record<LayoutKey, { label: string; help?: string; o
   textSize: {
     label: 'Text size',
     options: [
-      { value: 'S', label: 'S' },
-      { value: 'M', label: 'M' },
-      { value: 'L', label: 'L' },
-      { value: 'XL', label: 'XL' },
+      { value: 'S', label: 'Small' },
+      { value: 'M', label: 'Medium' },
+      { value: 'L', label: 'Large' },
+      { value: 'XL', label: 'Very large' },
     ],
   },
   style: {
@@ -118,20 +118,40 @@ export const LAYOUT_OPTIONS: Record<LayoutKey, { label: string; help?: string; o
   },
 };
 
+/**
+ * The sections with words whose size can be picked, on top of Text and Quote (which have had sizes of their own). Their
+ * words are scaled (sections.module.css). Not in SectionDef.layout: nothing is stored until a size is picked, so pages,
+ * templates and new sections are exactly as before.
+ */
+export const SCALED_TEXT: ReadonlySet<string> = new Set(['hero', 'imageText', 'features', 'reviews', 'priceList', 'hours', 'newsletter', 'faq', 'cta', 'contact']);
+
+/** The size picked for a scaled section's words, or nothing: unset and Medium draw the section exactly as it was. */
+export function pickedSize(sec: { type: string; layout?: Partial<Record<LayoutKey, string>> }): string | undefined {
+  const v = sec.layout?.textSize;
+  return v && v !== 'M' && SCALED_TEXT.has(sec.type) ? v : undefined;
+}
+
 /** Order the layout controls appear in the side panel. */
 export const LAYOUT_ORDER: LayoutKey[] = ['style', 'width', 'columns', 'photo', 'imageSide', 'ratio', 'height', 'valign', 'align', 'textSize', 'rhythm', 'tone', 'spacing'];
+
+/** A Text section's largest choice is a heading across the page, not bigger words (sections.module.css .size-XL). */
+export function textSizeOptions(type: string | undefined): LayoutOption[] {
+  const { options } = LAYOUT_OPTIONS.textSize;
+  return type === 'text' ? options.map((o) => (o.value === 'XL' ? { ...o, label: 'Big heading' } : o)) : options;
+}
 
 /**
  * The layout choices one kind of section offers, in panel order, with its own labels: the page editor's
  * side panel and publiSH's Try it panel both use this, so they always match.
  */
-export function layoutControls(def: { layout: Partial<Record<LayoutKey, string>>; layoutLabels?: Partial<Record<LayoutKey, string>> }) {
-  return LAYOUT_ORDER.filter((k) => k in def.layout).map((k) => ({
+export function layoutControls(def: { type?: string; layout: Partial<Record<LayoutKey, string>>; layoutLabels?: Partial<Record<LayoutKey, string>> }) {
+  const layout: Partial<Record<LayoutKey, string>> = def.type && SCALED_TEXT.has(def.type) ? { ...def.layout, textSize: 'M' } : def.layout;
+  return LAYOUT_ORDER.filter((k) => k in layout).map((k) => ({
     key: k,
     label: def.layoutLabels?.[k] ?? LAYOUT_OPTIONS[k].label,
     help: LAYOUT_OPTIONS[k].help,
-    options: LAYOUT_OPTIONS[k].options,
-    fallback: def.layout[k]!,
+    options: k === 'textSize' ? textSizeOptions(def.type) : LAYOUT_OPTIONS[k].options,
+    fallback: layout[k]!,
   }));
 }
 

@@ -145,18 +145,19 @@ describe('what the shop shows', () => {
 });
 
 describe('the review email', () => {
-  it('goes once, 7 to 30 days after delivery, and not to reviewed or deleted customers', async () => {
+  it('goes once, 7 to 21 days after delivery, and not to reviewed or deleted customers', async () => {
     const send = vi.fn(async (message: { to: string; text: string }) => (message ? {} : {}));
-    const env = { EMAIL: { send }, NEXT_PUBLIC_SITE_URL: 'https://3d4u.test' };
+    const env = { EMAIL: { send }, NEXT_PUBLIC_SITE_URL: 'https://4u3d.test', AUTH_SECRET: 'test-auth-secret-'.padEnd(48, 'x') };
+    exec(`INSERT INTO service_emails (kind, enabled, enabled_at, days) VALUES ('review_request', 1, '2000-01-01 00:00:00', 7)`);
     exec(`UPDATE orders SET delivered_at = datetime('now', '-8 days') WHERE id = 5`);
     exec(`INSERT INTO orders (id, customer_id, status, total_amount, delivered_at) VALUES (7, 2, 'delivered', 20, datetime('now', '-3 days'))`);
     const db = d1(sqlite);
-    expect(await sendReviewRequests(db, env)).toEqual({ sent: 2, failed: 0 }); // #1 and #5; #3 too old, #7 too new
+    expect(await sendReviewRequests(db, env)).toEqual({ sent: 2, failed: 0, skipped: 0 }); // #1 and #5; #3 too old, #7 too new
     const to = send.mock.calls.map((c) => c[0].to).sort();
     expect(to).toEqual(['avery@example.com', 'kai@example.com']);
     const tokens = rows(`SELECT id, review_token FROM orders WHERE id IN (1, 5) ORDER BY id`) as { id: number; review_token: string }[];
-    expect(send.mock.calls[0][0].text).toContain(`https://3d4u.test/review/${tokens[0].review_token}`);
-    expect(await sendReviewRequests(db, env)).toEqual({ sent: 0, failed: 0 });
+    expect(send.mock.calls[0][0].text).toContain(`https://4u3d.test/review/${tokens[0].review_token}`);
+    expect(await sendReviewRequests(db, env)).toEqual({ sent: 0, failed: 0, skipped: 0 });
     expect(rows(`SELECT COUNT(*) AS n FROM email_log WHERE kind = 'review_request'`)).toEqual([{ n: 2 }]);
   });
 });

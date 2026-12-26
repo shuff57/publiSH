@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SampleFormContext } from '@/components/ContactEmbed';
 import styles from './DemoSite.module.css';
+import { TryItBarButton } from './TryIt';
 import Wordmark from './Wordmark';
 
 const NAV: Record<string, string[]> = {
@@ -23,12 +24,15 @@ interface Props {
   label: string;
   templateKey: string;
   category: string;
-  /** Inside publiSH's viewer, which has its own bar. */
+  /** Inside publiSH's viewer, which has its own bar (and its own Try it button, Viewer.tsx). */
   framed: boolean;
+  /** The Try it button in this bar (TryItBarButton): off for card pictures (?shot=1). */
+  tryButton?: boolean;
+  art: boolean;
   children: React.ReactNode;
 }
 
-export default function DemoSite({ name, label, templateKey, category, framed, children }: Props) {
+export default function DemoSite({ name, label, templateKey, category, framed, art, tryButton = true, children }: Props) {
   const site = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState(false);
 
@@ -60,6 +64,9 @@ export default function DemoSite({ name, label, templateKey, category, framed, c
 
   return (
     <>
+      {/* First, framed or not. The layout's one main landmark (app/layout.tsx) holds publiSH's bar and the sample
+          header too, so it points just past them. Outside the sample site, whose link handler would keep it from moving focus. */}
+      <a href="#demo-content" className="skip-link">Skip to main content</a>
       {!framed && (
         <div className={styles.bar}>
           <a href="/templates" target="_top" className={styles.brand} aria-label="publiSH, all templates">
@@ -69,9 +76,12 @@ export default function DemoSite({ name, label, templateKey, category, framed, c
             Sample site <span aria-hidden="true">·</span> {label} template
           </p>
           <div className={styles.actions}>
-            <a href="/templates" target="_top" className={styles.ghost}>All templates</a>
-            <a href={`/demo/${encodeURIComponent(templateKey)}/edit`} target="_top" className={styles.ghost}>Try the editor</a>
-            <a href={`/start?template=${encodeURIComponent(templateKey)}`} target="_top" className={styles.cta}>Start with this one</a>
+            <a href={art ? "/templates?art=1#template-gallery" : "/templates"} target="_top" className={styles.ghost}>{art ? 'Art studies' : 'All templates'}</a>
+            <a href={`/demo/${encodeURIComponent(templateKey)}/edit${art ? '?art=1' : ''}`} target="_top" className={styles.ghost}>Try the editor</a>
+            {/* Never over the sample site (UX council, 2026-12-20). Beside Start with this one, so on phones the two share
+                the bar's second row and the bar is no taller than it was. */}
+            {tryButton && <TryItBarButton className={styles.ghost} />}
+            {!art && <a href={`/start?template=${encodeURIComponent(templateKey)}`} target="_top" className={styles.cta}>Start with this one</a> }
           </div>
         </div>
       )}
@@ -86,7 +96,9 @@ export default function DemoSite({ name, label, templateKey, category, framed, c
             </ul>
           </nav>
         </header>
-        <SampleFormContext.Provider value={true}>{children}</SampleFormContext.Provider>
+        <div id="demo-content" tabIndex={-1} className={styles.content}>
+          <SampleFormContext.Provider value={true}>{children}</SampleFormContext.Provider>
+        </div>
         <footer className={styles.footer}>
           <p className={styles.footName}>{name}</p>
           <p>A sample site made from a publiSH template. The business, words and prices are made up.</p>

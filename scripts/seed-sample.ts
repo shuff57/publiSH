@@ -14,6 +14,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { MENUS, PIECES, type Piece } from './sample-menu';
+import { D1_PROD_NAME, D1_STAGING_NAME } from './site-target';
 
 const q = (v: string | number | null | undefined): string =>
   v == null ? 'NULL' : typeof v === 'number' ? String(v) : `'${v.replace(/'/g, "''")}'`;
@@ -81,14 +82,14 @@ for (const m of MENUS) {
   }
 }
 
-const dir = mkdtempSync(path.join(tmpdir(), '3d4u-seed-'));
+const dir = mkdtempSync(path.join(tmpdir(), '4u3d-seed-'));
 const file = path.join(dir, 'sample.sql');
 writeFileSync(file, sql.join('\n') + '\n');
 try {
   const staging = process.argv.includes('--staging');
   const target = staging
-    ? ['3d4u-staging', '--remote', '--env', 'staging']
-    : ['3d4u', '--local'];
+    ? [D1_STAGING_NAME, '--remote', '--env', 'staging']
+    : [D1_PROD_NAME, '--local'];
   execFileSync('npx', ['wrangler', 'd1', 'execute', ...target, `--file=${file}`], {
     stdio: 'inherit',
     env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' },

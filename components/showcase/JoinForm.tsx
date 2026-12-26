@@ -106,7 +106,8 @@ export default function JoinForm() {
         {phase === 'none' && (
           <>
             <h1 className={styles.title}>You need an invite</h1>
-            <p className={styles.lead}>This page opens from a private link we send you. Open that link again. If you don’t have one, <Link href="/start">ask us about your site</Link>.</p>
+            <p className={styles.lead}>This page opens from a private link we send you. Open that link again. If you don’t have one, tell us about your site and we’ll write back.</p>
+            <Link href="/start" className="btn">Ask about your site</Link>
           </>
         )}
         {phase === 'bad' && (

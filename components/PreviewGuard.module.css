@@ -10,6 +10,8 @@
   gap: 8px;
   max-width: calc(100vw - 32px);
 }
+/* The owner's own bar (components/OwnerLook.tsx) sits at the bottom: these go above it. */
+:global(html[data-owner-look]) .tags { bottom: calc(var(--owner-look, 96px) + 12px); }
 .tag {
   padding: 7px 14px;
   border: 1px solid var(--border-strong);

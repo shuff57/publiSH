@@ -1,0 +1,61 @@
+.page { max-width: 1060px; margin-inline: auto; font-family: var(--font-ui); }
+.intro { margin: 10px 0 0; color: var(--text-muted); font-size: 15px; }
+.layout { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(230px, 1fr); gap: 20px; align-items: start; }
+.panel, .aside { border: 1px solid var(--border); background: var(--bg); border-radius: 12px; padding: clamp(16px, 3vw, 28px); min-width: 0; }
+.panel p, .aside p { color: var(--text-muted); font-size: 14px; line-height: 1.55; margin: 0 0 14px; }
+.panel h2, .aside h2 { color: var(--text-strong); font-weight: 650; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.panel h2 { font-size: clamp(21px, 3vw, 26px); }
+.panelHead { display: flex; gap: 11px; align-items: center; margin-bottom: 15px; }
+.panelHead svg, .sideIcon { color: var(--accent-hover); flex: none; }
+.sideIcon { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: 14px; border-radius: 10px; background: var(--bg-secondary); }
+.aside h2 { font-size: 17px; margin-bottom: 9px; }
+.aside a { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; font-size: 14px; color: var(--accent-hover); text-decoration: underline; overflow-wrap: anywhere; }
+.aside a svg { flex: none; }
+.aside p:last-child, .panel p:last-child { margin-bottom: 0; }
+.form { display: grid; gap: 18px; justify-items: start; }
+.form .panelHead, .form p { margin: 0; }
+.field { display: grid; gap: 8px; width: 100%; font-weight: 650; font-size: 14px; }
+.field input { min-width: 0; min-height: 46px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--bg); color: var(--text); padding: 10px 12px; font: inherit; font-weight: 400; }
+.panel .status { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-secondary); color: var(--text-strong); font-weight: 650; border-radius: 6px; padding: 6px 9px; margin-bottom: 14px; font-size: 13px; }
+.status[data-connected=true] svg { color: var(--accent-hover); }
+.warning, .error { padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 7px; margin: 0 0 14px; overflow-wrap: anywhere; }
+.panel .error { color: var(--form-error-text); border-color: var(--form-error-text); }
+.records { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+.records li { display: grid; grid-template-columns: 60px repeat(2, minmax(0, 1fr)); gap: 9px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; }
+.recordType, .recordLabel { color: var(--text-muted); font-size: 12px; font-weight: 650; }
+.recordType { padding-top: 4px; }
+.recordLabel { display: block; }
+.copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; align-items: center; }
+.copy code { overflow-wrap: anywhere; font-size: 12px; }
+.copy button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); cursor: pointer; }
+.copy span { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
+.copy span:empty { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.remove { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 12px; }
+.removeLink { color: var(--form-error-text); text-decoration: underline; min-height: 44px; cursor: pointer; font-size: 14px; }
+@media (max-width: 720px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .records li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+.step { margin: 0 0 8px; color: var(--text-strong); font-size: 17px; font-weight: 650; }
+.panel p a { color: var(--accent-hover); text-decoration: underline; }
+.panel p a svg { display: inline; vertical-align: text-bottom; }
+.conflicts { margin: 0; padding-left: 18px; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+/* What sits above the manual steps keeps clear of their heading. */
+.connect, .panel > .conflicts { margin-bottom: 20px; }
+.recordType span { display: block; margin-top: 5px; font-size: 11px; }
+.recordType span[data-found=true] { color: var(--accent-hover); }
+.share { margin: 0 0 14px; }
+.share summary { color: var(--accent-hover); cursor: pointer; font-size: 14px; font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 8px; list-style: none; }
+.share summary::-webkit-details-marker { display: none; }
+.share summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 2px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.share[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.share[open] { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.share .actions + p { margin-top: 8px; }
+.share .share { margin-bottom: 0; }
+.destination { width: fit-content; max-width: 100%; margin-bottom: 10px; }
+.automatic { margin-bottom: 12px; }
+@media (max-width: 720px) {
+  .recordType { display: flex; align-items: baseline; gap: 8px; }
+  .recordType span { margin: 0; }
+}

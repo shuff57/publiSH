@@ -1,0 +1,281 @@
+/* ─── Sticky header ─────────────────────────────────────────────────────── */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border);
+  transition: box-shadow 0.2s ease;
+}
+
+.header[data-scrolled='true'] {
+  box-shadow: 0 1px 12px rgba(0, 0, 0, 0.06);
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  height: 66px;
+  gap: 8px;
+}
+
+/* ─── Hamburger ─────────────────────────────────────────────────────────── */
+.hamburger {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.hamburgerLine {
+  display: block;
+  width: 22px;
+  height: 1.5px;
+  background-color: var(--text);
+}
+
+.hamburgerLineShort {
+  width: 16px;
+}
+
+/* ─── Logo ──────────────────────────────────────────────────────────────── */
+.logoLink {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.logoImg {
+  object-fit: contain;
+  display: block;
+  height: 36px;
+  width: auto;
+}
+
+/* The owner's uploaded logo, at the height they chose, as far as the 66px bar has room. */
+.ownLogoImg {
+  object-fit: contain;
+  display: block;
+  max-height: 56px;
+  width: auto;
+}
+
+.drawerLogoImg {
+  object-fit: contain;
+  height: 28px;
+  width: auto;
+}
+
+/* ─── Desktop nav ───────────────────────────────────────────────────────── */
+.desktopNav {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+}
+
+/* ─── Right icons ───────────────────────────────────────────────────────── */
+.rightIcons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.iconButton {
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  color: var(--text);
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.iconLink {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  color: var(--text);
+}
+
+.accountLabel {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cartLabel {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+/* ─── Search panel ──────────────────────────────────────────────────────── */
+.searchPanel {
+  border-top: 1px solid var(--border);
+  background-color: var(--bg);
+  padding: 0 32px;
+}
+
+.searchForm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border-bottom: 1px solid var(--text);
+  margin: 0 auto;
+}
+
+.searchInput {
+  flex: 1;
+  border: none;
+  padding: 14px 0;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  background: transparent;
+  color: var(--text);
+}
+
+.searchSubmit {
+  padding: 8px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+}
+
+/* ─── Mobile drawer ─────────────────────────────────────────────────────── */
+.drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.45);
+}
+
+.drawerPanel {
+  position: relative;
+  width: 285px;
+  background-color: var(--bg);
+  height: 100%;
+  overflow-y: auto;
+  z-index: 201;
+  display: flex;
+  flex-direction: column;
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.drawerCloseBtn {
+  padding: 6px;
+  color: var(--text);
+  display: flex;
+}
+
+.mobileSearchWrap {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mobileSearchForm {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
+  gap: 8px;
+}
+
+.mobileSearchInput {
+  flex: 1;
+  border: none;
+  padding: 8px 0;
+  font-size: 16px;
+  background: transparent;
+  color: var(--text);
+}
+
+.drawerNav {
+  flex: 1;
+}
+
+.drawerGroup {
+  margin: 0;
+  padding: 18px 24px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.drawerLink {
+  display: block;
+  padding: 16px 24px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.drawerCartLink {
+  composes: drawerLink;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawerCartMeta {
+  font-weight: 300;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.drawerThemeRow {
+  padding: 20px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawerThemeLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ─── Responsive ────────────────────────────────────────────────────────── */
+@media (min-width: 768px) {
+  .hamburger {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .desktopNav {
+    display: none;
+  }
+  .cartLabel,
+  .accountLabel {
+    display: none;
+  }
+}

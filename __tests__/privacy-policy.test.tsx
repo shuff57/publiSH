@@ -38,7 +38,7 @@ beforeEach(() => {
   delete process.env.AUTH_GOOGLE_SECRET;
   delete process.env.AUTH_LHD_ID;
   delete process.env.AUTH_LHD_SECRET;
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 afterEach(() => {
   setSiteKey(undefined);
@@ -152,9 +152,11 @@ describe('signing in', () => {
     expect(await sitePolicy()).toContain('email 4u3d@lefthanddev.com: once we have checked the request comes from that address');
   });
 
-  it('every kind’s wording is dated on or after the day the sign-in wording changed (a shared part moves every kind)', () => {
-    for (const k of BUSINESS_KINDS) expect(POLICY_WORDING[k].updated >= '2026-12-09', k).toBe(true);
-    expect(MAKER_WORDING.updated >= '2026-12-09').toBe(true);
+  // Shared parts that changed: the sign-in wording (2026-12-09), and how long the abuse counters are kept (2026-12-12:
+  // 25 hours, the longest rate-limit window plus an hour; lib/retention.ts RATE_LIMIT_PURGE_SECONDS).
+  it('every kind’s wording is dated on or after the last change to a part every kind shares', () => {
+    for (const k of BUSINESS_KINDS) expect(POLICY_WORDING[k].updated >= '2026-12-12', k).toBe(true);
+    expect(MAKER_WORDING.updated >= '2026-12-12').toBe(true);
   });
 });
 
@@ -171,7 +173,9 @@ describe('the wording follows the kind of business', () => {
     const t = await sitePolicy();
     expect(t).toContain('Questions and special orders: the form on our contact page');
     expect(t).toContain(POLICY_WORDING.food.howWeUse);
-    expect(t).toContain('through the contact form is deleted after');
+    // 4U3D keeps no copy of contact messages (owner, 2026-12-10), whatever its kind of business.
+    expect(t).toContain('It does not keep a copy itself.');
+    expect(t).not.toContain('is deleted after 90 days; the emailed copy');
     expect(t).not.toMatch(/maker|bespoke|piece/i);
     // It switched after the words were written, so it shows the day it switched.
     expect(t).toContain('Last updated December 20, 2026');
@@ -185,7 +189,8 @@ describe('the wording follows the kind of business', () => {
     expect(t).toContain('We keep order records (items, options, totals');
     expect(t).toContain('Orders and their items, totals');
     expect(t).not.toMatch(/maker|bespoke|piece/i);
-    expect(t).toContain('Last updated December 10, 2026');
+    // December 12: the part on trying two versions of part of a page (lib/try-tests.ts) is on every site's policy.
+    expect(t).toContain('Last updated December 12, 2026');
   });
 
   it('every kind keeps the parts every site has', async () => {
@@ -200,24 +205,24 @@ describe('the wording follows the kind of business', () => {
   });
 
   it('a site without a contact form or message copies leaves those parts out', async () => {
-    setSiteKey('example');
+    setSiteKey('testclub');
     const t = await sitePolicy();
     expect(t).toContain('Left Hand Dev, our host: runs this site for us.');
     expect(t).not.toMatch(/contact form service|copies of your messages|form on|site’s copy of a message/);
-    expect(t).toContain('email log entries for your address, and our private notes about you');
-    expect(t).toContain('we do not promise exact dates. We may keep short private notes');
+    expect(t).toContain('email log entries for your address, and our private notes and labels about you');
+    expect(t).toContain('we do not promise exact dates. We may keep short private notes and labels');
   });
 
   it('dates: the words’ own date, or the later day the site switched', () => {
-    expect(policyUpdated(MAKER_WORDING, null)).toBe('December 10, 2026');
-    expect(policyUpdated(POLICY_WORDING.shops, '2026-01-01T00:00:00Z')).toBe('December 10, 2026');
+    expect(policyUpdated(MAKER_WORDING, null)).toBe('December 12, 2026');
+    expect(policyUpdated(POLICY_WORDING.shops, '2026-01-01T00:00:00Z')).toBe('December 12, 2026');
     expect(policyUpdated(POLICY_WORDING.events, '2027-02-03T09:00:00Z')).toBe('February 3, 2027');
   });
 });
 
 describe('templates switch the kind when Home is published', () => {
   const req = (doc: unknown) =>
-    new Request('http://localhost/api/admin/pages/x', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ doc }) });
+    new Request('http://localhost/api/admin/pages/x', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ doc, revision: null }) });
   const ctx = (key: string) => ({ params: Promise.resolve({ key }) });
 
   it('every designed template carries its category; simple ones only where the kind is clear', () => {
@@ -298,6 +303,29 @@ describe("publiSH's own policy", () => {
     }
   });
 
+  it('says no AI training, that AI crawlers are asked to stay away (not that they can’t), and that Ask AI keeps nothing', async () => {
+    setSiteKey('showcase');
+    const t = text((await PrivacyPage({})) as ReactElement);
+    expect(t).toContain('We don’t train AI on the work of the businesses we host, and we don’t sell or license it to anyone for that.');
+    // A per-site switch, on by default (2026-12-13); publiSH's makers pages always.
+    expect(t).toContain('Every site we host asks known AI training crawlers to stay away in its robots.txt file, and turns away the ones that say who they are, unless the site’s owner switches that off.');
+    expect(t).toContain('This site always does the same on its makers pages.');
+    expect(t).not.toContain('Every site we host, and this one');
+    expect(t).toContain('a scraper that hides what it is can still copy a public page');
+    expect(t).toContain('Since December 11, 2026 we send it with a zero-data-retention setting: the provider uses it only for that answer, doesn’t keep what you sent and doesn’t train on it.');
+    expect(t).toContain('Since December 11, 2026 it doesn’t keep what is sent or train on it.');
+    expect(t).toContain('Our AI provider: only what is sent with Ask AI, in the sample editor or a site’s admin, to do that task.');
+    expect(t).toContain('Last updated December 13, 2026');
+  });
+
+  it('lists DataForSEO under who we share it with: SEO tracking’s business details only (owner, 2026-12-13)', async () => {
+    setSiteKey('showcase');
+    const t = text((await PrivacyPage({})) as ReactElement);
+    const share = t.slice(t.indexOf('Who we share it with'), t.indexOf('Retention'));
+    expect(share).toContain('DataForSEO: for sites with SEO tracking, the site’s address, its search phrases and a competitor’s address, to check where they rank on Google. These are business details only: nothing about the site’s visitors or customers.');
+    expect(t).toContain('Last updated December 13, 2026');
+  });
+
   // Staff access is disclosed by role, with the cookie it uses and how long it lasts, all three together
   // (the page must not say "the sign-in cookie after 10 minutes" and then set another for 8 hours).
   it('says staff can open any hosted site’s admin, how they sign in and the 8-hour cookie, in all three places', async () => {
@@ -312,5 +340,15 @@ describe("publiSH's own policy", () => {
     expect(OWNER_SESSION_SEC).toBe(8 * 60 * 60);
     // The link goes to the staff page and names no person.
     expect(renderToStaticMarkup((await PrivacyPage({})) as ReactElement)).toContain('href="/admin"');
+  });
+
+  // The sweep (lib/card-purge.ts) keeps an unsaved folder a day after its last photo and runs once a day, so up to
+  // about two; a public card photo is served with max-age=3600 (app/makers/photo).
+  it('says unsaved card photos go within about two days, and a removed photo may show from a cache for an hour', async () => {
+    setSiteKey('showcase');
+    const t = text((await PrivacyPage({})) as ReactElement).replace(/\s+/g, ' ');
+    expect(t).toContain('If you add photos but never save a card, they and your email are deleted within about two days.');
+    expect(t).toContain('may still show from a browser’s cache for up to an hour after it is removed');
+    expect(t).not.toContain('about a day later');
   });
 });

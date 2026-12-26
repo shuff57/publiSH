@@ -1,6 +1,7 @@
 // Server-side catalog access: menus, pieces (rows in `products`) and shop settings.
 // Pages call these with getD1(); the admin API uses the save/delete functions.
 import { parseJsonField } from './utils';
+import { ACCENT_PRESETS } from './catalog-types';
 import type {
   Course,
   Finish,
@@ -24,8 +25,8 @@ function jsonList<T>(v: unknown): T[] {
   return Array.isArray(parsed) ? (parsed as T[]) : [];
 }
 
-const PIECE_COLUMNS = `id, slug, name, menu_id, course, short, description, material, care, price, images,
-  finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
+const PIECE_COLUMNS = `id, slug, name, menu_id, course, short, description, material, care, price, was_price, images,
+  finishes, size_options, note, quick_facts, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position`;
 
 // ── Row mapping ──────────────────────────────────────────────────────────────
 
@@ -50,9 +51,12 @@ export function rowToPiece(row: Row): Piece {
     material: (row.material as string | null) ?? '',
     care: (row.care as string | null) ?? '',
     price: Number(row.price),
+    wasPrice: row.was_price == null ? null : Number(row.was_price),
     images: jsonList<string>(row.images),
     finishes: jsonList<Finish>(row.finishes),
     sizes: jsonList<SizeOption>(row.size_options),
+    note: (row.note as string | null) ?? '',
+    quickFacts: jsonList<string>(row.quick_facts),
     optionNames: { first: String(row.option1_name ?? ''), second: String(row.option2_name ?? '') },
     personalization: perso && typeof perso === 'object' && !Array.isArray(perso) ? perso : null,
     stock: toStock(row),
@@ -268,6 +272,31 @@ function stockColumns(stock: PieceInput['stock']) {
   }
 }
 
+type SaleFields = Pick<Piece, 'price' | 'stock' | 'visible'>;
+const matchesSaleFields = `price = ? AND visible = ? AND stock_kind = ?
+      AND (stock_kind = 'made-to-order' OR COALESCE(stock_qty, 0) = ?)
+      AND (stock_kind != 'limited' OR MAX(COALESCE(stock_total, stock_qty, 0), COALESCE(stock_qty, 0)) = ?)
+      AND (stock_kind != 'made-to-order' OR COALESCE(lead_days, 7) = ?)`;
+
+function saleFieldValues(previous: SaleFields) {
+  const stock = stockColumns(previous.stock);
+  return [previous.price, Number(previous.visible), stock.stock_kind, stock.stock_qty, stock.stock_total, stock.lead_days];
+}
+
+// Limit quick edits to the values on screen. A sale or another admin can change
+// the stock between loading the form and saving it, so compare in the UPDATE.
+export async function savePriceAndStock(
+  db: D1Database, id: number, input: Pick<Piece, 'price' | 'stock'>, previous: SaleFields
+) {
+  const next = stockColumns(input.stock);
+  const result = await db.prepare(`UPDATE products SET price = ?, stock_kind = ?, stock_qty = ?,
+      stock_total = ?, lead_days = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND archived_at IS NULL AND ${matchesSaleFields}`)
+    .bind(input.price, next.stock_kind, next.stock_qty, next.stock_total, next.lead_days, id, ...saleFieldValues(previous))
+    .run();
+  return result.meta.changes === 1;
+}
+
 /** A piece saved under a course its menu does not list yet adds that course at the end. */
 async function ensureCourse(db: D1Database, menuId: number | null, course: string): Promise<void> {
   if (!menuId || !course) return;
@@ -279,8 +308,10 @@ async function ensureCourse(db: D1Database, menuId: number | null, course: strin
     .run();
 }
 
-/** Create a piece (no id) or update one. Returns the piece id. */
-export async function savePiece(db: D1Database, input: PieceInput, id?: number): Promise<number> {
+/** Create or update a piece. A guarded update returns null if its sale fields changed. */
+export function savePiece(db: D1Database, input: PieceInput, id?: number): Promise<number>;
+export function savePiece(db: D1Database, input: PieceInput, id: number, previous: SaleFields): Promise<number | null>;
+export async function savePiece(db: D1Database, input: PieceInput, id?: number, previous?: SaleFields): Promise<number | null> {
   await ensureCourse(db, input.menuId, input.course);
   const s = stockColumns(input.stock);
   const values = [
@@ -307,13 +338,20 @@ export async function savePiece(db: D1Database, input: PieceInput, id?: number):
   const cols = `name = ?, menu_id = ?, course = ?, short = ?, description = ?, material = ?, care = ?, price = ?,
     images = ?, finishes = ?, size_options = ?, option1_name = ?, option2_name = ?, personalization = ?, stock_kind = ?, stock_qty = ?,
     stock_total = ?, lead_days = ?, visible = ?`;
+  // Only a drop store's form sends these; a save without them leaves them as they are.
+  // The same for the "was" price: an import or a private listing never takes one away.
+  const extra: [string, string | number | null][] = [
+    ...(input.note === undefined ? [] : [['note', input.note] as [string, string]]),
+    ...(input.quickFacts === undefined ? [] : [['quick_facts', JSON.stringify(input.quickFacts)] as [string, string]]),
+    ...(input.wasPrice === undefined ? [] : [['was_price', input.wasPrice] as [string, number | null]]),
+  ];
 
   if (id) {
-    await db
-      .prepare(`UPDATE products SET ${cols}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
-      .bind(...values, id)
+    const result = await db.prepare(`UPDATE products SET ${cols}${extra.map(([c]) => `, ${c} = ?`).join('')}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?${previous ? ' AND archived_at IS NULL AND ' + matchesSaleFields : ''}`)
+      .bind(...values, ...extra.map(([, v]) => v), id, ...(previous ? saleFieldValues(previous) : []))
       .run();
-    return id;
+    return previous && !result.meta.changes ? null : id;
   }
 
   const slug = await uniqueSlug(db, 'products', slugify(input.name));
@@ -324,10 +362,10 @@ export async function savePiece(db: D1Database, input: PieceInput, id?: number):
   const row = await db
     .prepare(
       `INSERT INTO products (slug, name, menu_id, course, short, description, material, care, price, images,
-         finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`
+         finishes, size_options, option1_name, option2_name, personalization, stock_kind, stock_qty, stock_total, lead_days, visible, position${extra.map(([c]) => `, ${c}`).join('')})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${', ?'.repeat(extra.length)}) RETURNING id`
     )
-    .bind(slug, ...values, pos?.p ?? 0)
+    .bind(slug, ...values, pos?.p ?? 0, ...extra.map(([, v]) => v))
     .first<{ id: number }>();
   return row!.id;
 }
@@ -383,6 +421,17 @@ export async function saveMenu(db: D1Database, input: MenuInput, id?: number): P
     .bind(slug, ...values);
   const results = await db.batch<{ id: number }>([...retire, insert]);
   return results[results.length - 1].results[0].id;
+}
+
+/**
+ * The collection for a product the owner puts "in my shop" without choosing one: the current one, or, in a shop
+ * that has none at all, a first one made here so the product really shows. Null when there are others and none is
+ * current: which one to use is the owner's choice (making one current ends the last).
+ */
+export async function shopMenuId(db: D1Database, title: string): Promise<number | null> {
+  const found = await db.prepare(`SELECT id, status FROM menus ORDER BY (status = 'current') DESC LIMIT 1`).first<{ id: number; status: string }>();
+  if (found) return found.status === 'current' ? found.id : null;
+  return saveMenu(db, { title, slug: '', served: '', status: 'current', accent: ACCENT_PRESETS[0].hex, note: '', cover: null, courses: [] });
 }
 
 /** Delete a menu. Its pieces stay (as loose pieces) so nothing the maker made is lost. */

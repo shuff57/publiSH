@@ -7,3 +7,5 @@
 .pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; color: var(--text-muted); }
 .pieces span { color: var(--text); }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.photoImg { width: 96px; height: 96px; object-fit: cover; border: 1px solid var(--border); background: var(--bg); }

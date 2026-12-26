@@ -6,6 +6,8 @@
 export const PRIVACY_RESPONSE_DAYS = 45;
 export const PRIVACY_REQUEST_TYPES = ['export', 'delete', 'correct', 'other'] as const;
 export type PrivacyRequestType = (typeof PRIVACY_REQUEST_TYPES)[number];
+/** What they asked for, as an owner says it. */
+export const PRIVACY_REQUEST_SAID: Record<PrivacyRequestType, string> = { export: 'A copy of their data', delete: 'Delete their data', correct: 'Correct their data', other: 'Something else' };
 
 export interface PrivacyRequest {
   id: number;

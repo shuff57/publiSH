@@ -1,6 +1,6 @@
 'use client';
 
-// Admin → Settings → "Download my website": the site as plain pages that open from a folder or any static
+// Admin → Settings → "Download my site": the site as plain pages that open from a folder or any static
 // host (lib/static-export.ts). It runs in the owner's own browser: it fetches the site's pages the way a
 // visitor sees them, copies their styles, fonts and photos, and zips them, so nothing is built on a server
 // and a shop that is not live yet can still be copied (the owner is signed in). Needs the page's scripts.
@@ -57,7 +57,7 @@ export default function StaticExport() {
     <li className={ui.row}>
       <button type="button" onClick={run} disabled={state === 'working'} className={ui.rowLink} style={{ background: 'none', border: 0, textAlign: 'left', cursor: 'pointer' }}>
         <span className={ui.rowText}>
-          <span className={ui.rowName}>Download my website</span>
+          <span className={ui.rowName}>Download my site</span>
           <span className={ui.rowMeta} role="status" aria-live="polite">
             {message || 'Your pages as a website you can open from a folder or upload to any host. The shop, forms and email list stay here.'}
           </span>

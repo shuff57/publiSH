@@ -5,6 +5,8 @@
 //
 // Decided 2026-12-09: a customer whose payment fails gets a reminder, 14 days' grace, then the site is
 // paused, and after a longer hold taken down. Nothing is deleted, and paying again brings it back.
+// Decided 2026-12-13: a cancellation is not a failed payment. A cancelled site is paused and nothing is
+// deleted, but no non-payment clock runs against it, so the daily check never takes it down.
 import type { HostedSite, Plan } from '@/lib/trials';
 
 /** Days after the first failed payment before the site is paused. */
@@ -23,7 +25,7 @@ export type BillingEvent =
   | { type: 'canceled'; at: string };
 
 /** The ledger fields an event may change; a missing key means "leave it". */
-export type BillingPatch = Partial<Pick<HostedSite, 'status' | 'plan' | 'setupPaid' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'billing' | 'pastDueSince' | 'pausedAt' | 'billingEventAt'>>;
+export type BillingPatch = Partial<Pick<HostedSite, 'status' | 'plan' | 'setupPaid' | 'stripeCustomerId' | 'stripeSubscriptionId' | 'billing' | 'pastDueSince' | 'pausedAt' | 'billingEventAt' | 'currentPeriodEnd' | 'billingInterval' | 'cancelAtPeriodEnd'>>;
 
 /**
  * What one event changes. Applying the same event twice gives the same row (Stripe repeats events), and
@@ -56,6 +58,10 @@ export function billingChange(site: HostedSite, event: BillingEvent): BillingPat
       return site.billing === 'active' ? { billing: 'past_due', pastDueSince: event.at } : {};
 
     case 'payment_recovered': {
+      // Only a failed payment is cleared here. A cancelled subscription is NOT resumed by a payment: Stripe sends
+      // invoice.paid for the final invoice it left open, and treating that as a resumption would leave a site that
+      // Stripe will never bill again marked paid up, publicly live and free (decided 2026-12-13). A cancelled site
+      // comes back through a new subscription (`subscribed`, above) or by the owner's hand.
       if (site.billing !== 'past_due') return {};
       const patch: BillingPatch = { billing: 'active', pastDueSince: null };
       // Back on the air only if billing is what paused it (pausedAt is set by lapseChange and cancellation, never by the owner's own Pause).
@@ -71,6 +77,7 @@ export function billingChange(site: HostedSite, event: BillingEvent): BillingPat
       if (site.billing !== 'active' && site.billing !== 'past_due') return {};
       const patch: BillingPatch = { billing: 'canceled', pastDueSince: null };
       if (site.status === 'customer') {
+        // Paused, and nothing is deleted. pausedAt records when the board's "Cancelled" state began.
         patch.status = 'paused';
         patch.pausedAt = event.at;
       }
@@ -95,10 +102,10 @@ export interface Lapse {
 /** The few ledger fields the lapse clock reads, so the daily job (lib/billing-lapse.ts) needs no more than these. */
 export type LapseInput = Pick<HostedSite, 'status' | 'billing' | 'pastDueSince' | 'pausedAt'>;
 
-/** Where a customer stands on the lapse clock. */
+/** Where a customer stands on the lapse clock. A cancellation is not a lapse: it gets no clock at all. */
 export function lapseOf(site: LapseInput, now: Date): Lapse {
   const none: Lapse = { stage: 'none', daysPastDue: 0, graceLeft: 0, holdLeft: null };
-  if (site.pausedAt && site.status === 'paused' && (site.billing === 'past_due' || site.billing === 'canceled')) {
+  if (site.pausedAt && site.status === 'paused' && site.billing === 'past_due') {
     const left = Math.max(0, LAPSE_HOLD_DAYS - daysSince(site.pausedAt, now));
     return { stage: left === 0 ? 'takedown_due' : 'held', daysPastDue: site.pastDueSince ? daysSince(site.pastDueSince, now) : 0, graceLeft: 0, holdLeft: left };
   }

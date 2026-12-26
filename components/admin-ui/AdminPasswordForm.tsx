@@ -37,7 +37,7 @@ export default function AdminPasswordForm() {
   }
 
   return (
-    <form className={ui.form} onSubmit={save} noValidate style={{ paddingBottom: 0, marginTop: -64 }}>
+    <form onSubmit={save} noValidate>
       <section className={ui.section} aria-labelledby="pw-title">
         <h2 id="pw-title" className={ui.sectionTitle}>Your password</h2>
         <p className={ui.sectionHelp}>Got a temporary password? Replace it here.</p>

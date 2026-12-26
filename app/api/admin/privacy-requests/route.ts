@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth/guards';
+import { isSessionOrigin } from '@/lib/same-origin';
 import { getD1 } from '@/lib/db';
 import { createPrivacyRequest } from '@/lib/privacy-requests';
 import type { ApiResponse } from '@/lib/types';
@@ -9,6 +10,8 @@ import type { ApiResponse } from '@/lib/types';
 export async function POST(req: Request) {
   const guard = await requireAdmin();
   if (!guard.ok) return guard.res;
+  // Only from the admin's own address (lib/same-origin.ts isSessionOrigin): never another page of the same site.
+  if (!isSessionOrigin(req)) return NextResponse.json<ApiResponse<never>>({ success: false, error: 'Forbidden' }, { status: 403 });
 
   let body: Record<string, unknown>;
   try {

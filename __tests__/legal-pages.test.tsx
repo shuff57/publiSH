@@ -26,7 +26,7 @@ beforeEach(() => {
   sqlite = openMemoryDb();
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 afterEach(() => {
   setSiteKey(undefined);
@@ -141,7 +141,7 @@ describe('terms: accounts', () => {
   });
 
   it('a site without LeftHandDev never names it in the terms', async () => {
-    for (const key of ['3d4u', 'example', 'testcandles', 'testdiner']) {
+    for (const key of ['4u3d', 'example', 'testcandles', 'testdiner']) {
       setSiteKey(key);
       const t = await legalText('terms');
       expect(t, key).not.toMatch(/LeftHandDev/);
@@ -165,7 +165,7 @@ describe('terms: accounts', () => {
   });
 
   it('the terms show their own date, and the pages that did not change keep theirs', async () => {
-    expect(await legalText('terms')).toContain('Last updated December 10, 2026');
+    expect(await legalText('terms')).toContain('Last updated December 12, 2026');
     expect(await legalText('accessibility')).toContain('Last updated November 27, 2026');
     expect(await legalText('shipping')).toContain('Last updated November 27, 2026');
     expect(await legalText('returns')).toContain('Last updated November 27, 2026');

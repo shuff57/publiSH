@@ -17,7 +17,7 @@ vi.mock('@/lib/stripe', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/stripe')>()),
   createRefund: (...a: unknown[]) => createRefund(...a),
 }));
-vi.mock('next/navigation', () => ({ redirect: () => { throw new Error('redirect'); }, useRouter: () => ({ refresh: () => {} }), usePathname: () => '/admin/pieces' }));
+vi.mock('next/navigation', () => ({ redirect: () => { throw new Error('redirect'); }, useRouter: () => ({ refresh: () => {} }), usePathname: () => '/admin/pieces', useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: 'example.com' }) }));
 vi.mock('@/components/SignOutButton', () => ({ default: () => null }));
 vi.mock('@/components/AdminMobileMenu', () => ({ default: () => null }));
@@ -72,6 +72,19 @@ describe('unshipped badge', () => {
     const none = renderToStaticMarkup(await AdminLayout({ children: null }));
     expect(none).not.toMatch(/Orders<span/);
   });
+  it('keeps "See my site" in one place whether the site is open or not; what is not open is said in a row below the bar', async () => {
+    const bar = async () => {
+      const [head, rest] = renderToStaticMarkup(await AdminLayout({ children: null })).split('</header>');
+      return { head: head.slice(head.indexOf('<header')), rest };
+    };
+    const closed = await bar();
+    sqlite.exec('UPDATE shop_settings SET live = 1');
+    const open = await bar();
+    expect(closed.head).toContain('See my site</a>');
+    expect(open.head).toBe(closed.head);
+    expect(closed.rest).toContain('Site offline');
+    expect(open.rest).not.toContain('Site offline');
+  });
 });
 
 describe('delay flag counts from payment', () => {
@@ -117,7 +130,7 @@ describe('refund restock failure', () => {
     const dbm = await import('@/lib/db');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(dbm, 'getD1').mockReturnValue({ ...real, prepare: real.prepare.bind(real), batch: async () => { throw new Error('x'); } });
-    const res = await POST(new Request('http://x', { method: 'POST', body: JSON.stringify({ restock: true }) }), { params: Promise.resolve({ id: '1' }) });
+    const res = await POST(new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body: JSON.stringify({ restock: true }) }), { params: Promise.resolve({ id: '1' }) });
     const body = (await res.json()) as { success: boolean; data: { restockError: string | null; email: { sent: boolean } | null } };
     expect(res.status).toBe(200);
     expect(body.data.restockError).toMatch(/by hand/);

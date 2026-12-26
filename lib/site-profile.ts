@@ -2,8 +2,11 @@
 // questionnaire in a new site's preview admin, saved as they type. "Fill this page" in the page editor
 // puts the answers into the open page's draft (fillPage), where Undo takes it back and nothing goes
 // live without Publish. Plain data and pure functions; the database parts are at the end. Migration 0059.
+import { cleanOwnFacts, type OwnFact } from './builder/facts';
 import { newSection } from './builder/ops';
 import type { Content, ListItem, PageDoc, Section, SectionDefs } from './builder/types';
+import { typedLine } from './text-chars';
+import { cleanTour, EMPTY_TOUR, type Tour } from './make-it-yours';
 
 export interface ProfileHours { days: string; time: string }
 export interface ProfileService { name: string; text: string; price: string }
@@ -15,7 +18,14 @@ export interface SiteProfile {
   tagline: string;
   about: string;
   audience: string;
+  /** The town or area served, e.g. "Chico, CA". Checks look for it on Home; without an address it is the business's areaServed. */
   area: string;
+  /**
+   * Up to PHRASES_MAX things a customer would type to find them ("soy candles Chico"), or PHRASES_MAX_SEO with the SEO
+   * tracking add-on (lib/seo-tracking.ts phraseBoxes). The Home page's Checks give a tip when its heading and search
+   * description use none of them (lib/search-phrases.ts).
+   */
+  phrases: string[];
   email: string;
   phone: string;
   address: string;
@@ -41,12 +51,25 @@ export interface SiteProfile {
   phoneChecked: boolean;
   /** The client read the privacy policy chosen for their kind of business. */
   policyChecked: boolean;
+  /**
+   * The owner's own site facts ({lesson price} in page words; lib/builder/facts.ts). Changed only in
+   * Admin → Pages → Site facts, never by Get started (its saves keep what is stored).
+   */
+  facts: OwnFact[];
+  /**
+   * "Make it yours" progress (lib/make-it-yours.ts), after the owner's first build. Changed only by
+   * app/api/admin/profile/tour; Get started's answer saves keep what is stored.
+   */
+  tour: Tour;
 }
 
+/** Answers Admin → Pages → Site facts also changes (lib/builder/facts.ts). */
+export const SITE_FACT_FIELDS = ['phone', 'email', 'address', 'hours'] as const;
+
 export const EMPTY_PROFILE: SiteProfile = {
-  name: '', tagline: '', about: '', audience: '', area: '', email: '', phone: '', address: '', hours: [],
+  name: '', tagline: '', about: '', audience: '', area: '', phrases: [], email: '', phone: '', address: '', hours: [],
   instagram: '', facebook: '', website: '', googleReview: '', logo: '', photos: [], colours: '', inspiration: '',
-  services: [], faqs: [], reviews: [], domain: '', notes: '', phoneChecked: false, policyChecked: false,
+  services: [], faqs: [], reviews: [], domain: '', notes: '', phoneChecked: false, policyChecked: false, facts: [], tour: EMPTY_TOUR,
 };
 
 /** Text answers and their limits (characters). */
@@ -55,6 +78,14 @@ export const TEXT_MAX: Record<string, number> = {
   instagram: 200, facebook: 200, website: 200, googleReview: 300, colours: 300, inspiration: 1000, domain: 120, notes: 2000,
 };
 export const LIST_MAX = { hours: 10, photos: 24, services: 60, faqs: 30, reviews: 12 } as const;
+/** Search phrases anyone can type in Get started; each is cut to PHRASE_MAX characters. */
+export const PHRASES_MAX = 3;
+/**
+ * With the SEO tracking add-on (owner, 2026-12-12): up to 10, the phrases whose Google ranking is checked each month.
+ * Also the most a saved profile ever holds, so reading one back never drops phrases saved while the add-on was on.
+ */
+export const PHRASES_MAX_SEO = 10;
+export const PHRASE_MAX = 80;
 const ITEM_MAX = { days: 40, time: 60, name: 80, text: 200, price: 30, q: 160, a: 1500, reviewText: 500, reviewName: 60 };
 
 const s = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
@@ -63,9 +94,10 @@ const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, u
 
 /**
  * Cleans what the questionnaire sends: every answer trimmed and cut to its limit, lists capped, photos
- * only from this site's own uploads (`isImage`). Unknown keys are dropped. Never throws.
+ * only from this site's own uploads (`isImage`). Unknown keys are dropped. Never throws. `phrasesMax`: how many search
+ * phrases are kept, PHRASES_MAX unless the caller knows more are allowed (a saved profile read back: PHRASES_MAX_SEO).
  */
-export function cleanProfile(raw: unknown, isImage: (u: string) => boolean): SiteProfile {
+export function cleanProfile(raw: unknown, isImage: (u: string) => boolean, phrasesMax: number = PHRASES_MAX): SiteProfile {
   const o = obj(raw);
   const out: SiteProfile = { ...EMPTY_PROFILE };
   for (const [k, max] of Object.entries(TEXT_MAX)) (out as unknown as Record<string, unknown>)[k] = s(o[k], max);
@@ -82,9 +114,37 @@ export function cleanProfile(raw: unknown, isImage: (u: string) => boolean): Sit
     .slice(0, LIST_MAX.services);
   out.faqs = arr(o.faqs).map((x) => ({ q: s(obj(x).q, ITEM_MAX.q), a: s(obj(x).a, ITEM_MAX.a) })).filter((x) => x.q || x.a).slice(0, LIST_MAX.faqs);
   out.reviews = arr(o.reviews).map((x) => ({ text: s(obj(x).text, ITEM_MAX.reviewText), name: s(obj(x).name, ITEM_MAX.reviewName) })).filter((x) => x.text).slice(0, LIST_MAX.reviews);
+  // The town and the phrases are matched against page words (lib/search-phrases.ts): one line each, with no
+  // control, zero-width or bidi characters that would hide a difference.
+  out.area = typedLine(out.area);
+  // Empty and repeated ones (any case) dropped; stops once `phrasesMax` are kept.
+  const phrases: string[] = [];
+  const most = Math.min(Math.max(0, Math.floor(phrasesMax)), PHRASES_MAX_SEO);
+  for (const v of arr(o.phrases)) {
+    if (phrases.length >= most) break;
+    const t = typedLine(s(v, 500)).slice(0, PHRASE_MAX).trim();
+    if (t && !phrases.some((x) => x.toLowerCase() === t.toLowerCase())) phrases.push(t);
+  }
+  out.phrases = phrases;
   out.phoneChecked = o.phoneChecked === true;
   out.policyChecked = o.policyChecked === true;
+  // One by one, so a fact that no longer passes leaves the others alone.
+  for (const f of arr(o.facts)) {
+    const r = cleanOwnFacts([...out.facts, f]);
+    if (r.ok) out.facts = r.facts;
+  }
+  out.tour = cleanTour(o.tour);
   return out;
+}
+
+// The guided setup has four optional groups, followed by review and notification.
+export function setupAnswers(p: SiteProfile): boolean[] {
+  return [
+    p.name || p.tagline || p.about || p.audience || p.area || p.phrases.some(phrase => phrase.trim()),
+    p.logo || p.photos.length || p.colours || p.inspiration,
+    p.services.length || p.hours.length || p.reviews.length || p.faqs.length,
+    p.email || p.phone || p.address || p.instagram || p.facebook || p.website || p.googleReview || p.domain || p.notes,
+  ].map(Boolean);
 }
 
 /** The questions that count towards "7 of 12 answered". */
@@ -149,15 +209,16 @@ export function fillPage(doc: PageDoc, p: SiteProfile, defs: SectionDefs): FillR
   };
 
   // The opening: name and tagline, and the first photo where there is none.
-  const hero = first('hero');
-  if (hero) {
-    put(hero, 'title', p.name, 90);
-    put(hero, 'text', p.tagline, 300);
-    if (!hero.content.image && p.photos[0]) put(hero, 'image', p.photos[0], 500);
+  const firstVisible = sections.find((x) => !x.hidden);
+  const opening = firstVisible?.type === 'scene' && firstVisible.content.heading === 'overlay' ? firstVisible : first('hero');
+  if (opening) {
+    put(opening, 'title', p.name, 90);
+    put(opening, 'text', p.tagline, 300);
+    if (!opening.content.image && p.photos[0]) put(opening, 'image', p.photos[0], 500);
   }
   // The story: the first words-and-paragraphs section after the opening.
-  const heroAt = hero ? sections.indexOf(hero) : -1;
-  const story = sections.find((x, i) => i > heroAt && !x.hidden && (x.type === 'text' || x.type === 'imageText'));
+  const openingAt = opening ? sections.indexOf(opening) : -1;
+  const story = sections.find((x, i) => i > openingAt && !x.hidden && (x.type === 'text' || x.type === 'imageText'));
   if (story) {
     put(story, 'body', p.about, 4000);
     if (story.type === 'imageText' && !story.content.image && p.photos[1]) put(story, 'image', p.photos[1], 500);
@@ -182,7 +243,7 @@ export function fillPage(doc: PageDoc, p: SiteProfile, defs: SectionDefs): FillR
     if (!sec) {
       if (!wanted[type] || !defs[type]) continue;
       sec = newSection(defs[type]);
-      const at = sections.findIndex((x, i) => i > heroAt && CLOSERS.has(x.type));
+      const at = sections.findIndex((x, i) => i > openingAt && CLOSERS.has(x.type));
       sections.splice(at < 0 ? sections.length : at, 0, sec);
       added.push(defs[type].label);
       // A new section's sample hours are made up: without the client's own, it starts with none.
@@ -193,7 +254,8 @@ export function fillPage(doc: PageDoc, p: SiteProfile, defs: SectionDefs): FillR
       put(sec, 'address', p.address, 200);
       put(sec, 'phone', p.phone, 30);
     } else if (type === 'gallery') {
-      if (items.gallery.length) putList(sec, 'photos', items.gallery);
+      const existing = new Map(list(sec.content, 'photos').map((photo) => [photo.image, photo]));
+      putList(sec, 'photos', items.gallery.map((photo) => existing.get(photo.image) ?? photo));
     } else {
       putList(sec, 'items', items[type]);
     }
@@ -208,29 +270,50 @@ export interface StoredProfile {
   profile: SiteProfile;
   updatedAt: string | null;
   submittedAt: string | null;
+  /** The read failed: the answers shown are empty, not the real ones, so nothing should be saved from them. */
+  failed?: boolean;
+}
+
+/** The stored answers for a save to build on: null when there are none or they can't be read (never throws). */
+export async function storedForSave(db: D1Database, isImage: (u: string) => boolean): Promise<SiteProfile | null> {
+  const row = await db.prepare('SELECT data FROM site_profile WHERE id = 1').first<{ data: string }>();
+  if (!row) return null;
+  try {
+    return cleanProfile(JSON.parse(row.data), isImage, PHRASES_MAX_SEO);
+  } catch {
+    return null;
+  }
 }
 
 export async function getProfile(db: D1Database, isImage: (u: string) => boolean): Promise<StoredProfile> {
   try {
     const row = await db.prepare('SELECT data, updated_at, submitted_at FROM site_profile WHERE id = 1').first<{ data: string; updated_at: string; submitted_at: string | null }>();
-    if (row) return { profile: cleanProfile(JSON.parse(row.data), isImage), updatedAt: row.updated_at, submittedAt: row.submitted_at };
+    if (row) return { profile: cleanProfile(JSON.parse(row.data), isImage, PHRASES_MAX_SEO), updatedAt: row.updated_at, submittedAt: row.submitted_at };
   } catch (err) {
     console.error('[profile] read failed', err);
+    return { profile: { ...EMPTY_PROFILE }, updatedAt: null, submittedAt: null, failed: true };
   }
   return { profile: { ...EMPTY_PROFILE }, updatedAt: null, submittedAt: null };
 }
 
-export async function saveProfile(db: D1Database, p: SiteProfile): Promise<void> {
+export async function saveProfile(db: D1Database, p: SiteProfile, preserveGoogleReview = false): Promise<void> {
   await db
     .prepare(
       `INSERT INTO site_profile (id, data, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP)
-       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP`
+       ON CONFLICT(id) DO UPDATE SET data = json_set(excluded.data,
+         '$.tour', json(CASE WHEN json_valid(site_profile.data)
+           THEN CASE WHEN json_type(site_profile.data, '$.tour') = 'object'
+             THEN json_extract(site_profile.data, '$.tour') ELSE json_extract(excluded.data, '$.tour') END
+           ELSE json_extract(excluded.data, '$.tour') END),
+         '$.googleReview', CASE WHEN ? AND json_valid(site_profile.data)
+           THEN COALESCE(json_extract(site_profile.data, '$.googleReview'), json_extract(excluded.data, '$.googleReview'))
+           ELSE json_extract(excluded.data, '$.googleReview') END), updated_at = CURRENT_TIMESTAMP`
     )
-    .bind(JSON.stringify(p))
+    .bind(JSON.stringify(p), preserveGoogleReview ? 1 : 0)
     .run();
 }
 
-/** "I'm done": dates it. True when the owner should be told (first time, or more than an hour since). */
+/** Records an accepted setup notification, at most once per hour. */
 export async function markSubmitted(db: D1Database): Promise<boolean> {
   const r = await db
     .prepare(

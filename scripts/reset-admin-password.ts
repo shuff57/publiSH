@@ -17,7 +17,7 @@
 import { execFileSync } from 'child_process';
 import { createInterface } from 'readline';
 import { hashPassword } from '../lib/auth/password';
-import { siteTarget } from './site-target';
+import { D1_PROD_NAME, D1_STAGING_NAME, siteTarget } from './site-target';
 
 const MIN_LENGTH = 12;
 
@@ -72,7 +72,7 @@ async function main() {
     'npx',
     [
       'wrangler', 'd1', 'execute',
-      ...(site ?? (staging ? ['3d4u-staging', '--remote', '--env', 'staging'] : ['3d4u', remote ? '--remote' : '--local'])),
+      ...(site ?? (staging ? [D1_STAGING_NAME, '--remote', '--env', 'staging'] : [D1_PROD_NAME, remote ? '--remote' : '--local'])),
       '--json', `--command=${sql}`,
     ],
     { cwd: process.cwd(), encoding: 'utf8', env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' } }

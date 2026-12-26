@@ -14,7 +14,7 @@ type Env = Record<string, string | undefined>;
  */
 export function notesOnHere(env: Env = process.env as Env): boolean {
   const s = site();
-  return !s.showcase && s.key !== '3d4u' && s.stageFromBoard === true && isOpenPreview(env) && !isTrial(env);
+  return !s.showcase && s.key !== '4u3d' && s.stageFromBoard === true && isOpenPreview(env) && !isTrial(env);
 }
 
 type Db = {

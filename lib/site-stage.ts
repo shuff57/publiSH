@@ -75,7 +75,7 @@ export async function storedDomain(db: Db): Promise<string | null> {
   }
 }
 
-/** Stores the domain in use (or none), so an outage can't flip the site back to its lefthanddev address. Quiet before 0081. */
+/** Stores the last domain so the shop can serve it during an outage. Quiet before 0081. */
 export async function syncDomain(db: Db, domain: string | null): Promise<void> {
   try {
     await db.prepare('UPDATE site_stage SET domain = ? WHERE id = 1').bind(domain).run();
@@ -86,6 +86,8 @@ export async function syncDomain(db: Db, domain: string | null): Promise<void> {
 
 /** How long one Worker reuses an answer before asking again (publiSH's answer is also cached for 60 s at the edge). */
 export const STAGE_MEMO_MS = 30_000;
+/** Even with a 60-second edge cache, a stale redirect expires before the 120-second removal drain. */
+export const DOMAIN_STATUS_MAX_AGE_MS = 45_000;
 
 interface Memo {
   at: number;
@@ -96,6 +98,7 @@ interface Memo {
   stored?: Stage | null;
   /** The site's own domain in force (lib/site-domain.ts): publiSH's, or the last one known. */
   domain: SiteDomainInfo;
+  domainUntil: number;
   storedDomain?: string | null;
 }
 
@@ -116,7 +119,9 @@ export async function currentStage(
   now = Date.now(),
   fetchImpl: typeof fetch = fetch
 ): Promise<{ status: SiteStatus; stage: Stage | null; domain: SiteDomainInfo }> {
-  if (memo && now - memo.at < STAGE_MEMO_MS) return { status: memo.status, stage: memo.stage, domain: memo.domain };
+  if (memo && now - memo.at < STAGE_MEMO_MS && (!memo.domain.domain || now < memo.domainUntil)) {
+    return { status: memo.status, stage: memo.stage, domain: memo.domain };
+  }
   const db = env.DB as Db | undefined;
   const stored = memo?.stored !== undefined ? memo.stored : db ? await storedStage(db) : null;
   const keptDomain = memo?.storedDomain !== undefined ? memo.storedDomain : db ? await storedDomain(db) : null;
@@ -128,14 +133,21 @@ export async function currentStage(
     nextStored = status.stage;
     await syncStage(db, status.stage);
   }
-  // The domain the same way: publiSH's answer when it gave one (none counts: the domain was removed), otherwise the last
-  // one known. A domain waiting for the site to go live isn't kept: in an outage its visitors are refused, not misled.
-  const domain: SiteDomainInfo = status.answered ? { domain: status.domain, waiting: status.waiting } : (memo?.domain ?? { ...NO_DOMAIN, domain: keptDomain });
-  let nextDomain = keptDomain;
-  if (status.answered && status.domain !== keptDomain && db && (nextStored || stored)) {
-    nextDomain = status.domain;
-    await syncDomain(db, status.domain);
+  // The board includes the stage when it answers for a shop. Its generic open response also covers failures.
+  const domainAnswered = status.answered && status.stage !== null;
+  const domainUntil = domainAnswered ? Math.min(now + DOMAIN_STATUS_MAX_AGE_MS, status.domainExpiresAt ?? Infinity) : (memo?.domainUntil ?? 0);
+  const canonical = now < domainUntil ? status.domain : null;
+  const serving = status.serving ?? (canonical ? null : status.domain);
+  const routedDomain: SiteDomainInfo = domainAnswered ? {
+    domain: canonical, waiting: status.waiting,
+    ...(serving ? { serving } : {}), ...(status.serveWaiting ? { serveWaiting: true } : {}),
+  } : memo && now < domainUntil ? memo.domain : { ...NO_DOMAIN, ...(keptDomain ? { serving: keptDomain } : {}) };
+  // Keep a previously active origin while a request fails or the board still serves that host during withdrawal.
+  const nextDomain = domainAnswered ? status.domain ?? (status.serving === keptDomain ? keptDomain : null) : keptDomain;
+  const domain = nextDomain && !routedDomain.domain ? { ...routedDomain, originHost: nextDomain } : routedDomain;
+  if (domainAnswered && nextDomain !== keptDomain && db && (nextStored || stored)) {
+    await syncDomain(db, nextDomain);
   }
-  memo = { at: now, status, stage, stored: nextStored, domain, storedDomain: nextDomain };
+  memo = { at: now, status, stage, stored: nextStored, domain, domainUntil, storedDomain: nextDomain };
   return { status, stage, domain };
 }

@@ -15,11 +15,8 @@ export const RESEND_AFTER_MINUTES = 60;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function hashToken(token: string): Promise<string> {
-  const bytes = new TextEncoder().encode(token);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+import { hashToken } from './token-hash';
+export { hashToken };
 
 export type StartResult =
   | { ok: true; status: 'sent' | 'throttled' }

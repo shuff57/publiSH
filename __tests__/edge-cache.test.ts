@@ -42,6 +42,16 @@ describe('isCacheableHomeRequest', () => {
 });
 
 describe('withHomeCache', () => {
+  it('bypasses existing copies and does not cache a scoped test page', async () => {
+    const store = fakeStore();
+    const c = ctx();
+    await withHomeCache(home(), c, async () => page('old live form'), store);
+    await Promise.all(c.jobs);
+    const next = ctx();
+    const res = await withHomeCache(home(), next, async () => page('sample form'), store, '', true);
+    expect(await res.text()).toBe('sample form');
+    expect(next.jobs).toEqual([]);
+  });
   it('renders once, then serves hits without rendering', async () => {
     const store = fakeStore();
     const c = ctx();

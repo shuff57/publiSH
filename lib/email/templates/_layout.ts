@@ -88,8 +88,8 @@ export function escapeHtml(s: string): string {
 }
 
 // lib/legal.ts ships a bracketed placeholder until the owner supplies a postal address;
-// never print the placeholder to customers.
-function hasMailingAddress(): boolean {
+// never print the placeholder to customers. Campaigns are locked without one (lib/campaigns.ts).
+export function hasMailingAddress(): boolean {
   return !LEGAL.mailingAddress.startsWith('[');
 }
 

@@ -54,18 +54,21 @@ test('offline: visitors see /offline and can still ask about a bespoke piece; ch
   expect(res.status()).toBe(503);
   await ctx.close();
 
-  // The admin still sees the whole shop, and the admin header says Offline.
+  // The admin still sees the whole shop, and the admin header says Site offline.
   const adminPage = await admin.newPage();
   await adminPage.goto(`/piece/${fixture().slug}`);
   await expect(adminPage).toHaveURL(new RegExp(`/piece/${fixture().slug}$`));
   await adminPage.goto('/admin/settings');
-  await expect(adminPage.getByRole('link', { name: /Offline/ }).first()).toBeVisible();
+  await expect(adminPage.getByRole('link', { name: /^Site offline/ }).first()).toBeVisible();
   await expect(adminPage.getByRole('heading', { name: 'Your shop is offline' })).toBeVisible();
 
   // Back live from the Settings card (confirm dialog accepted).
   adminPage.once('dialog', (d) => d.accept());
   await adminPage.getByRole('button', { name: 'Go live' }).click();
   await expect(adminPage.getByRole('heading', { name: 'Your shop is live' })).toBeVisible();
+  // The header has nothing to warn about any more: its link is the way to the site.
+  await expect(adminPage.getByRole('link', { name: /^Site offline/ })).toHaveCount(0);
+  await expect(adminPage.getByRole('link', { name: 'See my site' }).first()).toBeVisible();
   await admin.close();
 
   const back = await untilRedirect(browser, false);

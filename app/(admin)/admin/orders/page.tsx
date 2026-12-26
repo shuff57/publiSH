@@ -1,22 +1,67 @@
-import Link from 'next/link';
-import { CaretRight } from '@phosphor-icons/react/dist/ssr';
 import { getD1 } from '@/lib/db';
 import { formatPrice } from '@/lib/utils';
-import { ageInDays, delayNoticeDue, listOrders, DELAY_FLAG_DAYS } from '@/lib/admin-orders';
+import { ageInDays, BULK_CLOSABLE_STATUSES, BULK_CLOSE_MAX, delayNoticeDue, listOrders, refundedInAll, DELAY_FLAG_DAYS, NEEDS_YOU_STATUSES } from '@/lib/admin-orders';
+import { isPickupOrder, itemsSummary } from '@/lib/order-labels';
+import { orderLabel } from '@/lib/admin-order-label';
+import { getShopStatus, goLiveProblems } from '@/lib/go-live';
 import { ORDER_STATUSES } from '@/lib/types';
 import ui from '../admin-ui.module.css';
-import styles from './orders.module.css';
+import OrdersList, { type OrderListEntry } from '@/components/admin-ui/OrdersList';
+import CartReminderCard, { cartReminderCard } from '@/components/admin-ui/CartReminderCard';
+import GiftCardsCard from '@/components/admin-ui/GiftCardsCard';
+import { getGiftSettings, giftCardsScheduled, GIFT_CARDS_SELLABLE } from '@/lib/gift-cards';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders' };
 
-const FILTERS = ['open', 'all', ...ORDER_STATUSES];
-const label = (s: string) => s.replace(/_/g, ' ');
+// The first VISIBLE_FILTERS are chips; the rest wait under "More statuses". A filter covers shipped and pickup orders
+// alike, so "delivered" names both; each row's own badge says which (orderLabel).
+const FILTERS = [
+  { value: 'open', label: 'Open' },
+  { value: 'all', label: 'All' },
+  ...ORDER_STATUSES.map(value => ({ value, label: value === 'delivered' ? 'Delivered or picked up' : orderLabel(value) })),
+];
+const VISIBLE_FILTERS = 6;
 const age = (days: number) => (days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`);
 
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
-  const { filter = 'open' } = await searchParams;
-  const results = await listOrders(getD1(), filter);
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string }> }) {
+  const params = await searchParams;
+  const filter = FILTERS.find(f => f.value === params.filter)?.value ?? 'open';
+  const query = typeof params.q === 'string' ? params.q.trim().slice(0, 254) : '';
+  const db = getD1();
+  const results = await listOrders(db, filter, query);
+  const showsPaid = (order: typeof results[number]) =>
+    !!order.paid_at && refundedInAll(order) === 0 && order.status !== 'refunded' && order.status !== 'cancelled';
+  const explainSetup = results.some(showsPaid) && goLiveProblems().length > 0 && !(await getShopStatus(db)).live;
+  const reminder = await cartReminderCard(db);
+  // Gift cards (lib/gift-cards.ts): shown once they can be sold (redeeming at checkout shipped).
+  const gifts = GIFT_CARDS_SELLABLE ? await getGiftSettings(db) : null;
+  const rows: OrderListEntry[] = results.map(order => {
+    const refunded = refundedInAll(order);
+    const pickup = isPickupOrder(order.fulfillment, order.shipping_address);
+    const badges: OrderListEntry['badges'] = [{ label: orderLabel(order.status, pickup), tone: order.status === 'pending' || order.status === 'processing' ? 'current' : undefined }];
+    const updatePickup = pickup && order.status === 'processing';
+    if (pickup) badges.push({ label: 'Pickup' });
+    if (updatePickup) badges.push({ label: 'Update pickup' });
+    if (showsPaid(order)) badges.push({ label: 'Paid' });
+    if (delayNoticeDue(order.status, order.paid_at ?? order.created_at)) badges.push({ label: 'Delay notice due', tone: 'warning' });
+    return {
+      href: `/admin/orders/${order.id}${updatePickup ? '?task=update' : ''}`,
+      reference: `#${order.id}`,
+      title: order.customer_name ?? 'No customer',
+      items: itemsSummary(order.items) || undefined,
+      selectable: (BULK_CLOSABLE_STATUSES as string[]).includes(order.status),
+      pickup,
+      badges,
+      date: new Date(order.created_at.replace(' ', 'T') + 'Z'),
+      dateLabel: age(ageInDays(order.created_at)),
+      context: [order.customer_email ?? '', order.tracking_number ? `${order.tracking_carrier ?? ''} ${order.tracking_number}`.trim() : ''].filter(Boolean),
+      total: formatPrice(order.total_amount),
+      refunded: refunded > 0 ? formatPrice(refunded) : undefined,
+      // In the Open view, what waits on the owner is listed apart from what is already on its way.
+      ...(filter === 'open' ? { group: (NEEDS_YOU_STATUSES as string[]).includes(order.status) ? 'Needs you' : 'Ready or on its way' } : {}),
+    };
+  });
 
   return (
     <div>
@@ -24,60 +69,23 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <div>
           <h1 className={ui.title}>Orders</h1>
           <p className={ui.sub}>
-            Oldest first. Tap an order to update it. Paid orders not shipped {DELAY_FLAG_DAYS} days after payment are
-            flagged for a delay notice: the shipping page promises an email before day 30. You also get this
-            list by email each morning (Settings &rarr; Your email).
+            {filter === 'open'
+              ? 'Orders that need you come first, longest waiting on top. '
+              : ['pending', 'processing', 'ready_for_pickup', 'shipped', 'out_for_delivery'].includes(filter)
+                ? 'Longest waiting first. '
+                : 'Newest first. '}
+            A paid order that is not sent after {DELAY_FLAG_DAYS} days gets a mark, so you can write to that customer.
           </p>
+          {explainSetup && <p className={ui.sub}>You can finish paid orders now. Payment setup is for new orders.</p>}
         </div>
       </div>
 
-      <nav className={styles.filters} aria-label="Filter orders">
-        {FILTERS.map((f) => (
-          <Link key={f} href={`/admin/orders?filter=${f}`} className={ui.preset} aria-current={f === filter ? 'page' : undefined}>
-            {label(f)}
-          </Link>
-        ))}
-      </nav>
+      <CartReminderCard {...reminder} />
+      {gifts && <GiftCardsCard initial={gifts} note={giftCardsScheduled() ? undefined : 'Buyers can send a card now or to themselves; “send on a date” needs this site’s daily job. Ask us.'} />}
 
-      {results.length === 0 ? (
-        <div className={ui.empty}>
-          <p>No orders in this view.</p>
-        </div>
-      ) : (
-        <ul className={ui.rows}>
-          {results.map((o) => {
-            const late = delayNoticeDue(o.status, o.paid_at ?? o.created_at);
-            const placed = new Date(o.created_at.replace(' ', 'T') + 'Z');
-            return (
-              <li key={o.id} className={ui.row}>
-                <Link href={`/admin/orders/${o.id}`} className={`${ui.rowLink} ${styles.order}`}>
-                  <span className={styles.num}>#{o.id}</span>
-                  <span className={ui.rowText}>
-                    <span className={ui.rowName}>{o.customer_name ?? 'No customer'}</span>
-                    <span className={styles.badges}>
-                      <span className={`${ui.badge} ${o.status === 'pending' || o.status === 'processing' ? ui.badgeCurrent : ''}`}>{label(o.status)}</span>
-                      {o.fulfillment === 'pickup' && <span className={ui.badge}>Pickup</span>}
-                      {late && <span className={`${ui.badge} ${ui.badgeHidden}`}>Delay notice due</span>}
-                    </span>
-                    <span className={`${ui.rowMeta} ${styles.meta}`}>
-                      <time dateTime={placed.toISOString()} title={placed.toLocaleDateString('en-US', { timeZone: 'UTC' })}>
-                        {age(ageInDays(o.created_at))}
-                      </time>
-                      {o.customer_email && <> &middot; {o.customer_email}</>}
-                      {o.tracking_number && <> &middot; {o.tracking_carrier ?? ''} {o.tracking_number}</>}
-                    </span>
-                  </span>
-                  <span className={styles.money}>
-                    {formatPrice(o.total_amount)}
-                    {o.refunded_amount ? <small>&minus;{formatPrice(o.refunded_amount)} refunded</small> : null}
-                  </span>
-                </Link>
-                <CaretRight size={16} aria-hidden="true" className={styles.caret} />
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {/* New results start with no selection. A previous search must never leave hidden orders ticked. */}
+      <OrdersList key={`${filter}:${query}`} basePath="/admin/orders" filters={FILTERS} selected={filter} query={query}
+        rows={rows} visibleFilters={VISIBLE_FILTERS} bulkLimit={BULK_CLOSE_MAX} />
     </div>
   );
 }

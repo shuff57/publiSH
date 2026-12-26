@@ -4,6 +4,7 @@ import { isPlatformOwner, ownerSecret, ownerSessionCookie } from '@/lib/publish-
 import { askSitesByLhd, publishLoginEnv } from '@/lib/publish-login';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { site } from '@/lib/site';
+import { choicesCookie, choicesFit } from '@/lib/publish-login-sites';
 
 // The way back from LeftHandDev for publiSH's one login page (showcase Worker only). The browser's `state`
 // must match its cookie, the code is traded, and the ID TOKEN IS VERIFIED (lib/publish-lhd.ts finishLogin)
@@ -21,10 +22,11 @@ export async function GET(req: Request) {
   if (!site().showcase) return new Response('Not found', { status: 404 });
   const origin = new URL(req.url).origin;
   const admin = readLoginIntent(req.headers.get('cookie')) === 'admin';
-  const done = (location: string, session?: string) => {
+  const done = (location: string, session?: string, choices?: string) => {
     const headers = new Headers({ location, 'cache-control': 'no-store' });
     headers.append('set-cookie', clearStateCookie());
     if (session) headers.append('set-cookie', session);
+    if (choices) headers.append('set-cookie', choices);
     return new Response(null, { status: 302, headers });
   };
   const back = (error: string) => done(`${origin}${admin ? '/admin' : '/login'}?error=${error}`);
@@ -55,9 +57,12 @@ export async function GET(req: Request) {
   const answer = await askSitesByLhd(who.email, who.groups, ip, { env });
   if (answer.ok) {
     if (answer.sites.length === 1) return done(answer.sites[0].url);
-    const choices = answer.sites.map(({ name, url }) => ({ name, url }));
-    const packed = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(choices)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return done(`${origin}/login#sites=${packed}`);
+    // Several sites: the choices go to /login in a short HttpOnly cookie, and /login checks each one on the server
+    // (lib/publish-login-sites.ts readChoices): no list of sites in the page, no choices from the address.
+    const choices = choicesCookie(answer.sites.map(({ name, url }) => ({ name, url })));
+    // Too many for one cookie (a browser would drop it without a word): say so instead of a page with no list.
+    if (!choicesFit(choices)) return back('too_many_sites');
+    return done(`${origin}/login?choose=1`, undefined, choices);
   }
   if (answer.throttled) return back('throttled');
   return back(answer.unavailable ? 'unavailable' : 'no_site');

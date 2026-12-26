@@ -1,3 +1,5 @@
+import { resolveSiteKey } from './sites';
+import { siteStatement } from './site-key-db';
 // A client site's own domain (docs/custom-domains-design.md), on publiSH's owner board only (the showcase Worker).
 // The client points their domain at us and nothing is deployed: Cloudflare for SaaS on the lefthanddev.com zone holds
 // it as a "custom hostname", the zone's */* route sends its traffic to the publish-domains forwarder, and the forwarder
@@ -63,6 +65,7 @@ export interface SiteDomain {
   site: string;
   hostname: string;
   cfId: string;
+  shopRouteReady?: boolean;
   status: DomainStatus;
   records: DnsRecord[];
   /** What Cloudflare said is wrong, in its words, or ''. */
@@ -70,6 +73,7 @@ export interface SiteDomain {
   verifiedAt: string | null;
   inUseAt: string | null;
   checkedAt: string | null;
+  withdrawnAt?: string;
 }
 
 // --- Cloudflare -------------------------------------------------------------------------------------
@@ -96,13 +100,13 @@ export interface CfHostname {
   ssl?: { status?: unknown; validation_records?: unknown; validation_errors?: unknown };
 }
 
-type CfAnswer = { ok: true; result: CfHostname | null } | { ok: false; status: number; codes: number[] };
+type CfAnswer<T> = { ok: true; result: T | null } | { ok: false; status: number; codes: number[] };
 
 /** Cloudflare's "this hostname is already on the zone" (left there by hand, or by another account's zone). */
 const CF_DUPLICATE = 1406;
 
-async function cfCall(cf: CfConfig, method: 'POST' | 'GET' | 'DELETE', id: string, body: unknown, fetchImpl: typeof fetch, timeoutMs = 8000): Promise<CfAnswer> {
-  const url = `https://api.cloudflare.com/client/v4/zones/${cf.zoneId}/custom_hostnames${id ? `/${encodeURIComponent(id)}` : ''}`;
+export async function cfCall<T = CfHostname>(cf: CfConfig, method: 'POST' | 'GET' | 'PATCH' | 'DELETE', id: string, body: unknown, fetchImpl: typeof fetch, timeoutMs = 8000, query?: URLSearchParams): Promise<CfAnswer<T>> {
+  const url = `https://api.cloudflare.com/client/v4/zones/${cf.zoneId}/custom_hostnames${id ? `/${encodeURIComponent(id)}` : ''}${query ? `?${query}` : ''}`;
   try {
     const res = await fetchImpl(url, {
       method,
@@ -110,7 +114,7 @@ async function cfCall(cf: CfConfig, method: 'POST' | 'GET' | 'DELETE', id: strin
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    const json = (await res.json().catch(() => null)) as { success?: boolean; result?: CfHostname; errors?: { code?: unknown }[] } | null;
+    const json = (await res.json().catch(() => null)) as { success?: boolean; result?: T; errors?: { code?: unknown }[] } | null;
     if (res.ok && json?.success !== false) return { ok: true, result: json?.result ?? null };
     const codes = (json?.errors ?? []).map((e) => Number(e?.code)).filter(Number.isFinite);
     // Never the token or the request: the status and Cloudflare's error codes only.
@@ -159,12 +163,14 @@ interface Row {
   site: string;
   hostname: string;
   cf_id: string;
+  shop_route_ready?: number | null;
   status: DomainStatus;
   records_json: string;
   problem: string;
   verified_at: string | null;
   in_use_at: string | null;
   checked_at: string | null;
+  withdrawn_at?: string | null;
 }
 
 function parseRecords(json: string): DnsRecord[] {
@@ -177,108 +183,160 @@ function parseRecords(json: string): DnsRecord[] {
 }
 
 const fromRow = (r: Row): SiteDomain => ({
-  site: r.site,
+  site: resolveSiteKey(r.site),
   hostname: r.hostname,
   cfId: r.cf_id,
+  ...(r.shop_route_ready == null ? {} : { shopRouteReady: r.shop_route_ready === 1 }),
   status: r.status === 'verified' ? 'verified' : 'pending',
   records: parseRecords(r.records_json),
   problem: r.problem ?? '',
   verifiedAt: r.verified_at,
   inUseAt: r.in_use_at,
   checkedAt: r.checked_at,
+  ...(r.withdrawn_at ? { withdrawnAt: r.withdrawn_at } : {}),
 });
 
 /** Every site's domain, by site key. No table yet (migration 0080 not applied) reads as none. */
 export async function readDomains(db: Db): Promise<Map<string, SiteDomain>> {
   try {
     const { results } = await db.prepare('SELECT * FROM site_domains').bind().all<Row>();
-    return new Map(results.map((r) => [r.site, fromRow(r)]));
+    return new Map(results.map((r) => [resolveSiteKey(r.site), fromRow(r)]));
   } catch {
     return new Map();
   }
 }
 
-async function readOne(db: Db, site: string): Promise<SiteDomain | null> {
-  const row = await db.prepare('SELECT * FROM site_domains WHERE site = ?').bind(site).first<Row>();
+export async function readDomain(db: Db, site: string): Promise<SiteDomain | null> {
+  const row = await siteStatement(db, 'SELECT * FROM site_domains WHERE site = ?site', site).first<Row>();
   return row ? fromRow(row) : null;
 }
 
-async function store(db: Db, site: string, host: string, r: CfHostname | null, now: Date) {
+async function store(db: Db, site: string, host: string, id: string, r: CfHostname | null, now: Date) {
   const { status, problem } = statusFrom(r);
   const at = now.toISOString();
-  await db
-    .prepare(
-      `UPDATE site_domains SET status = ?, problem = ?, records_json = ?, checked_at = ?,
+  await siteStatement(
+    db,
+    `UPDATE site_domains SET status = ?, problem = ?, records_json = ?, checked_at = ?,
          verified_at = CASE WHEN ? = 'verified' THEN COALESCE(verified_at, ?) ELSE verified_at END
-       WHERE site = ?`
-    )
-    .bind(status, problem, JSON.stringify(recordsFrom(host, r)), at, status, at, site)
+       WHERE site = ?site AND cf_id = ? AND withdrawn_at IS NULL`,
+    status, problem, JSON.stringify(recordsFrom(host, r)), at, status, at, site, id,
+  )
     .run();
 }
 
 // --- what the board's buttons do ---------------------------------------------------------------------
 
-export type DomainError = HostnameRefusal | 'domain_taken' | 'domain_has' | 'domain_cloudflare' | 'domain_failed' | 'domain_none';
+/** How Cloudflare validates a name and issues its certificate: over HTTP, once the CNAME is in place. */
+const VALIDATION = { method: 'http', type: 'dv' };
+
+/** A row whose hostname Cloudflare no longer holds: nothing added at the client's DNS can bring it back. */
+export const CLOUDFLARE_GONE = 'Cloudflare no longer has this domain. Remove it here and add it again.';
+
+/**
+ * Has Cloudflare validate the name again from the start. A pending one is checked less and less often, turns Moved after
+ * 7 days and is deleted 7 days after that; this restarts the schedule and brings a Moved one back to pending.
+ */
+export async function revalidateDomain(cf: CfConfig, id: string, fetchImpl: typeof fetch, timeoutMs = 8000) {
+  return cfCall(cf, 'PATCH', id, { ssl: VALIDATION }, fetchImpl, timeoutMs);
+}
+
+export type DomainError = HostnameRefusal | 'domain_taken' | 'domain_has' | 'domain_cloudflare' | 'domain_refused' | 'domain_key' | 'domain_failed' | 'domain_none' | 'domain_removing';
+
+/** Cloudflare's "not authorised" codes (an API token without the permission, or a bad token). */
+const CF_AUTH = [10000, 9109];
+
+/**
+ * What a Cloudflare refusal means for the owner. No answer at all (status 0) or Cloudflare's own trouble (5xx) is
+ * "didn't answer, try again"; the board's key lacking the permission (401/403 or an auth code) is "the key can't do
+ * this"; the hostname already held elsewhere is "taken on Cloudflare"; any other 4xx (400 1411 for a reserved name
+ * like example.com) is "Cloudflare won't accept this address".
+ */
+export function cfError(a: { status: number; codes: number[] }): DomainError {
+  if (a.status === 0 || a.status >= 500) return 'domain_failed';
+  if (a.status === 401 || a.status === 403 || a.codes.some((c) => CF_AUTH.includes(c))) return 'domain_key';
+  if (a.codes.includes(CF_DUPLICATE)) return 'domain_cloudflare';
+  return 'domain_refused';
+}
 
 /**
  * Add: the owner typed a domain for a site. The hostname is reserved here first (one site per hostname, one
  * hostname per site), then Cloudflare is asked to make the custom hostname; if it refuses, the reservation goes.
  */
-export async function addDomain(db: Db, cf: CfConfig, site: string, raw: string, fetchImpl: typeof fetch = fetch, now = new Date()): Promise<DomainError | null> {
+export async function addDomain(db: Db, cf: CfConfig, site: string, raw: string, fetchImpl: typeof fetch = fetch, now = new Date(), fromShop = false): Promise<DomainError | null> {
   const read = readHostname(raw);
   if ('refused' in read) return read.refused;
   const host = read.host;
-  if (await readOne(db, site)) return 'domain_has';
+  if (await readDomain(db, site)) return 'domain_has';
   const holder = await db.prepare('SELECT site FROM site_domains WHERE hostname = ?').bind(host).first<{ site: string }>();
   if (holder) return 'domain_taken';
   try {
-    await db.prepare('INSERT INTO site_domains (site, hostname, checked_at) VALUES (?, ?, ?)').bind(site, host, now.toISOString()).run();
+    const sql = fromShop
+      ? 'INSERT INTO site_domains (site, hostname, checked_at, shop_route_ready) VALUES (?site, ?, ?, 0)'
+      : 'INSERT INTO site_domains (site, hostname, checked_at) VALUES (?site, ?, ?)';
+    await siteStatement(db, sql, site, host, now.toISOString()).run();
   } catch {
     // The same hostname or site, a moment ago in another tab.
     return 'domain_taken';
   }
   // HTTP validation: once the client's CNAME is in place Cloudflare checks the hostname and issues its certificate
   // over it (the 2026-12-09 spike: active about 3 minutes after the record was added).
-  const made = await cfCall(cf, 'POST', '', { hostname: host, ssl: { method: 'http', type: 'dv' } }, fetchImpl);
+  const made = await cfCall(cf, 'POST', '', { hostname: host, ssl: VALIDATION }, fetchImpl);
   if (!made.ok || typeof made.result?.id !== 'string') {
-    await db.prepare('DELETE FROM site_domains WHERE site = ? AND cf_id = ?').bind(site, '').run();
-    return !made.ok && made.codes.includes(CF_DUPLICATE) ? 'domain_cloudflare' : 'domain_failed';
+    await siteStatement(db, 'DELETE FROM site_domains WHERE site = ?site AND cf_id = ?', site, '').run();
+    return made.ok ? 'domain_failed' : cfError(made);
   }
-  await db.prepare('UPDATE site_domains SET cf_id = ? WHERE site = ?').bind(made.result.id, site).run();
-  await store(db, site, host, made.result, now);
-  return null;
-}
-
-/** Check: asks Cloudflare again and keeps what it says (status, records, its error if any). */
-export async function checkDomain(db: Db, cf: CfConfig, site: string, fetchImpl: typeof fetch = fetch, now = new Date(), timeoutMs = 8000): Promise<DomainError | null> {
-  const d = await readOne(db, site);
-  if (!d) return 'domain_none';
-  if (!d.cfId) return 'domain_failed';
-  const got = await cfCall(cf, 'GET', d.cfId, null, fetchImpl, timeoutMs);
-  if (!got.ok && got.status === 404) {
-    await db
-      .prepare("UPDATE site_domains SET status = 'pending', problem = ?, checked_at = ? WHERE site = ?")
-      .bind('Cloudflare no longer has this domain. Remove it here and add it again.', now.toISOString(), site)
-      .run();
-    return null;
-  }
-  if (!got.ok) return 'domain_failed';
-  await store(db, site, d.hostname, got.result, now);
+  await siteStatement(db, 'UPDATE site_domains SET cf_id = ? WHERE site = ?site', made.result.id, site).run();
+  await store(db, site, host, made.result.id, made.result, now);
   return null;
 }
 
 /**
- * Remove: the custom hostname goes from Cloudflare first, then the row. A hostname Cloudflare still holds is never
- * forgotten here (it would keep routing and keep counting toward the bill); one it no longer has is fine.
+ * Check: asks Cloudflare again and keeps what it says (status, records, its error if any). A hostname whose validation
+ * has stopped is restarted, one that was live only when `restartLive` says so; a restart that fails is an error.
  */
-export async function removeDomain(db: Db, cf: CfConfig, site: string, fetchImpl: typeof fetch = fetch): Promise<DomainError | null> {
-  const d = await readOne(db, site);
+export async function checkDomain(db: Db, cf: CfConfig, site: string, fetchImpl: typeof fetch = fetch, now = new Date(), timeoutMs = 8000, restartLive = false): Promise<DomainError | null> {
+  const d = await readDomain(db, site);
+  if (!d) return 'domain_none';
+  if (d.withdrawnAt) return 'domain_removing';
+  if (!d.cfId) return 'domain_failed';
+  const got = await cfCall(cf, 'GET', d.cfId, null, fetchImpl, timeoutMs);
+  const markGone = async () => {
+    await siteStatement(db, "UPDATE site_domains SET status = 'pending', problem = ?, checked_at = ? WHERE site = ?site AND cf_id = ? AND withdrawn_at IS NULL", CLOUDFLARE_GONE, now.toISOString(), site, d.cfId)
+      .run();
+    return null;
+  };
+  if (!got.ok) return got.status === 404 ? markGone() : cfError(got);
+  let result = got.result;
+  let failed: DomainError | null = null;
+  // A name that ran out of validation time is started again rather than left to be deleted.
+  if ((restartLive || !d.inUseAt) && (result?.status === 'moved' || result?.status === 'deleted')) {
+    const again = await revalidateDomain(cf, d.cfId, fetchImpl, timeoutMs);
+    if (!again.ok && again.status === 404) return markGone();
+    if (!again.ok) failed = cfError(again);
+    else result = again.result ?? result;
+  }
+  await store(db, site, d.hostname, d.cfId, result, now);
+  return failed;
+}
+
+// Outlast the 60-second edge cache plus the shop's 45-second redirect expiry.
+export const DOMAIN_DRAIN_MS = 120_000;
+
+/** Withdraw the shop redirect before deleting the hostname. Keep the withdrawal durable across retries. */
+export async function removeDomain(db: Db, cf: CfConfig, site: string, fetchImpl: typeof fetch = fetch, now = new Date()): Promise<DomainError | null> {
+  const d = await readDomain(db, site);
   if (!d) return null;
+  const at = now.toISOString();
+  const withdrawn = await siteStatement(db, `UPDATE site_domains SET withdrawn_at = COALESCE(withdrawn_at, ?), checked_at = ?
+    WHERE site = ?site AND hostname = ? RETURNING withdrawn_at, in_use_at`, at, at, site, d.hostname)
+    .first<{ withdrawn_at: string; in_use_at: string | null }>();
+  if (!withdrawn) return 'domain_none';
+  if (withdrawn.in_use_at && +now - Date.parse(withdrawn.withdrawn_at) < DOMAIN_DRAIN_MS) return 'domain_removing';
   if (d.cfId) {
     const gone = await cfCall(cf, 'DELETE', d.cfId, null, fetchImpl);
-    if (!gone.ok && gone.status !== 404) return 'domain_failed';
+    if (!gone.ok && gone.status !== 404) return cfError(gone);
   }
-  await db.prepare('DELETE FROM site_domains WHERE site = ?').bind(site).run();
+  await siteStatement(db, 'DELETE FROM site_domains WHERE site = ?site', site).run();
   return null;
 }
 
@@ -290,7 +348,7 @@ export const RECHECK_VERIFIED_MS = 24 * 60 * 60_000;
 /** The domains due a check: pending ones not asked in the last minute, verified ones not asked in the last day. */
 export function dueForCheck(domains: Iterable<SiteDomain>, now: Date): SiteDomain[] {
   const age = (d: SiteDomain) => (d.checkedAt ? now.getTime() - Date.parse(d.checkedAt) : Infinity);
-  return [...domains].filter((d) => d.cfId && age(d) >= (d.status === 'pending' ? RECHECK_MS : RECHECK_VERIFIED_MS));
+  return [...domains].filter((d) => d.cfId && !d.withdrawnAt && age(d) >= (d.status === 'pending' ? RECHECK_MS : RECHECK_VERIFIED_MS));
 }
 
 /**
@@ -313,7 +371,7 @@ export async function refreshDomains(db: Db, cf: CfConfig | null, domains: Map<s
 export async function markInUse(db: Db, site: string, stage: 'preview' | 'trial' | 'live' | null, now = new Date()): Promise<void> {
   if (stage !== 'live') return;
   try {
-    await db.prepare("UPDATE site_domains SET in_use_at = ? WHERE site = ? AND in_use_at IS NULL AND status = 'verified'").bind(now.toISOString(), site).run();
+    await siteStatement(db, "UPDATE site_domains SET in_use_at = ? WHERE site = ?site AND in_use_at IS NULL AND status = 'verified'", now.toISOString(), site).run();
   } catch {
     // No table yet: nothing to mark.
   }

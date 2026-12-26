@@ -36,3 +36,13 @@
     width: 100%;
   }
 }
+
+/* In everyday type, like the other forms: sites with their own CSS keep their look. */
+:where(:global(html:not([data-own-css]))) .intro { font-size: 16px; font-weight: 400; line-height: 1.55; letter-spacing: normal; }
+:where(:global(html:not([data-own-css]))) .form :global(.form-label) { font-size: 16px; letter-spacing: normal; text-transform: none; color: var(--text); }
+:where(:global(html:not([data-own-css]))) .form :global(.form-input) { min-height: 50px; font-size: 17px; background: var(--field-bg); border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+:where(:global(html:not([data-own-css]))) .success { font-size: 16px; line-height: 1.55; letter-spacing: normal; }
+:where(:global(html:not([data-own-css]))) .soft { font-weight: 400; color: var(--text-muted); }
+.choice { display: block; }
+:where(:global(html:not([data-own-css]))) .choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
+:where(:global(html:not([data-own-css]))) .choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent-hover, var(--text)); }

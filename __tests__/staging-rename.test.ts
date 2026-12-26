@@ -1,5 +1,6 @@
-// The staging Worker is called 4u3d-staging (the business's filed name is 4U3D). Internal names stay:
-// the production Worker `3d4u`, the D1 databases, the R2 bucket, `SITE = "3d4u"` and the Rauthy client ids.
+// The staging Worker is called 4u3d-staging (the business's filed name is 4U3D), and the site key is 4u3d (2026-12-21,
+// stage 1). Cloudflare names stay until stage 2: the production Worker `3d4u`, the D1 databases, the R2 bucket, and the
+// Rauthy client ids.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -25,8 +26,9 @@ describe('staging is 4u3d-staging', () => {
     expect(stagingVars).toMatch(/^NEXT_PUBLIC_SITE_URL = "https:\/\/4u3d-staging\.your-account\.workers\.dev"$/m);
   });
 
-  it('keeps the site key, the database and the bucket', () => {
-    expect(stagingVars).toMatch(/^SITE = "3d4u"$/m);
+  it('has the new site key, and keeps the database and the bucket', () => {
+    expect(stagingVars).toMatch(/^SITE = "4u3d"$/m);
+    expect(toml).toMatch(/^\[vars\]\n(?:#.*\n)*SITE = "4u3d"$/m);
     expect(toml).toMatch(/\[\[env\.staging\.d1_databases\]\][^[]*database_name = "3d4u-staging"[^[]*database_id = "YOUR_D1_DATABASE_ID"/);
     expect(toml).toMatch(/\[\[env\.staging\.r2_buckets\]\][^[]*bucket_name = "3d4u-staging-images"/);
   });

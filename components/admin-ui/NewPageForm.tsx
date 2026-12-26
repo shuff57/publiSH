@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Choices from './Choices';
 import { Plus } from '@phosphor-icons/react';
 import { slugFromTitle } from '@/lib/page-slugs';
 import { STARTERS, type StarterKey } from '@/components/site-sections/defaults';
@@ -26,7 +27,12 @@ export default function NewPageForm({ go }: { go?: (href: string) => void } = {}
     e.preventDefault();
     setBusy(true);
     setError('');
-    const res = await fetch('/api/admin/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, slug: shown, starter }) });
+    const res = await fetch('/api/admin/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, slug: shown, starter }) }).catch(() => null);
+    if (!res) {
+      setBusy(false);
+      setError('Could not connect. Check your pages before trying again.');
+      return;
+    }
     const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { key: string } };
     if (!res.ok || !json.success || !json.data) {
       setBusy(false);
@@ -74,7 +80,7 @@ export default function NewPageForm({ go }: { go?: (href: string) => void } = {}
       </div>
       <fieldset className={styles.starters}>
         <legend className={ui.label}>Start from</legend>
-        <div className={styles.grid}>
+        <Choices className={styles.grid} noun="layouts">
           {STARTERS.map((st) => (
             <label key={st.key} className={styles.starter}>
               {/* Named by its title only; the line under it is its description (so "Address" names one box). */}
@@ -86,8 +92,8 @@ export default function NewPageForm({ go }: { go?: (href: string) => void } = {}
               <span id={`${uid}-${st.key}-d`} className={styles.desc}>{st.description}</span>
             </label>
           ))}
-        </div>
-        <p className={ui.help}>Every part can be changed, moved or removed afterwards.</p>
+        </Choices>
+        <p className={ui.help}>Starting with {STARTERS.find(s => s.key === starter)?.label}. You can change it later.</p>
       </fieldset>
       {error && <p className={ui.help} role="alert" style={{ color: 'var(--form-error-text)' }}>{error}</p>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

@@ -79,11 +79,11 @@ describe('making and managing a page', () => {
     const { data } = await make('Care notes');
     const key = data!.key;
     const st = await store.getPageState(db, key);
-    expect((await page.POST(json('POST', { doc: st.draft }), ctx(key))).status).toBe(200);
+    expect((await page.POST(json('POST', { doc: st.draft, revision: st.editRevision }), ctx(key))).status).toBe(200);
     expect((await store.getPublishedBySlug(db, 'care-notes'))?.title).toBe('Care notes');
 
     const m = { header: [{ label: 'Care', href: '/care-notes' }, { label: 'Maker', href: '/maker' }], footer: { heading: 'Studio', items: [{ label: 'Care', href: '/care-notes#wood' }] } };
-    expect((await menuApi.PUT(json('PUT', m))).status).toBe(200);
+    expect((await menuApi.PUT(json('PUT', { ...m, revision: (await menus.getEditableMenus(db)).revision }))).status).toBe(200);
 
     const moved = await settings.PATCH(json('PATCH', { title: 'Caring for pieces', slug: 'care', description: 'How to look after them.' }), ctx(key));
     expect(moved.status).toBe(200);
@@ -136,10 +136,10 @@ describe('menus', () => {
     session = null;
     expect((await menuApi.PUT(json('PUT', m))).status).toBe(401);
     session = { user: { role: 'admin' } };
-    expect((await menuApi.PUT(json('PUT', m))).status).toBe(200);
+    expect((await menuApi.PUT(json('PUT', { ...m, revision: (await menus.getEditableMenus(d1(sqlite))).revision }))).status).toBe(200);
     // Saved without a footer line: the built-in one is kept.
     expect(await menus.getSiteMenus(d1(sqlite))).toEqual({ ...m, footer: { ...m.footer, tagline: menus.DEFAULT_MENUS.footer.tagline } });
-    expect((await menuApi.PUT(json('PUT', { ...m, footer: { ...m.footer, tagline: '  Made in Chico.  ' } }))).status).toBe(200);
+    expect((await menuApi.PUT(json('PUT', { ...m, revision: (await menus.getEditableMenus(d1(sqlite))).revision, footer: { ...m.footer, tagline: '  Made in Chico.  ' } }))).status).toBe(200);
     expect((await menus.getSiteMenus(d1(sqlite))).footer.tagline).toBe('Made in Chico.');
     expect((await menuApi.PUT(json('PUT', { ...m, footer: { ...m.footer, tagline: 'x'.repeat(201) } }))).status).toBe(400);
     menus.resetMenusCache();

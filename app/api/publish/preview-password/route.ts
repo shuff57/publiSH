@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   // sign-in has ended (lib/auth/grace.ts), and only when the stage the board last gave is stored here
   // (lib/site-stage.ts). The PREVIEW var alone is not enough: it is also the fallback when publiSH and
   // this database can't be read, which a live site must never fall back into here.
-  if (site().key === '3d4u' || !site().stageFromBoard || !isOpenPreview() || !passwordLoginAllowed()) return no(403, 'not_a_preview');
+  if (site().key === '4u3d' || !site().stageFromBoard || !isOpenPreview() || !passwordLoginAllowed()) return no(403, 'not_a_preview');
   const db = getD1();
   const stage = await storedStage(db);
   if (stage !== 'preview' && stage !== 'trial') return no(403, 'not_a_preview');

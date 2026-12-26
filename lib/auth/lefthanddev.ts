@@ -3,7 +3,8 @@
 // ones live on behind the grace switch, lib/auth/grace.ts). It signs in everyone:
 //
 //  - A shop ADMIN: the profile's email is verified by LeftHandDev, the account is in this site's admin
-//    group (`<SITE>-admin`, e.g. `3d4u-admin`, set in Rauthy admin -> Groups), AND its email matches an
+//    group (lhdAdminGroup: the site's `adminGroup`, e.g. 4U3D's `3d4u-admin`, else `<SITE>-admin`, set in Rauthy admin ->
+//    Groups), AND its email matches an
 //    admin_users row. An email match alone is not enough: whoever can read an admin's mailbox could
 //    otherwise make a matching LeftHandDev account. Nobody becomes an admin any other way: no admin
 //    row is ever made from a LeftHandDev sign-in.
@@ -22,6 +23,7 @@
 
 import type { getD1 } from '@/lib/db';
 import { upsertCustomerByEmail } from '@/lib/customers';
+import { DEFAULT_SITE, isSiteKey, resolveSiteKey, SITES, type SiteConfig } from '@/lib/sites';
 
 type DB = ReturnType<typeof getD1>;
 type Env = Record<string, string | undefined>;
@@ -38,9 +40,14 @@ export function isLhdAuthEnabled(env: Env = process.env): boolean {
   return Boolean(env.AUTH_LHD_ID && env.AUTH_LHD_SECRET);
 }
 
-/** The Rauthy group whose members may administer this site: AUTH_LHD_ADMIN_GROUP, else `<SITE>-admin`. */
+/**
+ * The Rauthy group whose members may administer this site: AUTH_LHD_ADMIN_GROUP, else the site's own `adminGroup`
+ * (lib/sites.ts: 4U3D keeps `3d4u-admin` after its key became 4u3d), else `<SITE>-admin`.
+ */
 export function lhdAdminGroup(env: Env = process.env): string {
-  return env.AUTH_LHD_ADMIN_GROUP || `${env.SITE || '3d4u'}-admin`;
+  if (env.AUTH_LHD_ADMIN_GROUP) return env.AUTH_LHD_ADMIN_GROUP;
+  const key = resolveSiteKey(env.SITE || DEFAULT_SITE);
+  return (isSiteKey(key) ? (SITES[key] as SiteConfig).adminGroup : undefined) ?? `${key}-admin`;
 }
 
 /**

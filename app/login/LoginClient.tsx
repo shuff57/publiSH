@@ -4,6 +4,9 @@ import { signIn, getSession, getProviders } from 'next-auth/react';
 import { useState, useEffect, Suspense, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { Eye, EyeSlash } from '@phosphor-icons/react';
+import { useSite } from '@/components/SiteProvider';
+import SignInNotice from './SignInNotice';
 
 // Only same-origin paths are honored for post-login redirect. Absolute
 // URLs, protocol-relative `//evil.com`, and non-http schemes (javascript:,
@@ -24,15 +27,27 @@ function safeCallback(raw: string | null): string {
   return raw;
 }
 
-function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdReady: boolean }) {
+function LoginForm({ passwordLogin, lhdReady, publishLoginUrl }: { passwordLogin: boolean; lhdReady: boolean; publishLoginUrl?: string }) {
   const router = useRouter();
+  const { name: siteName } = useSite();
   const searchParams = useSearchParams();
   const callbackUrl = safeCallback(searchParams.get('callbackUrl'));
+  // Opened from the admin: an owner on the way to their site, not a customer who may want an account.
+  const owner = /^\/admin(?:[/?#]|$)/.test(callbackUrl);
   const justReset = passwordLogin && searchParams.get('reset') === '1';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  // A refusal (wrong details, too many tries) comes with the ways forward; a failed connection only says try again.
+  const [error, setError] = useState<{ text: string; next: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
+  // A slow answer: after three seconds a line under the button says it is still working.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(timer);
+  }, [loading]);
   // Google (the grace period only, lib/auth/grace.ts) is hidden when the provider isn't registered on the
   // server (env vars unset), otherwise clicking it 500s with "server configuration" from NextAuth.
   const [googleEnabled, setGoogleEnabled] = useState(false);
@@ -62,7 +77,8 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError(null);
+    setSlow(false);
     setLoading(true);
     try {
       const result = await signIn('unified-credentials', {
@@ -71,34 +87,36 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
         redirect: false,
       });
       if (result?.error) {
-        setError(
-          result.code === 'too_many_attempts'
+        setError({
+          text: result.code === 'too_many_attempts'
             ? 'Too many failed sign-in attempts. Please wait up to 15 minutes and try again.'
-            : 'Invalid email or password'
-        );
+            : 'Invalid email or password',
+          next: true,
+        });
       } else {
         const session = await getSession();
         const role = session?.user?.role;
-        // Admins land on the catalog by default, but honor an explicit
-        // callbackUrl. '/account' is the no-callback default.
+        // The admin entry point chooses setup or the catalog. Explicit
+        // callbacks still take precedence over the '/account' fallback.
         const target =
           role === 'admin'
             ? callbackUrl && callbackUrl !== '/account'
               ? callbackUrl
-              : '/admin/pieces'
+              : '/admin'
             : callbackUrl;
         router.push(target);
         router.refresh();
       }
     } catch {
-      setError('Something went wrong. Please try again.');
+      setError({ text: 'Something went wrong. Please try again.', next: false });
     } finally {
       setLoading(false);
+      setSlow(false);
     }
   }
 
   const terms = (
-    <p className="muted-text">
+    <p className="muted-text auth-terms">
       By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
     </p>
   );
@@ -107,7 +125,8 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-card-head">
-          <h1 className="auth-card-title">Sign In</h1>
+          <h1 className="auth-card-title">{owner ? 'Sign in to change your site' : 'Sign In'}</h1>
+          {owner && <p className="auth-for plain-only">For the owner of {siteName}.<br />Just looking? <Link href="/">Go to the site</Link></p>}
         </div>
 
         {handoff === 'working' && (
@@ -140,24 +159,32 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
           >
             Sign in with LeftHandDev
           </button>
-        ) : (
+        ) : publishLoginUrl ? (
+          // Through publiSH's one login page, which hands the browser back here signed in (lib/auth/handoff.ts).
+          <a href={publishLoginUrl} className="btn btn-full" data-track="login_lefthanddev_publish">
+            Sign in with LeftHandDev
+          </a>
+        ) : passwordLogin ? null : (
+          // Only when there is no other way in: beside a working form it reads as if something is broken.
           <p className="auth-message" role="status">
             Signing in with LeftHandDev isn&rsquo;t set up on this site yet.
           </p>
         )}
 
-        {terms}
+        {(lhdReady || publishLoginUrl) && (
+          <p className="auth-intro auth-intro--after">LeftHandDev is the account that signs you in across our sites.</p>
+        )}
 
         {passwordLogin && (
           <>
-            <div className="auth-divider"><span>{lhdReady ? 'Or' : 'Sign in'}</span></div>
+            {(lhdReady || publishLoginUrl) && <div className="auth-divider"><span>Or</span></div>}
 
             {googleEnabled && (
               <>
                 <button
                   type="button"
                   onClick={() => signIn('google', { callbackUrl })}
-                  className="btn btn-full"
+                  className="btn-outline btn-full"
                   data-track="login_google"
                 >
                   Continue with Google
@@ -182,36 +209,57 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
 
               <div className="form-row--tight">
                 <label htmlFor="password" className="form-label">Password</label>
+                <div className="auth-password">
                 <input
                   id="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   maxLength={128}
                   autoComplete="current-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   className="form-input"
                 />
+                <button type="button" className="auth-show plain-only" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((x) => !x)}>
+                  {showPassword ? <EyeSlash size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />} {showPassword ? 'Hide' : 'Show'}
+                </button>
+                </div>
+                <label className="auth-show--tick own-css-only">
+                  <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} /> Show password
+                </label>
               </div>
 
-              {error && <p className="form-error auth-error" role="alert">{error}</p>}
+              {error && (
+                <SignInNotice
+                  message={error.text}
+                  reset={error.next}
+                  lefthanddev={!error.next ? undefined
+                    : lhdReady ? { onClick: () => signIn('lefthanddev', { callbackUrl }) }
+                    : publishLoginUrl ? { href: publishLoginUrl } : undefined}
+                />
+              )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="btn btn-full"
+                data-working={loading || undefined}
+                className={lhdReady || publishLoginUrl ? 'btn-outline btn-full' : 'btn btn-full'}
                 data-track="login_submit"
               >
                 {loading ? 'Signing in…' : 'Sign In'}
               </button>
+              <p className="auth-still" role="status">{loading && slow ? 'Still signing in…' : ''}</p>
             </form>
           </>
         )}
 
         <div className="auth-foot">
           {passwordLogin ? <Link href="/forgot-password">Forgot password?</Link> : <span />}
-          <a href="https://lefthanddev.com/signup/">Create account</a>
+          {!owner && <a href="https://lefthanddev.com/signup/">Create account</a>}
         </div>
+        {terms}
       </div>
     </div>
   );
@@ -220,15 +268,18 @@ function LoginForm({ passwordLogin, lhdReady }: { passwordLogin: boolean; lhdRea
 export default function CustomerLoginPage({
   passwordLogin = true,
   lhdReady = true,
+  publishLoginUrl,
 }: {
   /** The grace period (lib/auth/grace.ts): the old email and password form, Google and "Forgot password?". */
   passwordLogin?: boolean;
   /** The LeftHandDev secrets are set (lib/auth/lefthanddev.ts). */
   lhdReady?: boolean;
+  /** No button of its own, but publiSH hands people here: "Sign in with LeftHandDev" goes to publiSH's login page. */
+  publishLoginUrl?: string;
 }) {
   return (
     <Suspense fallback={null}>
-      <LoginForm passwordLogin={passwordLogin} lhdReady={lhdReady} />
+      <LoginForm passwordLogin={passwordLogin} lhdReady={lhdReady} publishLoginUrl={publishLoginUrl} />
     </Suspense>
   );
 }

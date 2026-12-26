@@ -3,6 +3,7 @@ import { fail, guardWrite, ok, readJson } from '@/lib/admin-api';
 import { checkBlocks, isPolicyPage, type PolicyPage } from '@/lib/policy-blocks';
 import { createPolicyDoc, discardPolicyDoc, getPolicyDoc, getPolicyVersion, savePolicyDoc } from '@/lib/policy-docs';
 import { hasPolicyPage, readyMadeBlocks, tokenValues } from '@/lib/policy-ready-made';
+import { getSitePolicy } from '@/lib/privacy-policy';
 import { site } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ type Ctx = { params: Promise<{ page: string }> };
 //   POST   { action: 'restore', id }     put a saved version back
 //   PUT    { blocks }                    save the copy (checked: lib/policy-blocks.ts checkBlocks)
 //   DELETE                               back to the ready-made page (the copy's versions stay)
-// A site whose wording Left Hand Dev locked (lib/sites.ts policyLock) cannot make or change a copy, only go back.
+// A site whose wording Left Hand Dev locked (lib/sites.ts policyLock, or the owner board's Lock button) cannot make or change a copy, only go back.
 
 const LOCKED = 'Left Hand Dev chose this site’s policy wording, so it cannot be copied or edited here. Ask them if you want your own.';
 
@@ -29,7 +30,7 @@ async function gate(req: Request, ctx: Ctx): Promise<{ ok: false; res: Response 
 export async function POST(req: Request, ctx: Ctx) {
   const g = await gate(req, ctx);
   if (!g.ok) return g.res;
-  if (site().policyLock) return fail(LOCKED, 403);
+  if ((await getSitePolicy(getD1())).lock) return fail(LOCKED, 403);
   const json = await readJson(req);
   if (!json.ok) return json.res;
   const b = (json.body ?? {}) as { action?: unknown; id?: unknown };
@@ -55,7 +56,7 @@ export async function POST(req: Request, ctx: Ctx) {
 export async function PUT(req: Request, ctx: Ctx) {
   const g = await gate(req, ctx);
   if (!g.ok) return g.res;
-  if (site().policyLock) return fail(LOCKED, 403);
+  if ((await getSitePolicy(getD1())).lock) return fail(LOCKED, 403);
   const json = await readJson(req);
   if (!json.ok) return json.res;
   const db = getD1();

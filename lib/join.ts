@@ -1,3 +1,5 @@
+import { resolveSiteKey } from './sites';
+import { siteStatement } from './site-key-db';
 // The database half of publiSH's invite-only intake (migration 0072, publish.lefthanddev.com/join). The
 // showcase Worker only. The owner makes a one-time invite; the person fills in the form; the owner approves
 // the request and runs a command that builds the site (scripts/provision-site.ts --request). The pure
@@ -114,7 +116,7 @@ const toRequest = (r: Row): JoinRequest => ({
   id: r.id,
   createdAt: r.created_at,
   status: r.status,
-  siteKey: r.site_key,
+  siteKey: r.site_key === null ? null : resolveSiteKey(r.site_key),
   template: r.template,
   answers: { name: r.name, email: r.email, kind: r.kind, offer: r.offer, tone: r.tone, city: r.city, hours: r.hours, ownsDomain: r.owns_domain === 1, domain: r.domain },
 });
@@ -145,9 +147,9 @@ async function takenKeys(db: Db): Promise<Set<string>> {
 
 /** Puts a provisioned site in the ledger as a preview, with its name when it has none yet. Safe to repeat. */
 export async function trackProvisionedSite(db: Db, key: string, name: string): Promise<void> {
-  await db.prepare('INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?)').bind(key).run();
+  await siteStatement(db, 'INSERT OR IGNORE INTO hosted_sites (site_key) VALUES (?site)', key).run();
   const client = name.trim().slice(0, 120);
-  if (client) await db.prepare("UPDATE hosted_sites SET client = ? WHERE site_key = ? AND client = ''").bind(client, key).run();
+  if (client) await siteStatement(db, "UPDATE hosted_sites SET client = ? WHERE site_key = ?site AND client = ''", client, key).run();
 }
 
 export type Decision = { ok: true; siteKey?: string } | { ok: false; error: string };
@@ -188,9 +190,7 @@ export async function decideRequest(db: Db, id: number, action: 'approve' | 'dec
   for (let attempt = 0; attempt < 5; attempt++) {
     const key = chooseSiteKey(row.name, await takenKeys(db));
     try {
-      const r = await db
-        .prepare("UPDATE site_requests SET status = 'approved', site_key = ?, template = ?, decided_at = ? WHERE id = ? AND status IN ('new', 'approved') RETURNING id")
-        .bind(key, opts.template, at, id)
+      const r = await siteStatement(db, "UPDATE site_requests SET status = 'approved', site_key = ?site, template = ?, decided_at = ? WHERE id = ? AND status IN ('new', 'approved') RETURNING id", key, opts.template, at, id)
         .first();
       return r ? { ok: true, siteKey: key } : { ok: false, error: 'Only a new or approved request can be approved.' };
     } catch {

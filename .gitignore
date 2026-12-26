@@ -36,6 +36,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 .dev.vars
 
 # vercel
@@ -102,7 +103,13 @@ deploy-out.log
 /e2e/.results/
 /e2e/.report/
 scripts/whats-new/.build/
+# Owner walkthrough (scripts/owner-walkthrough): throwaway local secret, seed SQL and a route-free wrangler copy.
+scripts/owner-walkthrough/.state/
+wrangler.walkthrough.toml
 
 # Per-site Stripe publishable keys for staging deploys (scripts/deploy-staging.sh)
 .*.vars
 .dev.vars.*
+
+# ESLint --cache output (machine-local paths)
+.eslintcache

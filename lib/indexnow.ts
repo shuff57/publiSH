@@ -6,10 +6,11 @@ import { createHash } from 'node:crypto';
 import { openToSearch } from './sitemap';
 import { siteOrigin } from './page-meta';
 import { site } from './site';
+import { stableSiteKey } from './sites';
 
 /** The site's IndexNow key: public by design (it is served at /indexnow.txt), fixed per site. */
 export function indexNowKey(siteKey = site().key): string {
-  return createHash('sha256').update(`publiSH indexnow ${siteKey}`).digest('hex').slice(0, 32);
+  return createHash('sha256').update(`publiSH indexnow ${stableSiteKey(siteKey)}`).digest('hex').slice(0, 32);
 }
 
 export function indexNowBody(origin: string, key: string, paths: string[]) {

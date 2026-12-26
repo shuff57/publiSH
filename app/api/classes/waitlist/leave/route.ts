@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 // The "leave the waiting list" link. The GET only shows a button, so a mail scanner does nothing.
 export async function GET(req: Request) {
-  return buttonPage('Leave the waiting list', 'You will not be emailed when seats free up.', '/api/classes/waitlist/leave', 'Leave the waiting list', safeToken(req));
+  return buttonPage('Leave the waiting list', 'You will not be emailed when there is room again.', '/api/classes/waitlist/leave', 'Leave the waiting list', safeToken(req));
 }
 
 export async function POST(req: Request) {

@@ -20,16 +20,21 @@ const rl = await import('@/lib/review-links');
 const { cleanProfile, getProfile, saveProfile } = await import('@/lib/site-profile');
 const { reviewRequest, googleReviewRequest } = await import('@/lib/email/templates/guest-book');
 const { sendReviewRequests } = await import('@/lib/review-requests');
+const { starterDraft } = await import('@/lib/service-emails');
 const { getPerson } = await import('@/lib/contacts');
 const { setSiteKey, site } = await import('@/lib/site');
 const { SITES } = await import('@/lib/sites');
 const { default: ReviewPage } = await import('@/app/review/[token]/page');
 const linkRoute = await import('@/app/api/admin/review-link/route');
 const contactRoute = await import('@/app/api/admin/contacts/review-link/route');
-const first = SITES['3d4u'] as { classes?: boolean };
+const first = SITES['4u3d'] as { classes?: boolean };
 
 const db = () => d1(sqlite);
 const GOOGLE = 'https://g.page/r/CornerShopAbc/review';
+const STOP = 'https://s.example/review/stop/' + 'a'.repeat(96);
+const SECRET = 'test-auth-secret-'.padEnd(48, 'x');
+/** A request with its personal stop link taken out, so two can be compared. */
+const noStop = (c: { subject: string; text: string; html: string }) => ({ subject: c.subject, text: c.text.replace(/\/review\/stop\/[0-9a-f]{96}/g, '/STOP'), html: c.html.replace(/\/review\/stop\/[0-9a-f]{96}/g, '/STOP') });
 const req = (url: string, method: string, body: unknown) =>
   new Request(`http://localhost${url}`, { method, headers: { 'Content-Type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify(body) });
 
@@ -38,10 +43,12 @@ beforeEach(() => {
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   session = { user: { role: 'admin' } };
-  setSiteKey('3d4u');
+  process.env.AUTH_SECRET = SECRET;
+  setSiteKey('4u3d');
   first.classes = true;
 });
 afterEach(() => {
+  delete process.env.AUTH_SECRET;
   first.classes = undefined;
   setSiteKey(undefined);
 });
@@ -88,8 +95,8 @@ describe('the Google review link', () => {
 describe('no review gating: the same request to everyone, nothing in return', () => {
   it('the Google request asks nothing first, has no stars or rating step, and offers nothing', () => {
     for (const what of ['Wheel throwing', null]) {
-      const a = googleReviewRequest({ firstName: 'Avery', what, reviewUrl: GOOGLE });
-      const b = googleReviewRequest({ firstName: 'Sam', what, reviewUrl: GOOGLE });
+      const a = googleReviewRequest({ firstName: 'Avery', what, reviewUrl: GOOGLE, stopUrl: STOP });
+      const b = googleReviewRequest({ firstName: 'Sam', what, reviewUrl: GOOGLE, stopUrl: STOP });
       expect(same(a, 'Avery')).toBe(same(b, 'Sam'));
       expect(a.text).toContain(GOOGLE);
       expect(a.html).toContain(`href="${GOOGLE}"`);
@@ -97,18 +104,21 @@ describe('no review gating: the same request to everyone, nothing in return', ()
       expect(all).not.toMatch(/★|☆|rate (us|your)|how many stars|happy with|satisf|enjoy(ed)? it\?/i);
       expect(all).not.toMatch(/discount|coupon|code|% off|free gift|reward|entered? (in|into) a draw/i);
       // It goes straight to Google: no link to a page of this site that asks something first (the footer's
-      // plain link to the home page is the only other one).
+      // plain link to the home page and "Don't ask me again" are the only other ones).
       const home = new URL(site().legal.siteUrl).origin;
-      expect([...a.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h !== GOOGLE && !h.startsWith('mailto:') && h.replace(/\/$/, '') !== home)).toEqual([]);
+      expect([...a.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).filter((h) => h !== GOOGLE && h !== STOP && !h.startsWith('mailto:') && h.replace(/\/$/, '') !== home)).toEqual([]);
+      expect(a.text).toContain(`Don't ask me again: ${STOP}`);
     }
   });
 
   it('the order email offers the Google link to every buyer in the same words', () => {
-    const a = reviewRequest({ firstName: 'Avery', orderId: 7, reviewUrl: 'https://s.example/review/t1', googleUrl: GOOGLE });
-    const b = reviewRequest({ firstName: 'Sam', orderId: 7, reviewUrl: 'https://s.example/review/t1', googleUrl: GOOGLE });
+    const words = starterDraft('review_request', 'Test Candle Co');
+    const base = { orderId: 7, reviewUrl: 'https://s.example/review/t1', stopUrl: 'https://s.example/review/t1/stop', words };
+    const a = reviewRequest({ ...base, firstName: 'Avery', googleUrl: GOOGLE });
+    const b = reviewRequest({ ...base, firstName: 'Sam', googleUrl: GOOGLE });
     expect(same(a, 'Avery')).toBe(same(b, 'Sam'));
     expect(a.text).toContain(GOOGLE);
-    expect(reviewRequest({ firstName: 'A', orderId: 7, reviewUrl: 'https://s.example/review/t1' }).text).not.toContain('Google');
+    expect(reviewRequest({ ...base, firstName: 'A' }).text).not.toContain('Google');
   });
 
   async function deliveredOrder(rating: number | null) {
@@ -138,7 +148,8 @@ describe('no review gating: the same request to everyone, nothing in return', ()
       sqlite.exec(`INSERT INTO orders (customer_id, status, total_amount, delivered_at) VALUES (${n}, 'delivered', 20, datetime('now', '-8 days'))`);
     }
     const sent: { to: string; text: string }[] = [];
-    const r = await sendReviewRequests(db(), { EMAIL: { send: async (m: { to: string; text: string }) => void sent.push(m) }, NEXT_PUBLIC_SITE_URL: 'https://s.example' });
+    sqlite.exec(`INSERT INTO service_emails (kind, enabled, enabled_at, days) VALUES ('review_request', 1, '2000-01-01 00:00:00', 7)`);
+    const r = await sendReviewRequests(db(), { EMAIL: { send: async (m: { to: string; text: string }) => void sent.push(m) }, NEXT_PUBLIC_SITE_URL: 'https://s.example', AUTH_SECRET: 'test-auth-secret-'.padEnd(48, 'x') });
     expect(r.sent).toBe(2);
     for (const m of sent) expect(m.text).toContain(GOOGLE);
   });
@@ -154,7 +165,7 @@ describe('the day after a class', () => {
   }
   const mail = () => {
     const sent: { to: string; subject: string; text: string; html: string }[] = [];
-    return { sent, env: { EMAIL: { send: async (m: { to: string; subject: string; text: string; html: string }) => void sent.push(m) } } };
+    return { sent, env: { EMAIL: { send: async (m: { to: string; subject: string; text: string; html: string }) => void sent.push(m) }, NEXT_PUBLIC_SITE_URL: 'https://s.example', AUTH_SECRET: SECRET } };
   };
 
   it('asks everyone who came, once, from 12 hours to 7 days after it ended', async () => {
@@ -168,21 +179,21 @@ describe('the day after a class', () => {
       { email: 'future@example.com', endedAgo: '+2 days' },
     ]);
     const { sent, env } = mail();
-    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 2, failed: 0 });
+    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 2, failed: 0, skipped: 0 });
     expect(sent.map((m) => m.to).sort()).toEqual(['also@example.com', 'yesterday@example.com']);
-    // Word for word the same request to each of them.
-    const body = (m: { subject: string; text: string; html: string }) => ({ subject: m.subject, text: m.text, html: m.html });
-    expect(body(sent[0])).toEqual(body(sent[1]));
+    // Word for word the same request to each of them (but for each one's own "Don't ask me again" link).
+    expect(noStop(sent[0])).toEqual(noStop(sent[1]));
+    expect(sent[0].text).not.toBe(sent[1].text);
     expect(sent[0].subject).toBe('How was Wheel throwing?');
     // Asked once: a second run sends nothing.
-    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 0, failed: 0 });
+    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 0, failed: 0, skipped: 0 });
     expect(rows("SELECT COUNT(*) AS n FROM email_log WHERE kind = 'review_request_class' AND success = 1")).toEqual([{ n: 2 }]);
   });
 
   it('sends nothing without a Google review link, or on a site without classes', async () => {
     await classWith([{ email: 'yesterday@example.com', endedAgo: '-1 day' }]);
     const { sent, env } = mail();
-    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 0, failed: 0, reason: 'no Google review link' });
+    expect(await rl.sendClassReviewRequests(db(), env)).toEqual({ sent: 0, failed: 0, skipped: 0, reason: 'no Google review link' });
     first.classes = undefined;
     await setLink();
     expect(await rl.sendClassReviewRequests(db(), env)).toMatchObject({ sent: 0, reason: 'classes off' });
@@ -220,7 +231,7 @@ describe('“Send a review link” in Contacts', () => {
     contact('robin@example.com');
     await setLink();
     const got: { subject: string; text: string; html: string }[] = [];
-    expect(await rl.sendReviewLink(db(), async (c) => (got.push(c), null), 'robin@example.com', 'Robin Vale')).toEqual({ ok: true });
-    expect(same(got[0], 'Robin')).toBe(same(googleReviewRequest({ firstName: 'Sam', what: null, reviewUrl: GOOGLE }), 'Sam'));
+    expect(await rl.sendReviewLink(db(), async (c) => (got.push(c), null), 'robin@example.com', 'Robin Vale', 'https://s.example')).toEqual({ ok: true });
+    expect(same(noStop(got[0]), 'Robin')).toBe(same(noStop(googleReviewRequest({ firstName: 'Sam', what: null, reviewUrl: GOOGLE, stopUrl: STOP })), 'Sam'));
   });
 });

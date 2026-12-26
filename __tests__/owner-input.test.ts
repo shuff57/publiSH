@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanEmail, dollars, readDollars } from '@/lib/owner-input';
+import { cleanEmail, dollars, possessive, readDollars } from '@/lib/owner-input';
 
 describe('cleanEmail: reads a pasted address the way it was meant', () => {
   it('takes the address out of what email apps and people paste', () => {
@@ -44,5 +44,14 @@ describe('readDollars: reads a typed amount the way it was meant', () => {
   it('writes cents back as dollars', () => {
     expect(dollars(150050)).toBe('$1,500.50');
     expect(dollars(25000)).toBe('$250');
+  });
+});
+
+describe('possessive: a name ending in s takes only the apostrophe', () => {
+  it('reads like the owner would write it', () => {
+    expect(possessive('Copper Kettle')).toBe('Copper Kettle’s');
+    expect(possessive('Ironleaf Barbers')).toBe('Ironleaf Barbers’');
+    expect(possessive('Sample Boosters ')).toBe('Sample Boosters’');
+    expect(possessive('BOSS')).toBe('BOSS’');
   });
 });

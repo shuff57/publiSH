@@ -3,6 +3,7 @@
 // links to what is not set up yet are greyed out and explain themselves (components/PreviewGuard.tsx).
 import { hasStripeKeys } from './stripe';
 import type { SiteConfig } from './sites';
+import { isDropStore } from './storefront';
 
 type Env = Record<string, string | undefined>;
 
@@ -58,7 +59,9 @@ export function previewOff(s: Pick<SiteConfig, 'contactForm' | 'orderBy' | 'clas
   off.push({ paths: [], title: 'Email sign-up', text: 'Joining the email list works once the site launches.' });
   // Bookings made on a preview would outlive it (app/api/classes/book answers with a note).
   if (s.classes) off.push({ paths: [], title: 'Booking classes', text: 'Classes show here; booking a seat works once the site launches.' });
-  if (!s.contactForm) off.push({ paths: ['/custom'], title: 'The contact form', text: 'The message form is connected when the site launches.' });
+  // A drop store's own form (app/api/contact): the page shows, and sending answers with a note.
+  if (isDropStore(s)) off.push({ paths: [], title: 'The contact form', text: 'Sending a message works once the site launches.' });
+  else if (!s.contactForm) off.push({ paths: ['/custom'], title: 'The contact form', text: 'The message form is connected when the site launches.' });
   if (shop && !(hasStripeKeys() && env.STRIPE_WEBHOOK_SECRET)) {
     off.push({ paths: ['/cart', '/checkout'], title: 'Cart and checkout', text: 'Online payments are switched on when the site launches.' });
   }

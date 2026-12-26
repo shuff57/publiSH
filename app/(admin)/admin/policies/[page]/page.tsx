@@ -1,3 +1,4 @@
+import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getD1 } from '@/lib/db';
@@ -23,12 +24,12 @@ export default async function AdminPolicyPage({ params }: { params: Promise<{ pa
   const db = getD1();
   const title = PAGE_TITLE[page];
   const [doc, policy] = await Promise.all([getPolicyDoc(db, page), getSitePolicy(db)]);
-  const locked = !!site().policyLock;
+  const locked = !!policy.lock;
   return (
     <div>
       <div className={ui.head}>
         <div>
-          <Link href="/admin/policies" className={ui.back}>← Policies</Link>
+          <Link href="/admin/policies" className={ui.back}><ArrowLeft size={14} aria-hidden="true" /> Policies</Link>
           <h1 className={ui.title}>{title}</h1>
           <p className={ui.sub}>
             {doc ? `Your own wording, last saved ${policyDate(doc.editedAt)}. ` : 'This page shows the ready-made policy. '}

@@ -8,14 +8,16 @@ import {
   archivePiece,
   getCurrentMenuView,
   getMenuById,
+  getPieceById,
   getPublicPiece,
   listPublicMenus,
   reorderPieces,
   saveMenu,
   savePiece,
+  savePriceAndStock,
   slugify,
 } from '@/lib/catalog';
-import { validateMenu, validatePiece, type MenuInput, type PieceInput } from '@/lib/catalog-validate';
+import { validateMenu, validatePiece, validateQuickEdit, type MenuInput, type PieceInput } from '@/lib/catalog-validate';
 import { isAvailable, stockLine } from '@/lib/catalog-format';
 
 let sqlite: DatabaseSync;
@@ -109,6 +111,40 @@ describe('menus', () => {
     const b = await saveMenu(db, menu({ title: 'Same', status: 'past' }));
     expect((await getMenuById(db, a))?.slug).toBe('same');
     expect((await getMenuById(db, b))?.slug).toBe('same-2');
+  });
+});
+
+describe('quick product edits', () => {
+  it('requires the original state and accepts only price and stock changes', () => {
+    const previous = piece(null, { visible: false });
+    const edit = { previous, price: 15.499, stock: { kind: 'in-stock', qty: 3 }, visible: true, name: 'Ignore' };
+    expect(validateQuickEdit(edit)).toEqual({
+      ok: true,
+      previous: { price: previous.price, stock: previous.stock, visible: false },
+      value: { price: 15.5, stock: edit.stock },
+    });
+    expect(validateQuickEdit({ ...edit, previous: null }).ok).toBe(false);
+    expect(validateQuickEdit({ ...edit, price: 0.001 }).ok).toBe(false);
+    expect(validateQuickEdit({ ...edit, stock: { kind: 'in-stock', qty: -1 } }).ok).toBe(false);
+  });
+
+  it('preserves other edits and refuses to overwrite a sale or a changed product', async () => {
+    const finishes = [{ name: 'Ivory', hex: '#E9E1D0' }, { name: 'Unpainted', hex: '' }];
+    const sizes = [{ label: 'Large', priceDelta: 4 }];
+    const before = piece(null, { visible: false, finishes, sizes });
+    const id = await savePiece(db, before);
+    const update = piece(null, { price: 18, stock: { kind: 'limited', total: 8, remaining: 4 } });
+    sqlite.prepare('UPDATE products SET name = ? WHERE id = ?').run('New name', id);
+    expect(await savePriceAndStock(db, id, update, before)).toBe(true);
+    const saved = (await getPieceById(db, id))!;
+    expect(saved).toMatchObject({ price: 18, stock: update.stock, name: 'New name', visible: false, finishes, sizes });
+    expect(await savePriceAndStock(db, id, before, { ...saved, price: 20 })).toBe(false);
+    expect(await savePriceAndStock(db, id, before, { ...saved, visible: true })).toBe(false);
+    sqlite.prepare('UPDATE products SET stock_qty = stock_qty - 1 WHERE id = ?').run(id);
+    expect(await savePriceAndStock(db, id, before, saved)).toBe(false);
+    expect((await getPieceById(db, id))?.stock).toMatchObject({ remaining: 3 });
+    expect(await savePiece(db, { ...update, name: 'Stale full editor' }, id, saved)).toBeNull();
+    expect(await getPieceById(db, id)).toMatchObject({ name: 'New name', stock: { remaining: 3 } });
   });
 });
 

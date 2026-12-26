@@ -9,16 +9,16 @@ export default function SignupPage() {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-card-head">
-          <h1 className="auth-card-title">Create Account</h1>
+          <h1 className="auth-card-title">Create an account</h1>
         </div>
 
         <p className="auth-intro">
-          Accounts here are LeftHandDev accounts: one login for every Left Hand Dev app. Make yours, verify your email,
-          then come back and sign in.
+          You make your account at LeftHandDev, who run the sign-in for this site. Check your email there, then come back
+          here and sign in.
         </p>
 
-        <a href={SIGNUP_URL} className="btn btn-full" data-track="signup_lefthanddev" data-ml-goal="signup_click">
-          Create a LeftHandDev account
+        <a href={SIGNUP_URL} className="btn btn-full auth-go" data-track="signup_lefthanddev" data-ml-goal="signup_click">
+          Create my account
         </a>
 
         <p className="muted-text">

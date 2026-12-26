@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import styles from './request.module.css';
+import { emailWords } from '@/lib/form-help';
 import { rateLimitedMessage } from '@/lib/rate-limit-message';
 
 export default function PrivacyRequestForm() {
@@ -64,28 +65,28 @@ export default function PrivacyRequestForm() {
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
       <div>
-        <label htmlFor="pr-email" className="form-label">Email address the data is held under</label>
-        <input id="pr-email" type="email" name="email" required autoComplete="email" maxLength={254} className="form-input" />
+        <label htmlFor="pr-email" className="form-label">The email address you used with us</label>
+        <input id="pr-email" {...emailWords} type="email" name="email" required autoComplete="email" maxLength={254} className="form-input" />
       </div>
 
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="form-label">What do you want?</legend>
-        <label style={{ display: 'block' }}>
+        <label className={styles.choice}>
           <input type="radio" name="type" value="export" defaultChecked /> A copy of my data
         </label>
-        <label style={{ display: 'block' }}>
+        <label className={styles.choice}>
           <input type="radio" name="type" value="delete" /> Delete my data
         </label>
       </fieldset>
 
       <div>
-        <label htmlFor="pr-details" className="form-label">Anything we should know (optional)</label>
+        <label htmlFor="pr-details" className="form-label">Anything we should know <span className={styles.soft}>(you can leave this empty)</span></label>
         <textarea id="pr-details" name="details" rows={4} maxLength={1000} className="form-input form-textarea--resize-y" />
       </div>
 
       {error && <p role="alert" className="form-error">{error}</p>}
 
-      <button type="submit" className={`btn ${styles.submit}`} disabled={submitting}>
+      <button type="submit" className={`btn ${styles.submit}`} disabled={submitting} data-working={submitting ? '' : undefined}>
         {submitting ? 'Sending…' : 'Email me a confirmation link'}
       </button>
     </form>

@@ -33,3 +33,38 @@
 .colorRaw::-webkit-color-swatch-wrapper { padding: 0; }
 .colorRaw::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .colorRaw::-moz-color-swatch { border: 0; border-radius: 50%; }
+
+.menuHeading { display:flex; align-items:center; gap:12px; }
+.menuHeading h1 { flex:1; min-width:0; overflow-wrap:anywhere; }
+.menuHeading a { flex:none; }
+@media(max-width:767px) {
+  .menuHeading h1 { font-size:21px; line-height:1.2; }
+}
+
+.outcome {
+  min-width:0; flex:1 1 220px; font-size:15px; line-height:1.3; color:var(--text);
+}
+.outcome strong:not(:global(.sr-only)) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
+@media(max-width:600px) { .outcome { flex-basis:100%; text-align:center; } }
+
+a.pickLink { width:100%; margin-block:8px; justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 16px; }
+.pickLink > span { margin-right: auto; }
+.pickLink small { display: block; font-size: 15px; font-weight: 400; color: var(--text-muted); }
+.pickLink svg { flex: none; }
+.discard {
+  justify-self:stretch; min-height:44px; padding:6px 10px; border-radius:10px;
+  background:var(--bg); color:var(--form-error-text); border:1px solid var(--field-outline);
+  text-decoration:underline; text-underline-offset:3px; font:500 15px var(--font-ui); cursor:pointer;
+}
+
+.placement label input + span {
+  height:100%; align-items:flex-start; padding-left:32px; text-align:left; letter-spacing:normal;
+}
+.placement label input + span::before, .placement label input:checked + span::before {
+  content:''; position:absolute; left:10px; top:50%; transform:translateY(-50%);
+  width:13px; height:13px; border:2px solid currentColor; border-radius:50%;
+}
+.placement label input:checked + span::before { background:currentColor; box-shadow:inset 0 0 0 2px var(--bg); }
+.placement label input + span { position:relative; pointer-events:none; }
+.placement label input { width:100%; height:100%; }
+.placement label input + span small { display:block; margin:0; }

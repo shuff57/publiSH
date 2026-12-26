@@ -12,23 +12,44 @@
 /** How long a day's counts are kept. */
 export const VIEWS_KEEP_DAYS = 90;
 
-const BOT = /bot|crawl|spider|slurp|preview|monitor|uptime|curl|wget|headless|lighthouse|facebookexternalhit/i;
-/** Never counted: the editor, the API and the files a page loads. */
-const SKIP = /^\/(admin|api|_next|builder|login|signup|forgot-password|reset-password|offline|favicon\.ico|icon\.svg|robots\.txt|sitemap\.xml)(\/|$)/;
+export const BOT = /bot|crawl|spider|slurp|preview|monitor|uptime|curl|wget|headless|lighthouse|facebookexternalhit/i;
+/**
+ * Never counted: the editor, the API and the files a page loads; and the private links whose path carries a token (a
+ * cart reminder's link back and stop link, review and stop links, the contact form's stop link), so no token ever lands
+ * in the owner's page stats.
+ */
+const SKIP = /^\/(admin|api|_next|builder|login|signup|forgot-password|reset-password|offline|favicon\.ico|icon\.svg|robots\.txt|sitemap\.xml|cart\/(?:resume|stop)|review|contact\/stop|gift-cards\/(?:thanks|manage))(\/|$)/;
 
 /**
- * The path to count for this request and response, or null. Only a successful page load by a browser:
- * GET, 200, HTML, a page address (not the editor or a file), and not a crawler or a link checker.
+ * The page address a browser is opening with this request, or null: GET, a page address (not the editor or a file),
+ * not a crawler or a link checker, not a prefetch. The request half of viewPath; try-it tests (lib/try-tests.ts) pick
+ * a version only for these.
  */
-export function viewPath(request: Request, response: Response): string | null {
-  if (request.method !== 'GET' || response.status !== 200) return null;
-  if (!(response.headers.get('content-type') ?? '').toLowerCase().startsWith('text/html')) return null;
+export function countableRequest(request: Request): string | null {
+  if (request.method !== 'GET') return null;
   if (BOT.test(request.headers.get('user-agent') ?? '')) return null;
   // Prefetches and range requests are not a visit.
   if (request.headers.get('purpose') === 'prefetch' || request.headers.get('sec-purpose')?.includes('prefetch') || request.headers.has('range')) return null;
+  // Only a page opened as a page: a browser says so (sec-fetch-dest: document). A picture, font or script that
+  // asks for a page address (an <img src>, a CSS url()) is not a visit, and can't write its own numbers in. A
+  // client that sends no such header (an older browser) counts only when it asks for a page (Accept: text/html);
+  // an older browser fetching a picture asks for images.
+  const dest = request.headers.get('sec-fetch-dest');
+  if (dest !== null && dest !== 'document') return null;
+  if (dest === null && !/text\/html/i.test(request.headers.get('accept') ?? '')) return null;
   const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
   if (SKIP.test(path) || path.length > 120) return null;
   return path;
+}
+
+/**
+ * The path to count for this request and response, or null. Only a successful page load by a browser:
+ * countableRequest, answered with 200 and HTML.
+ */
+export function viewPath(request: Request, response: Response): string | null {
+  if (response.status !== 200) return null;
+  if (!(response.headers.get('content-type') ?? '').toLowerCase().startsWith('text/html')) return null;
+  return countableRequest(request);
 }
 
 type Db = { prepare: (sql: string) => { bind: (...v: unknown[]) => { run: () => Promise<unknown>; all: <T>() => Promise<{ results: T[] }> } } };

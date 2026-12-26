@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/SiteLink';
 import { paragraphs, parseInline, type Inline } from '@/lib/builder/rich-text';
 
 export function inlineNodes(list: Inline[]): React.ReactNode[] {
@@ -12,6 +12,8 @@ export function inlineNodes(list: Inline[]): React.ReactNode[] {
         return <strong key={i}>{inlineNodes(n.c)}</strong>;
       case 'i':
         return <em key={i}>{inlineNodes(n.c)}</em>;
+      case 'm':
+        return <mark key={i} data-part="mark">{inlineNodes(n.c)}</mark>;
       case 'a':
         return n.href.startsWith('/') || n.href.startsWith('#') ? (
           <Link key={i} href={n.href}>{inlineNodes(n.c)}</Link>

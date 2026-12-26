@@ -1,28 +1,27 @@
 import { getD1 } from '@/lib/db';
-import { fail, guardWrite, ok, readJson } from '@/lib/admin-api';
-import { AiError } from '@/lib/ai/client';
-import { getCredits, spendCredits } from '@/lib/ai/credits';
+import { guardWrite, ok, readJson } from '@/lib/admin-api';
+import { aiGate, askWithCredits } from '@/lib/ai/run';
+import { bodyTooBig } from '@/lib/body-size';
 import { PAGE_COST } from '@/lib/ai/page-edit';
 import { writeProductText, type ProductTextRequest } from '@/lib/ai/product-text';
 import { site } from '@/lib/site';
 
 // Ask AI for a piece's menu line and description (Admin → Pieces): POST { name, course, material,
-// short, story, instruction } → { short, story, credits }. One credit, only when used.
+// short, story, instruction } → { short, story, credits }. One credit, only when used (lib/ai/run.ts).
+const BODY_MAX = 64 * 1024;
+
 export async function POST(req: Request) {
   const denied = await guardWrite(req);
   if (denied) return denied;
+  const big = bodyTooBig(req, BODY_MAX);
+  if (big) return big;
   const json = await readJson(req);
   if (!json.ok) return json.res;
   const db = getD1();
-  const credits = await getCredits(db);
   const cost = PAGE_COST.section;
-  if (credits.limit === 0) return fail('Ask AI is not switched on for this site.', 403);
-  if (credits.left < cost) return fail(`Not enough AI credits left this month (${credits.left} of ${credits.limit}). They refill on the 1st.`, 402);
-  try {
-    const out = await writeProductText((json.body ?? {}) as ProductTextRequest, { shop: site().name });
-    await spendCredits(db, cost);
-    return ok({ ...out, credits: { ...credits, used: credits.used + cost, left: credits.left - cost } });
-  } catch (e) {
-    return fail(e instanceof AiError ? e.message : 'Ask AI failed. Try again.', e instanceof AiError ? 422 : 500);
-  }
+  const gate = await aiGate(db, cost);
+  if (!gate.ok) return gate.res;
+  const run = await askWithCredits(db, cost, gate.credits, () => writeProductText((json.body ?? {}) as ProductTextRequest, { shop: site().name }));
+  if (!run.ok) return run.res;
+  return ok({ ...run.value, credits: run.credits });
 }

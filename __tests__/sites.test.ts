@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SITES } from '@/lib/sites';
+import { isDropStore } from '@/lib/storefront';
 import { publicSite, setSiteKey, site, siteKey } from '@/lib/site';
 import { LEGAL } from '@/lib/legal';
 
@@ -15,7 +16,7 @@ afterEach(() => {
 
 describe('which site this Worker is', () => {
   it('is 4U3D when SITE is not set, with the same details as before', () => {
-    expect(siteKey()).toBe('3d4u');
+    expect(siteKey()).toBe('4u3d');
     expect(site().name).toBe('4U3D');
     expect(site().emailFrom).toEqual({ email: 'orders@lefthanddev.com', name: '4U3D' });
     expect(LEGAL.businessName).toBe('4U3D');
@@ -23,12 +24,14 @@ describe('which site this Worker is', () => {
     expect(LEGAL.siteUrl).toBe('https://4u3d.lefthanddev.com');
     expect(LEGAL.damageReportDays).toBe(14);
     expect(site().businessKind).toBe('shops');
-    expect(site().contactCopy).toBe(true);
+    // The site keeps no copy of contact messages (owner, 2026-12-10), so its privacy page promises none.
+    expect(site().contactCopy).toBe(false);
   });
 
-  it('the terms carry their own date on the shops (2026-12-10 ship date, account wording), never on publiSH', () => {
-    for (const k of ['3d4u', 'example'] as const) {
-      expect(SITES[k].legal.termsUpdated, k).toBe('December 10, 2026');
+  it('the terms carry their own date on the shops (2026-12-12: review photos), never on publiSH', () => {
+    for (const k of ['4u3d', 'example'] as const) {
+      // A drop shop's terms also gained product reviews.
+      expect(SITES[k].legal.termsUpdated, k).toBe(isDropStore(SITES[k]) ? 'December 21, 2026' : 'December 12, 2026');
     }
     expect((SITES.showcase.legal as { termsUpdated?: string }).termsUpdated).toBeUndefined();
   });
@@ -66,8 +69,9 @@ describe('which site this Worker is', () => {
     const html = wrapHtml('<p>hi</p>', 'pre');
     expect(html).toContain('Example Studio');
     expect(html).not.toContain('4U3D');
-    expect(textFooter()).toContain('https://example-staging.your-account.workers.dev');
-    expect(returnsUrl()).toBe('https://example-staging.your-account.workers.dev/returns');
+    const { siteUrl } = SITES.example.legal;
+    expect(textFooter()).toContain(siteUrl);
+    expect(returnsUrl()).toBe(`${siteUrl}/returns`);
   });
 });
 
@@ -82,7 +86,7 @@ describe('nothing site-specific is fixed at build time', () => {
   it('client components never read the site on their own (they get it from the root layout)', () => {
     for (const { p, s } of src) {
       if (!s.startsWith("'use client'")) continue;
-      // TOTAL_NOTE (plain text) and the PublicSite type are fine; LEGAL and site() are server side.
+      // CART_TOTAL_NOTE / CHECKOUT_TOTAL_NOTE (plain text) and the PublicSite type are fine; LEGAL and site() are server side.
       expect(s, p).not.toMatch(/import \{[^}]*\bLEGAL\b[^}]*\} from '@\/lib\/legal'/);
       expect(s, p).not.toMatch(/^import \{[^}]*\} from '@\/lib\/site'/m);
     }
@@ -110,18 +114,18 @@ describe('enquiries stay with their own site', () => {
   it('the contact form uses the site’s own entry, and a site without one shows its email', () => {
     const embed = readFileSync('components/ContactEmbed.tsx', 'utf8');
     expect(embed).toContain('data-site={contactForm}');
-    expect(embed).not.toContain('data-site="3d4u"');
-    expect(SITES['3d4u'].contactForm).toBe('3d4u');
+    expect(embed).not.toContain('data-site="4u3d"');
+    expect(SITES['4u3d'].contactForm).toBe('3d4u');
     expect(SITES.example.contactForm).toBeNull();
   });
 
   it('4U3D’s form asks exactly what it asked before (lhd-contact refuses anything else)', () => {
-    expect(SITES['3d4u'].contactFields).toEqual([
+    expect(SITES['4u3d'].contactFields).toEqual([
       { name: 'topic', label: 'What is this about?', type: 'choice', required: true, options: ['A bespoke piece', 'A repair or replacement part', 'A question about an order', 'Something else'] },
       { name: 'budget', label: 'Budget', type: 'choice', options: ['Not sure yet', 'Under $50', '$50 to $150', '$150 to $300', 'Over $300'] },
       { name: 'needed', label: 'Needed by', type: 'date' },
     ]);
-    expect(SITES['3d4u'].contactButton).toBe('Send to the maker');
+    expect(SITES['4u3d'].contactButton).toBe('Send to the maker');
     expect(SITES.example.contactFields).toEqual([]);
   });
 });

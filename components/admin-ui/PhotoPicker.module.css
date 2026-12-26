@@ -26,14 +26,15 @@
 
 .tools { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
 .tool {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
   color: var(--text-muted);
   background: transparent;
 }
+.tool[data-words] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; padding: 0 10px; font: 600 14px var(--font-ui); }
 .tool:hover:not(:disabled) { color: var(--text-strong); border-color: var(--border-strong); }
 .tool:disabled { opacity: 0.3; cursor: default; }
 
@@ -50,10 +51,151 @@
   color: var(--text-muted);
   animation: pulse 1.4s ease-in-out infinite;
 }
-.pending[data-error='true'] .pendingBox { animation: none; border-color: var(--form-error-text); color: var(--form-error-text); }
+.pending[data-error='true'] .pendingBox { animation: none; border-style:solid; border-color: var(--form-error-text); color: var(--form-error-text); }
+
+.dropArea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 14px;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.dropArea[data-dragging='true'] {
+  border-color: var(--accent-hover);
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
 
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .buttons > * { flex: 1 1 160px; }
 
 @keyframes pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .pendingBox { animation: none; } }
+
+.drop { min-height:48px; display:grid; place-items:center; padding:10px; border:1px dashed var(--field-outline); color:var(--text-muted); font-size:15px; text-align:center; border-radius:10px; }
+.picker[data-dragging] { outline:3px dashed var(--accent); outline-offset:4px; }
+.single .tool { display:flex; align-items:center; gap:8px; width:auto; padding:0 12px; font:600 15px var(--font-ui); border-color:var(--border-strong); }
+@media (max-width:760px), (pointer:coarse) { .drop { padding:5px; font-size:14px; } }
+.buttons > button:first-child { border-color:var(--accent); }
+.pendingBox { overflow-wrap:anywhere; }
+.buttons button { padding-inline:10px; }
+.remove { display:inline-flex; gap:8px; align-items:center; justify-content:center; background:none; color:var(--form-error-text); font:600 16px var(--font-ui); min-height:46px; border-top:1px solid var(--border-strong); margin-top:4px; }
+.single { position:relative; width:min(100%, 25dvh, 238px); margin-inline:auto; border:1px dashed var(--field-outline,var(--border-strong)); padding:5px; border-radius:12px; }
+.picker:has(.single) { gap:8px; }
+.singleHint { font:500 15px/1.35 var(--font-ui); text-align:center; color:var(--text-muted); }
+.picker:has(.single) .buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.picker:has(.single) .buttons > button[aria-haspopup=dialog],
+.picker[data-photo-error]:has(.single) .buttons > button { grid-column:1/-1; }
+.picker:has(.single) .buttons > button { padding-inline:4px; gap:4px; }
+.picker[data-dragging] .single::after { content:"Drop to replace"; position:absolute; inset:0; display:grid; place-items:center; background:#181229cc; color:white; font:600 18px var(--font-ui); pointer-events:none; }
+.picker:not(:has(.single)) .grid { grid-template-columns:repeat(auto-fill, minmax(min(146px,100%),1fr)); }
+.pending[data-error=true] .pendingBox { border-radius:12px; font:500 15px/1.4 var(--font-ui); gap:6px; }
+.pendingBox > button { min-height:44px; }
+.single .pending { margin-top:8px; }
+.retryDrop { color:var(--text); font-size:15px; }
+@media(max-width:760px) {
+  .buttons > * { flex-basis:138px; }
+  .buttons button { padding-inline:6px; }
+  .picker .single { width:min(100%,28dvh,206px); }
+  /* The page above the sheet shows the logo already: here a small one, so what to press is in sight. */
+  .picker[data-noun=logo] .single { width:min(100%,16dvh,116px); }
+  /* It stands beside its button, so the sizes under them are whole. */
+  .picker[data-noun=logo]:not([data-photo-error]):has(.single) { grid-template-columns:112px minmax(0,1fr); align-items:center; gap:8px 12px; }
+  .picker[data-noun=logo]:not([data-photo-error]):has(.single) > :not(.photoTarget,.buttons) { grid-column:1 / -1; }
+  .picker[data-noun=logo]:not([data-photo-error]):has(.single) .buttons { grid-template-columns:1fr; }
+}
+
+.picker[data-photo-error] .drop { display:none; }
+
+.manage { border-top:1px solid var(--border-strong); margin-top:6px; }
+/* The arrow after the words, turned when open: the same sign as every other fold in the admin. */
+.manage summary { cursor:pointer; padding:12px 4px; min-height:48px; font-weight:600; list-style:none; }
+.manage summary::-webkit-details-marker { display:none; }
+.manage summary svg { display:inline-block; vertical-align:-3px; }
+.manage[open] summary svg { rotate:180deg; }
+.manageActions { display:grid; gap:8px; margin-top:8px; }
+.manageActions > button {
+  min-height:48px; min-width:0; padding:4px 6px; margin:0; gap:5px;
+  font:600 15px/1.2 var(--font-ui); white-space:normal;
+}
+.manageActions .remove { border:0; border-top:1px solid var(--border-strong); background:transparent; }
+@media (max-width:540px) {
+  .picker:not(:has(.single)) .buttons > button { padding-inline:4px; gap:4px; font-size:16px; }
+}
+.manageActions svg { flex:none; }
+
+.picker[data-photo-error] .single { width:100%; }
+.picker[data-photo-error] .single .item:first-child:not(.pending) { width:min(100%,24dvh); margin-inline:auto; }
+@media (max-width:760px), (pointer:coarse) {
+  .picker .drop { order:2; }
+}
+
+[data-pictures] .picker .single { width:min(100%, 18dvh, 150px); }
+[data-pictures] .picker[data-photo-error] .single { width:100%; }
+[data-pictures] .picker[data-photo-error] .single .item:first-child:not(.pending) { width:min(100%, 9dvh); }
+[data-pictures] .picker .manage { margin-top:0; border-top:none; }
+[data-pictures] .picker:has(.manage[open]) .single { width:min(100%, 82px); }
+[data-pictures] .picker:has(.manage[open]) .manageActions { gap:4px; margin-top:4px; }
+[data-pictures] .picker:has(.manage[open]) .manageActions > button { min-height:44px; }
+[data-pictures] .picker .manage summary {
+  min-height:44px; padding:10px; background:var(--bg); border:1px solid var(--field-outline,var(--border-strong)); border-radius:10px;
+}
+
+.photoTarget { display:contents; }
+[data-pictures] .picker:not([data-photo-error],[data-uploading]) .photoTarget:has(.single) {
+  display:grid; padding:5px; gap:8px; border:1px dashed var(--field-outline,var(--border-strong)); border-radius:12px;
+  grid-template-columns:minmax(0, 38%) minmax(0, 1fr);
+  align-items:center;
+}
+[data-pictures] .picker :is(.buttons,.manage) { grid-column:1/-1; }
+[data-pictures] .picker:not([data-photo-error],[data-uploading]) .photoTarget .single { border:0; padding:0; }
+[data-pictures] .picker .singleHint { text-align:left; }
+
+@media(pointer:coarse), (max-width:760px) {
+  .picker .retryDrop { font-size:14px; line-height:1.2; }
+}
+[data-pictures] .single .pending[data-error=true] .pendingBox {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) auto;
+}
+[data-pictures] .single .pendingBox > span { grid-column:1 / -1; }
+[data-pictures] .single .pendingBox > button { padding-inline:8px; min-width:0; }
+
+/* The product form (tile): one big button, then the pictures themselves. */
+.tile {
+  display:grid; place-items:center; align-content:center; gap:6px; width:100%; min-height:148px; padding:14px;
+  border:2px dashed var(--accent-hover); border-radius:14px; background:var(--bg); color:var(--accent-hover);
+  font:600 20px/1.3 var(--font-ui); cursor:pointer;
+}
+/* On a phone it is a row, so what comes after it is on the first screen too. */
+@media (max-width: 600px) { .tile { grid-auto-flow:column; justify-content:center; min-height:68px; padding:10px; gap:12px; } .tile svg { width:32px; height:32px; } }
+.tile:hover { background:color-mix(in srgb, var(--accent) 9%, transparent); }
+.tile:focus-visible, .library:focus-visible { outline:3px solid var(--accent-hover); outline-offset:3px; }
+.tile small { font:400 15px var(--font-ui); color:var(--text-muted); }
+.library {
+  justify-self:start; min-height:44px; padding:4px 0; border:0; background:none; cursor:pointer; text-align:left;
+  font:600 16px/1.35 var(--font-ui); color:var(--accent-hover); text-decoration:underline; text-underline-offset:3px;
+}
+.picker[data-tile] { gap:8px; }
+.picker[data-tile] > button:not(.library) { justify-self:stretch; }
+.picker[data-tile] .cover { font:600 14px/1.2 var(--font-ui); letter-spacing:normal; text-transform:none; }
+.picker[data-tile] .pendingBox { position:relative; overflow:hidden; }
+/* One picture stays small, so the boxes under it are still on the screen. */
+.picker[data-tile] .grid > .item:only-child:not([data-error=true]) { grid-column:1 / -1; display:grid; grid-template-columns:104px auto; align-items:center; justify-content:start; gap:12px; }
+.picker[data-tile] .grid > .item:only-child:not([data-error=true]) .pendingBox { aspect-ratio:4 / 5 !important; padding:0; }
+.picker[data-tile] .grid > .item:only-child:not([data-error=true]) .tools { margin-top:0; }
+.preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.previewNote { position:relative; margin-top:auto; padding:6px 10px; border-radius:8px; background:var(--bg); color:var(--text-strong); font-size:15px; }
+.previewNote + span { position:relative; flex:none; width:calc(100% - 16px); margin:6px 8px 8px; }
+.added { margin:0; font:600 16px/1.4 var(--font-ui); color:var(--ok-text); }
+@media (pointer:coarse), (max-width:760px) { .mouseOnly, .tile .mouseOnly { display:none; } }
+/* A computer has no camera to point at things. */
+@media (hover:hover) and (pointer:fine) and (min-width:761px) { .touchOnly { display:none !important; } }
+
+/* A logo is shown whole, never cropped, and its button has the width to say so on one line. */
+.picker[data-noun=logo] .single img { object-fit:contain !important; }
+.picker[data-noun=logo]:has(.single) .buttons { grid-template-columns:minmax(0,1fr); }

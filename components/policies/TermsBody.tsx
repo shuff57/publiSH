@@ -6,6 +6,7 @@ import { shopWords } from '@/lib/shop-words';
 import { REVIEW_CONTENT_RULES } from '@/lib/review-rules';
 import { isLhdAuthEnabled } from '@/lib/auth/lefthanddev';
 import { POLICY_WORDING, type BusinessKind } from '@/lib/privacy-kinds';
+import { isDropStore } from '@/lib/storefront';
 
 // The terms' words. Moved out of app/terms/page.tsx so the policy picker can turn them into an editable copy
 // (lib/policy-convert.ts): these are plain synchronous functions that return markup, and read LEGAL when called.
@@ -85,7 +86,8 @@ export function MakerTerms() {
         are published straight away and must be {REVIEW_CONTENT_RULES}. We never remove a review for a low rating. If a
         review breaks these rules we may hide its words (its stars still count), and we may reply publicly. We only
         feature a review elsewhere (the home page, social media) if its author agreed to be quoted, and we never pay or
-        reward anyone for a review.
+        reward anyone for a review. You may add one photo for each of the pieces you rate: it shows only once we approve it,
+        which we do for any photo that follows the same rules, whatever the rating. A photo we decline is deleted.
       </p>
 
       <h2>8. Designs and photos</h2>
@@ -147,6 +149,8 @@ export function ShopTerms({ kind, preview }: { kind: BusinessKind; preview: bool
   const food = kind === 'food';
   const d = LEGAL.damageReportDays;
   const lhd = isLhdAuthEnabled();
+  // A drop shop also takes reviews on its product pages (lib/reviews.ts), from anyone signed in.
+  const productReviews = isDropStore(s);
   const agree = [online && 'placing an order', classes && 'booking a class', 'signing in to an account'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1');
   return (
     <LegalPage title="Terms" updated={LEGAL.termsUpdated ?? LEGAL.updated}>
@@ -255,15 +259,38 @@ export function ShopTerms({ kind, preview }: { kind: BusinessKind; preview: bool
         </>
       )}
 
+      {productReviews && (
+        <>
+          <h2>Product reviews</h2>
+          <p>
+            Anyone signed in to an account can write one review for each of the {items}, on its page, whether or not they
+            bought it, and can edit or delete it. Reviews and replies are published straight away and must be{' '}
+            {REVIEW_CONTENT_RULES}. &ldquo;Verified Purchase&rdquo; means the reviewer had a paid order (not unpaid,
+            cancelled or fully refunded) for that item when they posted the review. We check that once, at posting, so a
+            later refund or cancellation does not remove it.
+          </p>
+          <p>
+            Signed-in customers can vote a review up or down, and report a review or reply that is not their own. The
+            reviewer and we can reply to a review. We never hide or remove a review for a low rating. If a review or reply
+            breaks these rules we may hide or remove it: its words and stars are then no longer shown or counted. Once we
+            hide one, its author cannot edit, delete or post it again (for a hidden reply, that includes posting another
+            reply on the same review, or deleting that review), although deleting your account still removes your reviews and replies. We never pay
+            or reward anyone for a review.
+          </p>
+        </>
+      )}
+
       {online && (
         <>
-          <h2>Reviews</h2>
+          <h2>{productReviews ? 'Order reviews (the Guest Book)' : 'Reviews'}</h2>
           <p>
             Only buyers of a delivered order can review it, through the private link we email or while signed in. Reviews
             are published straight away and must be {REVIEW_CONTENT_RULES}. We never remove a review for a low rating. If a
             review breaks these rules we may hide its words (its stars still count), and we may reply publicly. We only
             feature a review elsewhere (the home page, social media) if its author agreed to be quoted, and we never pay or
-            reward anyone for a review.
+            reward anyone for a review. You may add one photo for each of the {items} you rate: it shows only once we
+            approve it, which we do for any photo that follows the same rules, whatever the rating. A photo we decline is
+            deleted.
           </p>
         </>
       )}

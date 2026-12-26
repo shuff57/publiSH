@@ -1,13 +1,15 @@
 #!/usr/bin/env -S npx tsx
 // Puts a launched site into Google Search Console (decided 2026-12-08: a script at launch).
 //
-//   npm run google -- <domain> [--owner client@gmail.com] [--apply]
+//   npm run google -- <domain> [--apply]
 //
 // 1. Google gives a verification code for the domain (Site Verification API, DNS TXT).
 // 2. The code goes into the domain's DNS on Cloudflare as a TXT record (skipped if it is there).
 // 3. Once DNS shows it, Google verifies the domain; the site is added to Search Console as a domain
 //    property and its sitemap (https://<domain>/sitemap.xml) is submitted.
-// 4. --owner adds the client's own Google account as an owner, so they see it in their Search Console.
+// The TXT verifies only the Google account that asked for it (0667b160's lab, 2026-12-12: a stranger who adds the
+// domain is NOT verified by it). Anyone else gets access only by being added to the domain's owners, which this script
+// doesn't do. For client sites the board does all of this, owners included (lib/search-console.ts).
 //
 // Without --apply it only says what it would do. Nothing is stored: you sign in to Google in the
 // browser on each run (a loopback sign-in with PKCE; the access token lives only in this process), and
@@ -24,28 +26,23 @@ import { fileURLToPath } from 'node:url';
 export const SCOPES = ['https://www.googleapis.com/auth/siteverification', 'https://www.googleapis.com/auth/webmasters'];
 
 const DOMAIN = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export interface Args {
   domain: string;
-  owner: string | null;
   apply: boolean;
 }
 
 export function parseArgs(argv: string[]): Args {
   let domain = '';
-  let owner: string | null = null;
   let apply = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') apply = true;
-    else if (a === '--owner') owner = (argv[++i] ?? '').trim().toLowerCase();
     else if (!a.startsWith('--') && !domain) domain = a.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
     else throw new Error(`Unknown argument: ${a}`);
   }
   if (!DOMAIN.test(domain)) throw new Error('Give the site’s domain, like example.com.');
-  if (owner !== null && !EMAIL.test(owner)) throw new Error('--owner must be an email address (the client’s Google account).');
-  return { domain, owner, apply };
+  return { domain, apply };
 }
 
 /** Search Console's name for a domain property. */
@@ -165,7 +162,6 @@ async function main() {
   const zone = zoneOf(a.domain);
   console.log(`Domain: ${a.domain} (Cloudflare zone ${zone})`);
   console.log(`Search Console property: ${scSite(a.domain)}; sitemap ${sitemapUrl(a.domain)}`);
-  if (a.owner) console.log(`Client owner: ${a.owner}`);
   if (!a.apply) {
     console.log('\nDry run: nothing done. Add --apply (with GOOGLE_OAUTH_CLIENT_FILE and CLOUDFLARE_DNS_TOKEN_FILE set) to do it.');
     return;
@@ -189,19 +185,15 @@ async function main() {
   }
   if (!(await waitForTxt(a.domain, token))) throw new Error('DNS does not show the record yet. Run the script again in a few minutes; it picks up from here.');
 
-  const res = (await google(g, 'POST', `${v}/webResource?verificationMethod=DNS_TXT`, { site: { type: 'INET_DOMAIN', identifier: a.domain } })) as { id: string; owners?: string[] };
+  await google(g, 'POST', `${v}/webResource?verificationMethod=DNS_TXT`, { site: { type: 'INET_DOMAIN', identifier: a.domain } });
   console.log('3. Verified with Google.');
   const wm = 'https://www.googleapis.com/webmasters/v3/sites';
   await google(g, 'PUT', `${wm}/${encodeURIComponent(scSite(a.domain))}`);
   await google(g, 'PUT', `${wm}/${encodeURIComponent(scSite(a.domain))}/sitemaps/${encodeURIComponent(sitemapUrl(a.domain))}`);
   console.log('   Added to Search Console, sitemap submitted.');
 
-  if (a.owner) {
-    const owners = [...new Set([...(res.owners ?? []), a.owner])];
-    await google(g, 'PUT', `${v}/webResource/${encodeURIComponent(res.id)}`, { site: { type: 'INET_DOMAIN', identifier: a.domain }, owners });
-    console.log(`4. ${a.owner} added as an owner. They see the site in their own Search Console.`);
-  }
-  console.log('\nDone. Keep the TXT record: Google checks it again from time to time.');
+  console.log('\nDone. Keep the TXT record: Google checks it again from time to time. It verifies only the account that ran');
+  console.log('this; anyone else needs adding to the domain\'s owners (for client sites, the board does that).');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -1,6 +1,6 @@
 /* Admin → Pages → New page: the starting layouts, each with a small sketch of its sections. */
 .starters { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; container-type: inline-size; }
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .starter {
   position: relative;
   display: grid;
@@ -32,9 +32,11 @@
 .sketch[data-starter='event'] i:nth-child(2) { background: color-mix(in srgb, var(--accent) 45%, var(--border-strong)); }
 .sketch[data-starter='event'] i:nth-child(3) { grid-column: 1 / -1; }
 
-/* Two across where there is less room: a phone, or the page editor's Pages panel. */
+/* Stack where there is less room: a phone, or the page editor's Pages panel. */
 @container (max-width: 560px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .starter { grid-template-columns: 64px 1fr; }
+  .sketch { grid-row: span 2; }
 }
 .sketch[data-starter='contact'] { grid-template-rows: 6px 1fr 10px; }
 .sketch[data-starter='contact'] i:nth-child(1) { width: 55%; }

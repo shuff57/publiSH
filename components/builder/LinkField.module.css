@@ -1,0 +1,35 @@
+/* "Goes to" for a button: what kind of place, then the one control for it, then the target in words. */
+.target { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.legend { padding: 0; font: 500 10.5px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-muted); }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind { position: relative; display: flex; }
+.kind input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.kind span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 13px var(--font-ui);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+}
+.kind:hover span { color: var(--text-strong); border-color: var(--border-strong); }
+.kind input:checked + span { color: var(--text-strong); border-color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 -2px 0 var(--accent-hover); }
+.kind input:focus-visible + span { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sub { font-size: 12px; color: var(--text-subtle); }
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-box);
+  color: var(--text-strong);
+  font: 15px var(--font-ui);
+}
+.control:focus { outline: none; border-color: var(--accent-hover); box-shadow: 0 0 0 1px var(--accent-hover); }
+.says { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-subtle); overflow-wrap: anywhere; }
+.problem { margin: 0; font-size: 12px; line-height: 1.4; color: var(--form-error-text, #b42318); }

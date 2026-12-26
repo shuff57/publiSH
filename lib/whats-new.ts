@@ -28,4 +28,5 @@ export const WHATS_NEW: WhatsNewEntry[] = [];
 
 /** The newest entry's id: the menu shows a dot until this browser has seen it. */
 export const LATEST_ID = WHATS_NEW[0]?.id ?? '';
+// Shared by old and new admin tabs throughout the site-key rollout.
 export const SEEN_KEY = '3d4u.admin.whatsNew.seen';

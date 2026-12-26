@@ -47,6 +47,9 @@
 textarea.input { resize: vertical; line-height: 1.5; }
 .slug { display: flex; align-items: center; gap: 8px; }
 .slug > span { color: var(--text-muted); }
+.labelRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.labelRow .link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.link:disabled { color: var(--text-subtle); cursor: default; }
 .link { flex: none; padding: 0 4px; font-size: 12.5px; color: var(--accent-hover); background: none; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
 .error { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--form-error-text, #f08a7e); border: 1px solid rgba(240, 138, 126, 0.4); }
@@ -64,7 +67,7 @@ textarea.input { resize: vertical; line-height: 1.5; }
   cursor: pointer;
 }
 .primary { background: var(--accent); color: var(--bg); }
-.primary:hover { background: var(--accent-hover); }
+.primary:hover { background: var(--accent-hover); color: var(--bg); }
 .secondary { border-color: var(--border-strong); color: var(--text); background: transparent; }
 .danger { margin-left: auto; border-color: rgba(240, 138, 126, 0.4); color: var(--form-error-text, #f08a7e); background: transparent; }
 .primary:disabled, .secondary:disabled, .danger:disabled { opacity: 0.5; cursor: wait; }
@@ -74,10 +77,28 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .check:has(input:disabled) { color: var(--text-subtle); cursor: not-allowed; }
 .secondary:disabled { cursor: default; }
 
+/* The search result preview (Page settings; lib/search-preview.ts): plain, in the admin's own colours. */
+.result { display: grid; gap: 3px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.resultAddress { font: 12.5px var(--font-ui); color: var(--text-subtle); }
+.resultTitle { font: 500 17px/1.3 var(--font-ui); color: var(--accent-hover); }
+.resultText { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.resultText[data-none] { font-style: italic; color: var(--text-subtle); }
+.result[data-hidden] { opacity: 0.55; }
+
 /* ── Panels (inside the editor's side panel) ── */
 .panelHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.styleHead { min-width:0; overflow-wrap:anywhere; }
+.styleOptions > summary { display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:10px 12px; border:1px solid var(--field-outline,var(--border-strong)); border-radius:12px; cursor:pointer; font-weight:600; list-style:none; }
+.styleOptions > summary::after { content:'▾'; }
+.styleOptions[open] > summary::after { content:'▴'; }
 .panelTitle { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 400; color: var(--text-strong); }
 .panelHelp { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-subtle); }
+/* Style's "Advanced" fold (Custom CSS), closed until asked for. */
+.advanced { display: grid; gap: 12px; padding-top: 4px; border-top: 1px solid var(--border); }
+.advanced > summary { cursor: pointer; padding: 10px 2px; min-height: 44px; display: flex; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.advanced > summary:hover { color: var(--text-strong); }
+.advanced > summary:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.advanced[open] > summary { margin-bottom: 6px; }
 .groupTitle { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-hover); }
 .pageGroup { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
 .pageRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -102,6 +123,99 @@ textarea.input { resize: vertical; line-height: 1.5; }
 .linkBtn { padding: 0; border: 0; background: none; font: inherit; color: var(--text-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .linkBtn:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 .answers { display: grid; gap: 12px; justify-items: start; }
+.answerReview { width: 100%; min-width: 0; }
+.answerReview h3 { margin: 0; font: 600 16px var(--font-ui); color: var(--text-strong); }
+.answerReview h4, .answerReview p { margin: 0; overflow-wrap: anywhere; }
+.answerReview h4 { font-size: 13px; color: var(--text-strong); }
+.answerReview li button { max-width: 100%; white-space: normal; text-align: left; }
+.reviewBadge {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font: 700 10.5px/1.3 var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.reviewBadge[data-review-level='fix'] { background: #fef0c7; color: #713f12; }
+.reviewBadge[data-review-level='tip'] { background: #dceaff; color: #154582; }
+@media (prefers-color-scheme: dark) {
+  .reviewBadge[data-review-level='fix'] { background: #53380d; color: #ffd985; }
+  .reviewBadge[data-review-level='tip'] { background: #183a62; color: #bcd9ff; }
+}
+.answerReview > .reviewAction { margin-top: 8px; }
+.reviewAction { display: grid; gap: 8px; justify-items: start; min-width: 0; width: 100%; }
+.reviewAction > button { max-width: 100%; white-space: normal; text-align: left; }
+.reviewSuggestions { display: grid; gap: 10px; min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); background: var(--bg-secondary); }
+.reviewToolbar { display: grid; gap: 8px; width: 100%; min-width: 0; padding-block: 4px; }
+.reviewSuggestions h4, .reviewSuggestions p, .reviewToolbar h4, .reviewToolbar p, .reviewInline p { margin: 0; overflow-wrap: anywhere; }
+.reviewSuggestions h4, .reviewToolbar h4 { font: 600 13px var(--font-ui); color: var(--text-strong); }
+.reviewFinding { display: grid; gap: 8px; min-width: 0; }
+.reviewInline { display: grid; gap: 14px; width: 100%; min-width: 0; padding-block: 8px; border-top: 1px solid var(--border); }
+.reviewSuggestion { display: grid; gap: 7px; min-width: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.reviewSuggestion > span { font-weight: 600; color: var(--text-strong); }
+.reviewChoice { display: flex; align-items: baseline; gap: 8px; }
+.reviewDetails { display: grid; gap: 6px; min-width: 0; }
+.reviewDetails ul { margin: 0; padding-inline-start: 20px; }
+.answerReview .reviewDetails li { display: list-item; padding: 0; border: 0; background: transparent; }
+.followUpDialog { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.reviewQuestionGroup { display: grid; gap: 12px; margin: 0; padding: 12px; min-width: 0; border: 1px solid var(--border); }
+.reviewQuestionGroup legend { padding-inline: 4px; font: 600 14px var(--font-ui); color: var(--text-strong); }
+.reviewSuggestion textarea { box-sizing: border-box; width: 100%; min-height: 5.5rem; font-size: 14px; }
 .answers .panelHelp { margin: 0; }
 .answers [data-tone='ok'] { color: var(--text-strong); }
 .answers [data-tone='error'] { color: var(--error-text, #b42318); }
+
+/* Try it (TryPanel.tsx): the button and note under a section's tools. */
+.tryBtn { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; padding: 0 12px; font: 600 10.5px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); background: transparent; border: 1px solid var(--border-strong); cursor: pointer; }
+.tryBtn:hover { border-color: var(--accent-hover); color: var(--text-strong); }
+.tryBtn:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.tryNote { margin: 0; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); background: var(--bg-secondary); border: 1px solid var(--border); border-left: 3px solid var(--accent-hover); }
+.styleExample { border-radius:12px; overflow:hidden; border:1px solid var(--border-strong); }
+.styleExample > span { min-height:92px; padding:12px; gap:8px; font-size:22px; text-align:center; overflow-wrap:anywhere; }
+@media (max-height:730px) {
+  .styleExample > span { min-height:66px; padding:6px; font-size:18px; gap:4px; }
+}
+.lookChoice { display:flex; align-items:center; gap:16px; padding:12px; border:1px solid var(--field-outline,var(--border-strong)); border-radius:12px; color:var(--text-strong); background:var(--bg-secondary); font:600 17px var(--font-ui); }
+.lookChoice > span { flex:none; width:min(104px,39%); border-radius:10px; }
+@media(max-width:360px) { .lookChoice { gap:8px; padding:8px; font-size:16px; } }
+.lookChoice strong { text-align:left; font-weight:600; }
+.lookChoice small { display:block; font-size:15px; margin-top:4px; font-weight:500; }
+.lookChoice[aria-pressed=true] small { color:var(--accent-hover); font-weight:650; }
+.lookChoice[aria-pressed=true] { outline:2px solid var(--accent-hover); }
+
+.searchDetails summary { cursor: pointer; min-height: 52px; padding-block: 14px; font: 600 16px/1.4 var(--font-ui); }
+.searchDetails[open] > div { margin-bottom: 14px; }
+
+/* The page editor's panels have their own heading: the panel's own would say it twice. */
+:global([data-designer]) .panelTitle { display:none; }
+/* Looks side by side, each a small picture of itself. */
+:global([data-designer]) .lookChoices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.lookGroups, .lookGroup { display:grid; gap:12px; }
+.lookGroups { gap:24px; }
+.lookGroupTitle { margin:0; font:650 17px/1.3 var(--font-ui); color:var(--text-strong); }
+.lookChoice { position:relative; }
+.lookTick { position:absolute; top:-9px; right:-9px; color:var(--accent); background:var(--bg); border-radius:50%; }
+:global([data-designer]) .lookChoice small { display:none; }
+:global([data-designer]) .lookChoice { flex-direction:column; align-items:stretch; gap:8px; padding:8px 8px 12px; font-size:16px; }
+:global([data-designer]) .lookChoice > span { width:100%; }
+:global([data-designer]) .lookChoice strong { text-align:center; }
+:global([data-designer]) .styleExample { display:none; }
+:global([data-designer]) .panelHelp { font-size:16px; color:var(--text-muted); }
+/* Offered with the colors while the first steps are open: not everybody has a logo, so it is not a step to get past. */
+.haveLogo { width:100%; min-height:52px; display:flex; align-items:center; gap:10px; margin:0 0 4px; padding:8px 12px; text-align:left; font:500 16px/1.3 var(--font-ui); color:var(--text-strong); background:var(--bg-secondary); border:1px solid var(--border); border-radius:12px; cursor:pointer; }
+.haveLogo span { flex:1; }
+.haveLogo b { font-weight:650; color:var(--accent-hover); }
+.haveLogo svg { flex:none; color:var(--accent-hover); }
+.haveLogo:hover { border-color:var(--accent); }
+.haveLogo:focus-visible { outline:3px solid var(--accent-hover); outline-offset:2px; }
+@media (max-width: 760px) {
+  .haveLogo { min-height:46px; }
+  /* All of them at once, small enough that the page stays in view above. */
+  :global([data-designer]) .lookChoices { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  :global([data-designer]) .lookChoice { padding:6px 6px 9px; gap:6px; font-size:15px; }
+  /* The box that publishes says it again, and here the page above needs the room. */
+  :global([data-designer]) .lookMore { display:none; }
+  .lookGroup { gap:8px; }
+  :global([data-designer]) .lookChoice > span { min-height:52px; }
+}

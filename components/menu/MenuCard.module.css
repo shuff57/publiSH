@@ -14,8 +14,8 @@
 
 .brand {
   margin: 0;
-  font: 500 10px var(--font-ui);
-  letter-spacing: 0.32em;
+  font: 500 max(var(--read-min), 10px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.32em);
   text-transform: uppercase;
   color: var(--accent-hover);
 }
@@ -59,8 +59,8 @@
 
 .courseName {
   margin-bottom: 14px;
-  font: 500 10.5px var(--font-ui);
-  letter-spacing: 0.26em;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.26em);
   text-transform: uppercase;
   color: var(--accent-hover);
   text-align: center;
@@ -107,9 +107,9 @@
 
 .limited {
   margin-left: 10px;
-  font: 500 9.5px var(--font-ui);
+  font: 500 max(var(--read-min), 9.5px) var(--font-ui);
   font-style: normal;
-  letter-spacing: 0.18em;
+  letter-spacing: min(var(--track-max), 0.18em);
   text-transform: uppercase;
   color: var(--season-text);
   white-space: nowrap;
@@ -162,8 +162,8 @@
 }
 .jump a {
   padding: 8px 10px;
-  font: 500 10px var(--font-ui);
-  letter-spacing: 0.2em;
+  font: 500 max(var(--read-min), 10px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.2em);
   text-transform: uppercase;
   color: var(--text-muted);
   border-radius: var(--radius-btn);

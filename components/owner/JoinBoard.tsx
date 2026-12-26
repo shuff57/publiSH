@@ -77,7 +77,7 @@ export default function JoinBoard({ requests, groups, openInvites }: { requests:
     <section aria-labelledby="join-title" className={styles.board}>
       <h2 id="join-title" className={styles.title}>Invites and requests</h2>
       <p className={ui.help}>
-        An invite link works once and for 14 days. It opens a form on publish.lefthanddev.com/join. Requests are deleted 90 days after they are made.
+        An invite link works once and for 14 days. It opens the intake form on this site. Requests are deleted 90 days after they are made.
         {openInvites > 0 ? ` ${openInvites} invite${openInvites === 1 ? ' is' : 's are'} out and unused.` : ''}
       </p>
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -136,7 +136,7 @@ export default function JoinBoard({ requests, groups, openInvites }: { requests:
             {r.status === 'approved' && r.command && (
               <>
                 <p className={ui.help}>
-                  Site key <strong>{r.siteKey}</strong>, template <strong>{r.template}</strong>. Run this in the publiSH folder, after <code>npx opennextjs-cloudflare build</code>. It carries the answers as a file, so nothing they typed reaches your shell:
+                  Site key <strong>{r.siteKey}</strong>, template <strong>{r.template}</strong>. Run this in the publiSH folder, after <code>npx opennextjs-cloudflare build</code>. Set <code>PUBLISH_PREVIEW_PASSWORD_MASTER_FILE</code> to the path of this board’s private password-master file. The command passes the client’s answers in a file.
                 </p>
                 <textarea id={`cmd-${r.id}`} className={`${ui.textarea} ${styles.command}`} readOnly rows={4} value={r.command} aria-label={`Command for ${r.name}`} />
                 <div className={styles.fields}>

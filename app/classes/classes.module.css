@@ -1,37 +1,229 @@
 /* Classes and courses: the list, a class page, and the private booking page. */
-.page { padding-top: 56px; padding-bottom: 96px; }
-.eyebrow { margin: 0 0 10px; font: 600 11px var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-hover); }
+.page { padding-top: 40px; padding-bottom: 96px; }
+.back { margin: 0 0 12px; font: 500 15px var(--font-ui); }
+.back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-muted); }
+.back a:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.back a:hover { color: var(--accent-hover); }
+.eyebrow { margin: 0 0 10px; font: 600 max(var(--read-min), 11px) var(--font-ui); letter-spacing: min(var(--track-max), 0.16em); text-transform: uppercase; color: var(--accent-hover); }
 .title { margin: 0 0 16px; font-family: var(--font-display); font-weight: 400; font-size: clamp(34px, 4.5vw, 52px); color: var(--text-strong); }
 .lede { max-width: 60ch; margin: 0 0 36px; font-family: var(--font-display); font-size: 20px; line-height: 1.55; color: var(--text-muted); }
-.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px; }
-.card { display: grid; gap: 10px; color: var(--text); text-decoration: none; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 40px 28px; }
+/* One or two classes: wide cards side by side, not two thirds of a row. */
+@media (min-width: 861px) {
+  :global(html:not([data-own-css])) .list:not(:has(> li:nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :global(html:not([data-own-css])) .list:not(:has(> li:nth-child(3))) .cardImg { aspect-ratio: 16 / 9; }
+}
+.list li { display: grid; }
+.card { display: flex; flex-direction: column; gap: 10px; color: var(--text); text-decoration: none; }
+.cardFacts { display: grid; gap: 4px; font: 16px/1.45 var(--font-ui); color: var(--text); }
+.cardFacts strong { color: var(--text-strong); font-weight: 600; }
+.cardGo { align-self: stretch; margin-top: auto; min-height: 50px; }
 .cardImg { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-box, 0); background: var(--bg-secondary); }
 .cardName { font-family: var(--font-display); font-size: 24px; color: var(--text-strong); }
 .card:hover .cardName { color: var(--accent-hover); }
-.meta { margin: 0; font-size: 14px; color: var(--text-muted); }
+.meta { margin: 0; font-size: 16px; line-height: 1.45; color: var(--text-muted); }
+.priceFirst { margin: -8px 0 20px; font: 600 18px/1.4 var(--font-ui); color: var(--text-strong); }
+:global(html[data-own-css]) .priceFirst { display: none; }
 .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 48px; align-items: start; }
 .body { white-space: pre-line; font-family: var(--font-display); font-size: 19px; line-height: 1.6; color: var(--text); }
-.facts { margin: 18px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px; }
+.before { max-width: 62ch; margin: 0 0 32px; }
+.lede + .before { margin-top: -16px; }
+:global(html:not([data-own-css])) .lede ~ .before { margin-top: -16px; }
+/* Who can come: a line of its own in clear type, so a parent does not read past it. */
+:global(html:not([data-own-css])) .before:has(+ .rule) { margin-bottom: 14px; }
+.rule { text-wrap: pretty; max-width: 62ch; margin: 0 0 32px; font: 16px/1.5 var(--font-ui); color: var(--text-strong); }
+.rule strong { display: block; font-weight: 600; }
+.facts { margin: 18px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 16px; line-height: 1.45; }
+.directions { display: flex; width: fit-content; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .facts dt { color: var(--text-muted); }
 .facts dd { margin: 0; color: var(--text-strong); }
-.panel { padding: 24px; border: 1px solid var(--border); background: var(--bg-secondary); display: grid; gap: 14px; }
+.panel { padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-box, 0); background: var(--bg-secondary); display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+/* The form's three parts: a plain heading over each, never a box in a box. */
+.step { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 14px; }
+.stepTitle { margin: 0; padding: 0 0 12px; font: 600 18px/1.3 var(--font-ui); color: var(--text-strong); }
+p.stepTitle { padding: 0; }
+.stepper { display: inline-flex; align-items: center; justify-self: start; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); background: var(--bg); }
+/* The day, the people and the boxes to write in all have the same clear edge. */
+:where(:global(html:not([data-own-css]))) .stepper { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+.stepper button { width: 52px; height: 52px; font: 500 24px/1 var(--font-ui); color: var(--text-strong); background: none; border: 0; cursor: pointer; }
+.stepper button:disabled { opacity: 0.35; cursor: default; }
+.stepper button:focus-visible { outline: 2px solid var(--text-strong); outline-offset: -4px; }
+.stepper output { min-width: 44px; text-align: center; font: 600 20px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text-strong); }
+.sum { margin: 0; padding-top: 18px; border-top: 1px solid var(--border-strong); display: grid; gap: 2px; font: 16px/1.45 var(--font-ui); color: var(--text); }
+.sum strong { color: var(--text-strong); }
+.go { width: 100%; min-height: 54px; font-size: 14px; }
+.fieldError { margin: 0; font: 600 15px/1.4 var(--font-ui); color: var(--form-error-text, #b42318); }
+:global(html:not([data-own-css])) .fieldError { text-wrap: pretty; }
+.guess { margin: 0; font: 15px/1.4 var(--font-ui); color: var(--text-strong); }
+.guess button { min-height: 44px; padding: 0; font: inherit; font-weight: 600; color: var(--accent-hover); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+/* The fix is one press: a button that looks like one. */
+:global(html:not([data-own-css])) .guess { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
+:global(html:not([data-own-css])) .guess[data-wrong] > span { font-weight: 600; color: var(--form-error-text, #b42318); }
+:global(html:not([data-own-css])) .guess button { padding: 0 14px; border: 1px solid currentColor; border-radius: var(--radius-btn); background: var(--bg); text-decoration: none; overflow-wrap: anywhere; }
+:global(html:not([data-own-css])) .oneLine { white-space: nowrap; }
 .dates { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.date { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; font-size: 15px; }
+.date { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-box, 0); background: var(--bg); cursor: pointer; font-size: 15px; }
+/* The days to choose, and the boxes to write in, read as boxes. */
+:where(:global(html:not([data-own-css]))) .date { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); }
 .date[data-full] { opacity: 0.55; cursor: not-allowed; }
-.date input { accent-color: var(--accent); }
-.dateWhen { flex: 1; color: var(--text-strong); }
-.dateLeft { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.date:has(input:checked) { border-color: var(--accent-hover); box-shadow: inset 0 0 0 1px var(--accent-hover); }
+.date:has(input:focus-visible) { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.date input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.dateWhen { flex: 1; min-width: 0; display: grid; gap: 2px; color: var(--text); }
+.dateWhen strong { font-weight: 600; font-size: 16px; color: var(--text-strong); }
+.dateLeft { font-size: 14px; color: var(--text-muted); white-space: nowrap; }
 .field { display: grid; gap: 6px; }
-.label { font: 600 11px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
-.input { padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); background: var(--bg); color: var(--text-strong); font: 16px var(--font-ui); }
+.label { font: 500 15px/1.4 var(--font-ui); color: var(--text); }
+.input { width: 100%; min-width: 0; min-height: 50px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); background: var(--bg); color: var(--text-strong); font: 16px var(--font-ui); }
+:where(:global(html:not([data-own-css]))) .input { border-color: color-mix(in srgb, var(--text) 55%, var(--bg)); background: var(--field-bg); }
+.input[aria-invalid='true'] { border-color: var(--form-error-text, #b42318); box-shadow: 0 0 0 1px var(--form-error-text, #b42318); }
 .input:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .trap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
-.error { margin: 0; font-size: 14px; color: var(--error-text, #b42318); }
-.note { margin: 0; font-size: 14px; color: var(--text-muted); }
+.error { margin: 0; font-size: 16px; font-weight: 600; color: var(--form-error-text, #b42318); }
+.note { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-muted); }
 .done { padding: 20px; border: 1px solid var(--border); background: var(--bg); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .online { padding: 14px 16px; border: 1px solid var(--accent); background: var(--bg); }
 .online a { color: var(--text-strong); word-break: break-all; }
-.cancelled { color: var(--error-text, #b42318); font-weight: 600; }
-@media (max-width: 860px) { .split, .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .page { padding-top: 20px; padding-bottom: 64px; }
+  .split, .two { grid-template-columns: minmax(0, 1fr); }
+  /* Booking comes first on a phone; the photo and the story are under it. */
+  .split { gap: 36px; }
+  .about { order: 1; }
+  .panel { padding: 20px 16px; }
+  .lede { margin-bottom: 24px; }
+  .before { margin-bottom: 24px; font-size: 18px; }
+  .rule { margin-bottom: 24px; }
+  .lede + .before { margin-top: -8px; }
+}
+
+/* The booking's own page: booked, changed or cancelled. */
+.tick { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 16px; border-radius: 50%; color: var(--bg); background: var(--accent-hover); }
+/* The tick beside the good news, so the day and what to do next stand higher. */
+:global(html:not([data-own-css])) .tick { float: left; margin: 0 14px 0 0; }
+:global(html:not([data-own-css])) .tick + .title { display: flex; align-items: center; min-height: 56px; }
+/* Cancelled is done too, but it must never look like a booking that stands. */
+:global(html:not([data-own-css])) .tick[data-quiet] { color: var(--text-muted); background: none; border: 2px solid var(--border-strong); }
+.bookedName { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; color: var(--text-strong); }
+.change { margin-top: 20px; scroll-margin-block: 96px 20px; border: 1px solid var(--border); border-radius: var(--radius-box, 0); }
+.change summary { display: flex; align-items: center; min-height: 52px; padding: 0 20px; font: 500 16px var(--font-ui); color: var(--text); cursor: pointer; }
+.change summary::after { content: '+'; margin-left: auto; font-size: 22px; }
+.change[open] summary::after { content: '−'; }
+.change summary:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.changeBody { display: grid; gap: 14px; padding: 4px 20px 20px; }
+/* Another day: a button that opens the list of days under it. */
+.move { margin-top: 24px; }
+.move > summary { width: fit-content; min-height: 48px; padding-inline: 28px; cursor: pointer; list-style: none; }
+.move > summary::-webkit-details-marker { display: none; }
+.move > summary:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.move > form { display: grid; gap: 20px; margin-top: 12px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-box, 0); background: var(--bg-secondary); }
+.noDay { margin-top: 24px; }
+.noDay a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.instead { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; font-weight: 600; color: var(--text-strong); text-decoration: underline; text-underline-offset: 4px; }
+.danger.danger { color: var(--form-error-text, #b42318); border-color: currentColor; }
+/* Under the mouse it is filled red: red words on the usual dark fill can't be read. */
+@media (hover: hover) { :global(html:not([data-own-css])) .danger.danger:hover { border-color: var(--form-error-text, #b42318); background: var(--form-error-text, #b42318); color: var(--bg); } }
+
+.which { margin: 0; font: 600 16px/1.45 var(--font-ui); color: var(--text-strong); }
+.cancelled { color: var(--form-error-text, #b42318); font-weight: 600; }
+/* Cancelled: what it was, in quiet words. */
+.gone { display: grid; gap: 2px; margin: 0 0 24px; font: 16px/1.5 var(--font-ui); color: var(--text-muted); }
+.all { margin-top: 24px; }
+.all a { text-decoration: underline; text-underline-offset: 4px; }
+.beforeYou p { max-width: 62ch; margin: 6px 0 0; white-space: pre-line; font: 16px/1.5 var(--font-ui); color: var(--text); }
+/* What the class says about children and grown-ups, where people are counted. */
+.who { margin: 0; font: 600 16px/1.5 var(--font-ui); color: var(--text-strong); }
+
+/* On a phone the one thing to press is as wide as the words over it. */
+@media (max-width: 640px) {
+  :global(html:not([data-own-css])) :is(.move > summary, .changeBody button, .gone + p > a) { width: 100%; }
+}
+:global(html:not([data-own-css])) .sure { display: flex; flex-wrap: wrap; gap: 20px; }
+/* Just booked: the calendar is the one filled button, the rest are quieter. */
+:global(html:not([data-own-css])) .first { border-color: var(--btn-bg); color: var(--btn-text); background: var(--btn-bg); }
+@media (hover: none) { :global(html:not([data-own-css])) .first:hover { color: var(--btn-text); } }
+@media (hover: hover) { :global(html:not([data-own-css])) .first:hover { border-color: var(--btn-hover); color: var(--btn-text); background: var(--btn-hover); } }
+
+/* Something is being changed: the calendar is not the thing to press now. */
+:global(html:not([data-own-css])) .panel:has(~ .change[open], ~ .move[open]) .first { border-color: var(--text); color: var(--text); background: transparent; }
+/* Another day, or not coming: two rows of one box, each with the same sign for "there is more". */
+:global(html:not([data-own-css])) .move { margin-top: 20px; border: 1px solid var(--border-strong); border-radius: var(--radius-box, 0); }
+:global(html:not([data-own-css])) .move > summary { display: flex; justify-content: flex-start; width: 100%; min-height: 56px; padding: 0 20px; border: 0; border-radius: inherit; font: 600 16px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--text-strong); background: none; }
+:global(html:not([data-own-css])) .move > form { margin: 0; padding: 4px 20px 20px; border: 0; background: none; }
+:global(html:not([data-own-css])) .change { border-color: var(--border-strong); }
+:global(html:not([data-own-css])) .change summary { min-height: 56px; font-weight: 600; color: var(--text-strong); }
+:global(html:not([data-own-css])) .move:has(+ .change) { border-end-start-radius: 0; border-end-end-radius: 0; }
+:global(html:not([data-own-css])) .move + .change { margin-top: 0; border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
+:global(html:not([data-own-css])) :is(.move > summary, .change summary)::after { content: ''; flex: none; width: 9px; height: 9px; margin: -4px 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+:global(html:not([data-own-css])) :is(.move[open] > summary, .change[open] summary)::after { content: ''; margin-top: 4px; transform: rotate(225deg); }
+:global(html:not([data-own-css])) .beforeYou p { max-width: none; margin-top: 0; text-wrap: pretty; }
+/* Cancelled: the class it was, then the rest in quiet words. */
+.gone strong { font-weight: inherit; }
+:global(html:not([data-own-css])) .gone strong { font: 600 18px/1.4 var(--font-ui); color: var(--text-strong); }
+:global(html:not([data-own-css])) .gone { clear: left; padding-top: 12px; }
+
+/* The unticked "Email me a reminder if I don't finish" box (lib/cart-reminders.ts). */
+.remind { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); cursor: pointer; }
+.remind input { width: 18px; height: 18px; flex: none; }
+/* A narrow phone: how many places are left goes under the time, so the day stays on one line. */
+@media (max-width: 480px) {
+  .date { flex-wrap: wrap; row-gap: 2px; }
+  .dateWhen { flex: 1 1 calc(100% - 32px); }
+  .dateLeft { margin-left: 32px; }
+  :global(html:not([data-own-css])) .actions > :not(:only-child) { flex: 1 1 auto; }
+}
+
+/* The list: a small photo beside the words, so the next class is in sight without scrolling. */
+:global(html:not([data-own-css])) .list { gap: 28px; }
+:global(html:not([data-own-css])) .card:has(.cardImg) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: auto auto 1fr; gap: 8px 16px; }
+:global(html:not([data-own-css])) .card:has(.cardImg) > * { grid-column: 2; }
+:global(html:not([data-own-css])) .card > .cardImg { grid-column: 1; grid-row: 1 / span 3; aspect-ratio: auto; min-height: 120px; }
+/* On a phone the photo is as high as the words beside it, so there is no hole over the button. */
+@media (max-width: 860px) { :global(html:not([data-own-css])) .card > .cardImg { min-height: 170px; } }
+/* The same button on every class: which one is for the visitor to say. */
+:global(html:not([data-own-css])) .card > .cardGo { grid-column: 1 / -1; margin-top: 4px; }
+@media (min-width: 861px) {
+  :global(html:not([data-own-css])) .list, :global(html:not([data-own-css])) .list:not(:has(> li:nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 32px; }
+  :global(html:not([data-own-css])) .card > .cardImg, :global(html:not([data-own-css])) .list:not(:has(> li:nth-child(3))) .cardImg { aspect-ratio: auto; min-height: 200px; grid-row: 1 / span 4; }
+  :global(html:not([data-own-css])) .card:has(.cardImg) { grid-template-rows: auto auto auto 1fr; }
+  /* Two side by side: both buttons on one line, whichever has more words, a summary or a photo. */
+  :global(html:not([data-own-css])) .card:not(:has(.cardImg)) > .cardGo { margin-top: auto; }
+  :global(html:not([data-own-css])) .card:has(.cardImg) > .cardGo { grid-column: 2; grid-row: 4; margin-top: 4px; align-self: end; }
+}
+
+/* One class. On a computer the words, the rules and the form run down the left and the photo stands beside all of them; on a
+   phone the days come as soon as the rules are said. */
+@media (min-width: 1000px) {
+  :global(html:not([data-own-css])) .one { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); grid-template-rows: repeat(6, auto) 1fr; column-gap: 56px; align-items: start; padding-top: 20px; }
+  :global(html:not([data-own-css])) .one > * { grid-column: 1; }
+  :global(html:not([data-own-css])) .one > .split { display: contents; }
+  :global(html:not([data-own-css])) .one .about { grid-column: 2; grid-row: 2 / 8; }
+  /* It keeps its place while the form scrolls, unless a long story is under it. */
+  :global(html:not([data-own-css])) .one[data-short] .about { position: sticky; top: 92px; }
+  :global(html:not([data-own-css])) .one .panel { grid-column: 1; grid-row: 7; }
+  :global(html:not([data-own-css])) .one .title { font-size: 44px; margin-bottom: 10px; }
+  :global(html:not([data-own-css])) .one .priceFirst { margin: 0 0 14px; }
+  :global(html:not([data-own-css])) .one .lede { margin-bottom: 20px; }
+  :global(html:not([data-own-css])) .one .before { margin-bottom: 24px; }
+  :global(html:not([data-own-css])) .one .lede ~ .before { margin-top: -10px; }
+}
+@media (max-width: 860px) {
+  :global(html:not([data-own-css])) .one { padding-top: 4px; }
+  :global(html:not([data-own-css])) .one > .back { margin: 0; }
+  :global(html:not([data-own-css])) .one .title { font-size: 30px; line-height: 1.15; margin-bottom: 6px; }
+  :global(html:not([data-own-css])) .one .priceFirst { margin: 0 0 8px; font-size: 16px; }
+  :global(html:not([data-own-css])) .one .lede { margin-bottom: 8px; font-size: 18px; line-height: 1.4; }
+  :global(html:not([data-own-css])) .one .before { margin: 0 0 16px; font-size: 17px; line-height: 1.4; }
+  :global(html:not([data-own-css])) .one .panel { padding: 14px 16px 20px; }
+}
+/* A day takes two lines on a narrow phone: the places left stand beside its hours. */
+@media (max-width: 480px) {
+  :global(html:not([data-own-css])) .date { display: grid; grid-template-columns: 20px auto 1fr; gap: 2px 12px; min-height: 60px; }
+  :global(html:not([data-own-css])) .date input { grid-row: 1 / span 2; }
+  :global(html:not([data-own-css])) .dateWhen { display: contents; }
+  :global(html:not([data-own-css])) .dateWhen strong { grid-column: 2 / -1; }
+  :global(html:not([data-own-css])) .dateLeft { grid-column: 3; margin: 0; white-space: normal; }
+}
+.whole { white-space: nowrap; }

@@ -4,7 +4,9 @@ import {
   dbCustomerToCustomer,
   dbOrderItemToOrderItem,
 } from '@/lib/db';
+import { artistPickLabel, getArtistPickOrder } from './artist-picks';
 import type { Order, Customer, OrderItem } from '@/lib/types';
+import { quoteLineName, quoteLines } from '@/lib/quotes';
 
 export interface OrderItemWithProduct extends OrderItem {
   productName: string;
@@ -19,9 +21,10 @@ export interface OrderWithDetails {
   order: Order;
   customer: Customer | null;
   items: OrderItemWithProduct[];
+  artistPick?: { extraCents: number };
 }
 
-export async function getOrderWithDetails(id: number): Promise<OrderWithDetails | null> {
+export async function getOrderWithDetails(id: number, options: { showArtistPiece?: boolean } = {}): Promise<OrderWithDetails | null> {
   const db = getD1();
 
   const orderRow = await db
@@ -59,7 +62,21 @@ export async function getOrderWithDetails(id: number): Promise<OrderWithDetails 
     const snap = snapshot.get(it.id);
     it.finalSale = snap != null ? snap === 1 : it.productId != null && flagged.has(it.productId);
   }
+  // An order made from a quote has no order_items line (lib/quotes.ts): it shows the quote as its one line.
+  if (!items.length && orderRow.quote_id) {
+    const q = (await quoteLines(db, [id])).get(id);
+    // productId 0 and no slug: there is no piece to link to.
+    if (q) items.push({ id: 0, orderId: id, productId: 0, quantity: 1, unitPrice: q.amount, size: null, productName: quoteLineName(q.description), productSlug: '', finalSale: false, personalization: null });
+  }
 
+  if (typeof orderRow.artist_pick_extra_cents === 'number') {
+    const pick = await getArtistPickOrder(db, id);
+    const masked = options.showArtistPiece ? items : items.map((item) => ({
+      ...item, productId: 0, productSlug: '', productName: pick ? artistPickLabel(pick.title) : 'Artist’s Pick',
+      size: null, personalization: null,
+    }));
+    return { order, customer, items: masked, artistPick: { extraCents: orderRow.artist_pick_extra_cents } };
+  }
   return { order, customer, items };
 }
 

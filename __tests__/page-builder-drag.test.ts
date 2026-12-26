@@ -44,9 +44,13 @@ describe('moving a section on the page', () => {
     expect(editor).toMatch(/const doc = a\.fn\(h\.doc\);\s*return doc === h\.doc \? h :/);
   });
 
-  it('every section on the preview has a grip and up/down buttons', () => {
+  it('the grip moves by keyboard and opens named move buttons on the full canvas', () => {
     const canvas = readFileSync('components/builder/Canvas.tsx', 'utf8');
-    for (const move of ['grip', 'up', 'down']) expect(canvas).toContain(`data-move="${move}"`);
+    expect(canvas).toContain('data-move="grip"');
+    expect(canvas).toContain('data-move="up"');
+    expect(canvas).toContain('data-move="down"');
+    expect(canvas).toContain('aria-expanded={moving === s.id}');
+    expect(canvas).toMatch(/e\.key === 'ArrowUp' \? -1 : 1/);
     expect(canvas).toContain("type: 'move'");
   });
 });

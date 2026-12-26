@@ -17,6 +17,10 @@
 }
 .ghost { color: #e8eaee; border: 1px solid rgba(232, 234, 238, 0.24); }
 .ghost:hover { border-color: rgba(232, 234, 238, 0.5); }
+/* Try it (TryItBarButton): the same outlined button; open, a light ring, never a fill, so Start with this one stays
+   the bar's one filled button. */
+button.ghost { gap: 6px; background: transparent; font: inherit; font-weight: 600; cursor: pointer; }
+button.ghost[aria-expanded='true'] { border-color: #e8eaee; box-shadow: inset 0 0 0 1px #e8eaee; }
 .cta { color: #1b1e23; background: #b48ef0; }
 .cta:hover { background: #c7a8f4; }
 .brand:focus-visible, .ghost:focus-visible, .cta:focus-visible { outline: 2px solid #b48ef0; outline-offset: 2px; }
@@ -29,6 +33,15 @@
 .nav { display: flex; gap: 24px; margin: 0; padding: 0; list-style: none; }
 .nav a { font: 600 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); text-decoration: none; }
 .nav a:hover { color: var(--text-strong); }
+/* A tap target at least 24px tall (WCAG 2.5.8); the negative margin keeps the header exactly as it was. */
+.nav a { display: inline-block; padding-block: 5px; margin-block: -5px; }
+/* The skip link lands here; it is never a visible stop. Below publiSH's sticky bar, not under it (the bar wraps on
+   narrow screens, so it grows). */
+.content:focus { outline: none; }
+.bar ~ * .content { scroll-margin-top: 72px; }
+@media (max-width: 800px) { .bar ~ * .content { scroll-margin-top: 104px; } }
+@media (max-width: 640px) { .bar ~ * .content { scroll-margin-top: 140px; } }
+@media (max-width: 360px) { .bar ~ * .content { scroll-margin-top: 184px; } }
 
 .footer {
   width: min(1200px, 100% - 48px); margin: 0 auto; padding: 40px 0 56px;
@@ -47,13 +60,22 @@
 }
 .note[data-show='true'] { opacity: 1; transform: translate(-50%, 0); }
 
-@media (max-width: 640px) {
-  .bar { padding: 10px 16px; }
+/* Up to 800px the sample's name takes its own line under the buttons, so it is never squeezed into a narrow column
+   beside four of them (it was from 641 to 800px, three or four lines deep, once Try it joined the bar). */
+@media (max-width: 800px) {
   .what { flex-basis: 100%; order: 3; font-size: 13px; }
   .actions { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
   .ghost, .cta { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  /* Try it shares a row with Start with this one on phones (measured: the bar is as tall as before from 320px to 640px). */
+  button.ghost { padding: 0 8px; gap: 4px; }
+}
+@media (max-width: 640px) {
+  .bar { padding: 10px 16px; }
   .header, .footer { width: calc(100% - 32px); }
   .nav { gap: 16px; }
+}
+@media (max-width: 359px) {
+  button.ghost svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .note { transition: none; }

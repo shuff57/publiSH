@@ -27,7 +27,7 @@ interface Props {
   onResult: (doc: PageDoc, summary: string) => void;
 }
 
-const IDEAS = ['Make the words warmer and shorter', 'Add a questions section about delivery', 'Put the photo on the left', 'Write this for a dog groomer instead'];
+const IDEAS = ['Make the words warmer and shorter', 'Add a questions section about delivery', 'Put the photo on the left'];
 
 export default function AskAi({ ai, doc, kind, selected, onResult }: Props) {
   const ref = useRef<HTMLDialogElement>(null);

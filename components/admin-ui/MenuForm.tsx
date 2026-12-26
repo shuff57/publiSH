@@ -1,36 +1,128 @@
 'use client';
 
-import { useState } from 'react';
+import { browserDraft } from '@/lib/admin-drafts';
+import { productGroup } from '@/lib/shop-words';
+import Tasks from './Tasks';
+import Choices from './Choices';
+import FormScroll from './FormScroll';
+import { useEffect, useRef, useState } from 'react';
+import { menuCopiesChanged, menuFields, useMenuDraft } from './MenuDraft';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowLeft, ArrowUp, CaretRight, Plus, X } from '@phosphor-icons/react';
 import PhotoPicker from './PhotoPicker';
 import { ACCENT_PRESETS, type Menu, type MenuStatus } from '@/lib/catalog-types';
 import ui from '@/app/(admin)/admin/admin-ui.module.css';
 import styles from './MenuForm.module.css';
 import { useSite } from '@/components/SiteProvider';
 
-const STATUS: [MenuStatus, string, string][] = [
-  ['draft', 'Draft', 'Only you see it'],
-  ['current', 'Current', 'On the home page'],
-  ['past', 'Past', 'In Past menus'],
-];
+type Props = {
+  pickEnabled?: boolean;
+  allowPick?: boolean;
+  menu?: Menu;
+  currentTitle?: string;
+  live: boolean;
+  pieceCount?: number;
+};
 
-export default function MenuForm({ menu, hasCurrent, pieceCount = 0 }: { menu?: Menu; hasCurrent: boolean; pieceCount?: number }) {
+export default function MenuForm(props: Props) {
+  const recovery = useMenuDraft(props.menu?.id);
+  if (recovery === undefined) return <p role="status">Checking for unfinished work…</p>;
+  return <MenuEditor {...props} recovery={recovery} />;
+}
+
+function MenuEditor({ menu, live, currentTitle, pieceCount = 0, allowPick, pickEnabled, recovery }: Props & {
+  recovery: ReturnType<typeof useMenuDraft>;
+}) {
   const brand = useSite();
+  const group = productGroup(brand);
+  const pastLabel = 'Past ' + group.plural.toLowerCase();
+  const STATUS: [MenuStatus, string][] = [
+    ['draft', 'Hidden from visitors'],
+    ['current', 'Home page'],
+    ['past', pastLabel],
+  ];
   const router = useRouter();
+  const area = useRef<HTMLDivElement>(null);
   const editing = Boolean(menu);
-  const [title, setTitle] = useState(menu?.title ?? '');
-  const [served, setServed] = useState(menu?.served ?? '');
-  const [note, setNote] = useState(menu?.note ?? '');
-  const [status, setStatus] = useState<MenuStatus>(menu?.status ?? 'draft');
-  const [accent, setAccent] = useState(menu?.accent ?? ACCENT_PRESETS[0].hex);
-  const [cover, setCover] = useState<string[]>(menu?.cover ? [menu.cover] : []);
-  const [courses, setCourses] = useState<string[]>(menu?.courses ?? []);
+  const original = menuFields(menu);
+  const base = JSON.stringify(original);
+  const saved = recovery?.copy;
+  const resume = saved?.base === base ? saved : null;
+  const initial = resume?.fields ?? original;
+  const [task, setTask] = useState(resume?.task ?? 0);
+  const [title, setTitle] = useState(initial.title);
+  const [served, setServed] = useState(initial.served);
+  const [note, setNote] = useState(initial.note);
+  const [status, setStatus] = useState<MenuStatus>(initial.status);
+  const [accent, setAccent] = useState(initial.accent);
+  const [cover, setCover] = useState(initial.cover);
+  const [courses, setCourses] = useState(initial.courses);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'error' | 'ok' | 'info'; text: string } | null>(null);
+  const replacesCurrent = status === 'current' && menu?.status !== 'current' && currentTitle !== undefined;
+  const relocation = replacesCurrent ? `“${currentTitle}” will move to ${pastLabel}.` : '';
+  const renaming = menu && title.trim() && title.trim() !== menu.title;
+  const teamOnly = !live || (status === 'draft' && (!menu || menu.status === 'draft'));
+  const saveLabel = !live && status !== 'draft' ? 'Save for launch' :
+    teamOnly ? 'Save ' + group.noun + ' for team' : 'Update shop';
+  const outcome = !live ? (status === 'draft' ? 'Only your team can see it.' :
+    status === 'current' ? 'Home page when you go live.' : pastLabel + ' when you go live.') +
+    ' Visitors still see the offline message.' :
+    status === 'draft' && menu && menu.status !== 'draft' ? 'Visitors will no longer see this ' + group.noun + '.' :
+    status === 'draft' ? 'Only your team can see this draft.' :
+      status === 'past' ? 'Visitors can see it in ' + pastLabel + ' right away.' : 'Visitors can see changes on the home page right away.';
+  const fields = { title, served, note, status, accent, cover, courses };
+  const changed = JSON.stringify(fields) !== base;
+  const content = changed ? JSON.stringify({ base, fields, task }) : null;
+  const disk = recovery?.disk;
+  const [stale, setStale] = useState(Boolean(saved && !resume));
+  const [stored, setStored] = useState(resume ? content : null);
+  const [failed, setFailed] = useState(false);
+  const previous = useRef(stored);
 
-  const replacesCurrent = status === 'current' && menu?.status !== 'current' && hasCurrent;
+  // Clearing on revert also cancels any slower write still in flight.
+  useEffect(() => {
+    if (!disk || stale || previous.current === content) return;
+    previous.current = content;
+    void disk.write(content).then(written => {
+      if (written) {
+        setStored(content);
+        menuCopiesChanged();
+      }
+    }).catch(() => setFailed(true));
+  }, [content, disk, stale]);
+
+  async function clearCopy() {
+    if (stale) return;
+    try {
+      if (await disk?.write(null)) menuCopiesChanged();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  function discard() {
+    const draftTitle = (stale ? saved?.fields.title : title)?.trim() || original.title || 'Untitled ' + group.noun;
+    if (!window.confirm(`Discard your private edits to “${draftTitle}”? The shop will stay unchanged.`)) return;
+    if (stale) {
+      void disk?.write(null).then(written => {
+        if (!written) return;
+        setStale(false);
+        menuCopiesChanged();
+      }).catch(() => setFailed(true));
+      return;
+    }
+    setTitle(original.title);
+    setServed(original.served);
+    setNote(original.note);
+    setStatus(original.status);
+    setAccent(original.accent);
+    setCover(original.cover);
+    setCourses(original.courses);
+    setTask(0);
+    setMsg(null);
+  }
 
   function moveCourse(i: number, by: -1 | 1) {
     setCourses((l) => {
@@ -42,7 +134,20 @@ export default function MenuForm({ menu, hasCurrent, pieceCount = 0 }: { menu?: 
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (replacesCurrent && !window.confirm('Make this the current menu? The menu being served now moves to Past menus.')) return;
+    if (saving) return;
+    if (e.currentTarget.querySelector('[data-uploading]')) {
+      setMsg({ tone: 'error', text: 'Your photo is uploading. Wait for it to finish, then save again.' });
+      return;
+    }
+    if (!title.trim()) {
+      setTask(0);
+      setMsg({ tone: 'error', text: `Give your ${group.noun} a title.` });
+      requestAnimationFrame(() => document.getElementById('mf-title')?.focus());
+      return;
+    }
+    if (replacesCurrent || (!teamOnly && changed)) {
+      if (!window.confirm(`Save “${title.trim()}”? ${outcome} ${relocation}`.trim())) return;
+    }
     setSaving(true);
     setMsg({ tone: 'info', text: 'Saving…' });
     try {
@@ -62,129 +167,280 @@ export default function MenuForm({ menu, hasCurrent, pieceCount = 0 }: { menu?: 
       });
       const json = (await res.json()) as { success: boolean; error?: string };
       if (!res.ok || !json.success) throw new Error(json.error || 'Could not save');
+      await clearCopy();
       router.push('/admin/menus');
       router.refresh();
     } catch (err) {
-      setMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not save' });
+      const error = err instanceof Error ? err.message : 'Could not save';
+      if (/course/i.test(error)) setTask(1);
+      else if (/photo|accent/i.test(error)) setTask(2);
+      setMsg({ tone: 'error', text: error.replace(/courses/g, 'groups').replace(/Course/g, 'Group') });
       setSaving(false);
     }
   }
 
   async function remove() {
-    if (!menu || !window.confirm(`Delete "${menu.title}"? Its pieces are kept under "Not on a menu".`)) return;
+    if (!menu || !window.confirm(`Delete "${menu.title}"? Its products are kept under "No ${group.noun}".`)) return;
     setSaving(true);
-    const res = await fetch(`/api/admin/menus/${menu.id}`, { method: 'DELETE' });
-    if (res.ok) {
+    const res = await fetch(`/api/admin/menus/${menu.id}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) {
+      await disk?.write(null).catch(() => setFailed(true));
       router.push('/admin/menus');
       router.refresh();
     } else {
       setSaving(false);
-      setMsg({ tone: 'error', text: 'Could not delete the menu.' });
+      const result = await res?.json().catch(() => null) as { error?: string } | null | undefined;
+      setMsg({ tone: 'error', text: result?.error || `Could not delete the ${group.noun}.` });
     }
   }
 
+  // The short Details form has room for the action beside the edits. Keep it
+  // outside the scrolling fields when more controls or a warning are open.
+  const [room, setRoom] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const screen = window.matchMedia('(min-width: 375px) and (min-height: 740px)');
+    const fields = area.current!;
+    const update = () => setRoom(screen.matches);
+    const checkPanels = () => setExpanded(!!fields.querySelector('details[open]'));
+    update();
+    checkPanels();
+    screen.addEventListener('change', update);
+    fields.addEventListener('toggle', checkPanels, true);
+    return () => {
+      screen.removeEventListener('change', update);
+      fields.removeEventListener('toggle', checkPanels, true);
+    };
+  }, []);
+  const inlineSave = room && task === 0 && !stale && !expanded && !replacesCurrent &&
+    !(status === 'current' && pieceCount === 0) && title.length <= 45 && original.title.length <= 45;
+  const saveBar = (
+    <div className={ui.saveBar}>
+      <div className={ui.saveMessage}>
+        <span className={ui.saveStatus} data-tone={msg?.tone} role="status" aria-live="polite">
+          {msg?.text ?? (failed ? 'Browser copy unavailable. Save before leaving.' :
+            changed ? (stale || !disk ? 'Unsaved changes · Save before leaving' :
+              stored === content ? browserDraft : 'Saving private draft…') : '')}
+        </span>
+      </div>
+      {changed && !msg && <span className={styles.outcome} id="menu-outcome">
+        {renaming ? <strong>“{menu.title}” → “{title.trim()}”</strong> : title.trim() && <strong>“{title.trim()}”</strong>}
+        {outcome} {relocation}
+      </span>}
+      <button type="submit" className={ui.primary} disabled={saving} aria-describedby={changed && !msg ? 'menu-outcome' : undefined}>
+        {editing ? saveLabel : 'Create ' + group.noun}
+      </button>
+      {!inlineSave && <FormScroll area={area} />}
+    </div>
+  );
   return (
-    <form className={ui.form} onSubmit={save} noValidate>
-      <div>
-        <Link href="/admin/menus" className={ui.back}>
-          <ArrowLeft size={14} aria-hidden="true" /> Menus
-        </Link>
-        <h1 className={ui.title}>{editing ? menu!.title : 'New menu'}</h1>
-      </div>
-
-      {/* Live preview of the top of the menu card, so the accent can be judged in place. */}
-      <div className={styles.preview} style={{ ['--season' as string]: accent }} aria-hidden="true">
-        <p className={styles.brand}>{brand.name}</p>
-        <p className={styles.pTitle}>{title || 'The Winter Menu'}</p>
-        <p className={styles.pServed}>{served || 'December 2026 to February 2027'}</p>
-        <div className={styles.rule}><i /></div>
-        <p className={styles.pCourse}>{courses[0] || 'Ornaments'}</p>
-      </div>
-
-      <section className={ui.section} aria-labelledby="mf-basics">
-        <h2 id="mf-basics" className={ui.sectionTitle}>The menu</h2>
-        <div className={ui.field}>
-          <label htmlFor="mf-title" className={ui.label}>Title</label>
-          <input id="mf-title" className={ui.input} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="The Valentine's Menu" />
+    <form className={ui.form} data-menu-form data-inline-save={inlineSave || undefined} onSubmit={save} onChange={() => setMsg(null)} noValidate>
+      <div ref={area} className={ui.formBody} inert={saving}>
+        <div className={styles.menuHeading}>
+          <Link href="/admin/menus" className={ui.back}>
+            <ArrowLeft size={14} aria-hidden="true" /> {group.plural}
+          </Link>
+          <h1 className={ui.title}>{renaming && <small className={ui.shopTitle}>Saved {group.noun} title </small>}{editing ? menu!.title : 'New ' + group.noun}</h1>
         </div>
-        <div className={ui.field}>
-          <label htmlFor="mf-served" className={ui.label}>Served <span className={ui.optional}>shown under the title</span></label>
-          <input id="mf-served" className={ui.input} value={served} onChange={(e) => setServed(e.target.value)} maxLength={80} placeholder="February 2027" />
-        </div>
-        <div className={ui.field}>
-          <label htmlFor="mf-note" className={ui.label}>A note from the maker <span className={ui.optional}>optional</span></label>
-          <textarea id="mf-note" className={ui.textarea} value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} />
-        </div>
-      </section>
 
-      <section className={ui.section} aria-labelledby="mf-status">
-        <h2 id="mf-status" className={ui.sectionTitle}>Status</h2>
-        <div className={ui.segmented} role="radiogroup" aria-labelledby="mf-status">
-          {STATUS.map(([value, label, sub]) => (
-            <label key={value} className={ui.segment}>
-              <input type="radio" name="status" value={value} checked={status === value} onChange={() => setStatus(value)} />
-              <span>{label}<small>{sub}</small></span>
-            </label>
-          ))}
-        </div>
-        {replacesCurrent && <p className={ui.help}>Saving makes this the current menu. The menu served now moves to Past menus.</p>}
-        {status === 'current' && pieceCount === 0 && (
-          <p className={ui.help} style={{ color: 'var(--warn-text)' }}>
-            This menu has no pieces yet. Until you add some, the home page says a new menu is on its way.
-          </p>
-        )}
-      </section>
-
-      <section className={ui.section} aria-labelledby="mf-accent">
-        <h2 id="mf-accent" className={ui.sectionTitle}>Seasonal accent</h2>
-        <p className={ui.sectionHelp}>One small color for this season: the diamond on the menu card, the dates and the stock notes. Everything else stays the same.</p>
-        <div className={ui.presets}>
-          {ACCENT_PRESETS.map((p) => (
-            <button key={p.hex} type="button" className={ui.preset} aria-pressed={accent.toLowerCase() === p.hex.toLowerCase()} onClick={() => setAccent(p.hex)}>
-              <i style={{ background: p.hex }} /> {p.name}
-            </button>
-          ))}
-          <label className={ui.preset}>
-            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className={styles.colorRaw} aria-label="Pick any color" />
-            Any color
-          </label>
-        </div>
-      </section>
-
-      <section className={ui.section} aria-labelledby="mf-courses">
-        <h2 id="mf-courses" className={ui.sectionTitle}>Courses</h2>
-        <p className={ui.sectionHelp}>The groups on the menu card, in order. A piece can also add a new course when you save it.</p>
-        {courses.length > 0 && (
-          <div className={ui.optionRows}>
-            {courses.map((c, i) => (
-              <div key={i} className={`${ui.optionRow} ${ui.optionRowCourse}`}>
-                <input className={ui.input} value={c} maxLength={40} aria-label={`Course ${i + 1}`}
-                  onChange={(e) => setCourses((l) => l.map((x, j) => (j === i ? e.target.value : x)))} />
-                <button type="button" className={ui.iconBtn} onClick={() => moveCourse(i, -1)} disabled={i === 0} aria-label={`Move ${c || 'course'} up`}><ArrowUp size={16} /></button>
-                <button type="button" className={ui.iconBtn} onClick={() => moveCourse(i, 1)} disabled={i === courses.length - 1} aria-label={`Move ${c || 'course'} down`}><ArrowDown size={16} /></button>
-                <button type="button" className={ui.iconBtn} onClick={() => setCourses((l) => l.filter((_, j) => j !== i))} aria-label={`Remove ${c || 'course'}`}><X size={16} /></button>
+        {stale && <div className={ui.section} role="alert">
+          <p>This {group.noun} changed since your private edits. You’re seeing the latest saved version.</p>
+          <details className={ui.disclosure}>
+            <summary>Review my earlier edits</summary>
+            <p>{saved?.fields.title} · {saved?.fields.served}</p>
+            <p>{saved?.fields.note}</p>
+            <p>{saved?.fields.courses.join(' · ')}</p>
+            <p>{saved?.fields.status} · {saved?.fields.accent}</p>
+            {saved?.fields.cover[0] && <p>Cover photo · {saved.fields.cover[0]}</p>}
+            <button type="button" className={ui.secondary} onClick={discard}>Discard earlier edits</button>
+          </details>
+        </div>}
+        <Tasks label={'Edit ' + group.noun} names={['Details', 'Categories', 'Design']} active={task} onChange={setTask}>
+          <section className={ui.section} aria-label={group.name + ' details'}>
+            <div className={ui.field}>
+              <label htmlFor="mf-title" className={ui.label}>
+                {group.name} title{editing && title !== menu!.title && ' · Private draft'}
+              </label>
+              <input
+                id="mf-title"
+                className={ui.input}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={80}
+                placeholder={'The Winter ' + group.name}
+              />
+            </div>
+            <div className={ui.field}>
+              <label htmlFor="mf-served" className={ui.label}>
+                Subtitle <span className={ui.optional}>shown under the title</span>
+              </label>
+              <input
+                id="mf-served"
+                className={ui.input}
+                value={served}
+                onChange={(e) => setServed(e.target.value)}
+                maxLength={80}
+                placeholder="February 2027"
+              />
+            </div>
+            <details className={ui.disclosure}>
+              <summary>{note.trim() ? 'Edit maker note' : 'Add a maker note'}</summary>
+              <div className={ui.field}>
+                <label htmlFor="mf-note" className={ui.label}>A note from the maker (optional)</label>
+                <textarea id="mf-note" className={ui.textarea} value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} />
               </div>
+            </details>
+          </section>
+          <section className={ui.section} aria-labelledby="mf-courses">
+            <h2 id="mf-courses" className={ui.sectionTitle}>
+              {group.name} groups
+            </h2>
+            <p className={ui.sectionHelp}>Group products together, like “Gifts” or “For the home”. Use the arrows to move a group.</p>
+            {courses.length > 0 && (
+              <Choices className={ui.optionRows} noun="groups" followAdds>
+                {courses.map((c, i) => (
+                  <div key={i} className={`${ui.optionRow} ${ui.optionRowCourse}`}>
+                    <input
+                      className={ui.input}
+                      value={c}
+                      maxLength={40}
+                      aria-label={`Course ${i + 1}`}
+                      onChange={(e) => setCourses((l) => l.map((x, j) => (j === i ? e.target.value : x)))}
+                    />
+                    <button
+                      type="button"
+                      className={ui.iconBtn}
+                      onClick={() => moveCourse(i, -1)}
+                      disabled={i === 0}
+                      aria-label={`Move ${c || 'course'} up`}
+                    >
+                      <ArrowUp size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className={ui.iconBtn}
+                      onClick={() => moveCourse(i, 1)}
+                      disabled={i === courses.length - 1}
+                      aria-label={`Move ${c || 'course'} down`}
+                    >
+                      <ArrowDown size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className={ui.iconBtn}
+                      onClick={() => setCourses((l) => l.filter((_, j) => j !== i))}
+                      aria-label={`Remove ${c || 'course'}`}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ))}
+              </Choices>
+            )}
+            <div>
+              <button type="button" className={ui.secondary} onClick={() => setCourses((l) => [...l, ''])}>
+                <Plus size={14} aria-hidden="true" /> Add a group
+              </button>
+            </div>
+          </section>
+          <>
+            {/* Live preview of the top of the menu card, so the accent can be judged in place. */}
+            <div className={styles.preview} style={{ ['--season' as string]: accent }} aria-hidden="true">
+              <p className={styles.brand}>{brand.name}</p>
+              <p className={styles.pTitle}>{title || 'The Winter ' + group.name}</p>
+              <p className={styles.pServed}>{served || 'December 2026 to February 2027'}</p>
+              <div className={styles.rule}>
+                <i />
+              </div>
+              <p className={styles.pCourse}>{courses[0] || 'Ornaments'}</p>
+            </div>
+            <section className={ui.section} aria-labelledby="mf-accent">
+              <h2 id="mf-accent" className={ui.sectionTitle}>
+                {group.name} color
+              </h2>
+              <p className={ui.sectionHelp}>Used for dates, stock notes and the diamond on the {group.noun}.</p>
+              <Choices className={ui.presets} noun="colors">
+                {ACCENT_PRESETS.map((p) => (
+                  <button
+                    key={p.hex}
+                    type="button"
+                    className={ui.preset}
+                    aria-pressed={accent.toLowerCase() === p.hex.toLowerCase()}
+                    onClick={() => setAccent(p.hex)}
+                  >
+                    <i style={{ background: p.hex }} /> {p.name}
+                  </button>
+                ))}
+                <label className={ui.preset}>
+                  <input
+                    type="color"
+                    value={accent}
+                    onChange={(e) => setAccent(e.target.value)}
+                    className={styles.colorRaw}
+                    aria-label="Pick any color"
+                  />
+                  Any color
+                </label>
+              </Choices>
+            </section>
+            <section className={ui.section} aria-labelledby="mf-cover">
+              <h2 id="mf-cover" className={ui.sectionTitle}>
+                Cover photo <span className={ui.optional}>optional</span>
+              </h2>
+              <p className={ui.sectionHelp}>Shown in past {group.noun}s. The home page uses the signature piece instead.</p>
+              <PhotoPicker value={cover} onChange={setCover} folder={`menu-${title || 'cover'}`} single />
+            </section>
+          </>
+        </Tasks>
+        {inlineSave && saveBar}
+        <details className={ui.disclosure} open={replacesCurrent || (status === 'current' && pieceCount === 0)}>
+          <summary><span>{group.name} settings<span className={ui.closedSummary}> · {STATUS.find(([value]) => value === status)?.[1]}{allowPick && menu && (' · Artist’s Pick ' + (pickEnabled ? 'on' : 'off'))}</span></span></summary>
+          <strong id="menu-placement">Where visitors find this {group.noun}</strong>
+          {menu && <p className={ui.help}>Saved placement for “{menu.title}” · {STATUS.find(([value]) => value === menu.status)?.[1]}</p>}
+          {status !== original.status && <p className={ui.help}>New placement · Private until you save</p>}
+          <p className={ui.help}>Only one {group.noun} can be on the home page. {relocation}</p>
+          <div className={ui.segmented + ' ' + styles.placement} role="radiogroup" aria-labelledby="menu-placement">
+            {STATUS.map(([value, label]) => (
+              <label key={value} className={ui.segment}>
+                <input type="radio" name="status" value={value} checked={status === value} onChange={() => setStatus(value)} />
+                <span>{label}<small>{value === 'draft' ? 'Your team only' :
+                  value === 'current' ? (live ? 'Visitors see it now' : 'When you go live') :
+                    (live ? 'Visitors can browse it now' : 'When you go live')}</small></span>
+              </label>
             ))}
           </div>
+          {status === 'current' && pieceCount === 0 && (
+            <p className={ui.help} style={{ color: 'var(--warn-text)' }}>
+              This {group.noun} has no products yet. Add products to show them on your home page.
+            </p>
+          )}
+          {allowPick && menu && (
+            <Link className={`${ui.secondary} ${styles.pickLink}`} href={`/admin/menus/${menu.id}/artist-pick`}>
+              <span>Configure Artist’s Pick<small>{pickEnabled ? 'On' : 'Off'} · Offer a surprise piece</small></span>
+              <CaretRight size={20} weight="bold" aria-hidden />
+            </Link>
+          )}
+        </details>
+        {(editing || (changed && !stale)) && (
+          <details className={ui.disclosure}>
+            <summary>{changed && !stale ? 'Draft options' : 'Manage ' + group.noun}</summary>
+            {changed && !stale && (
+              <button type="button" className={styles.discard} disabled={saving} onClick={discard}>Discard private edits</button>
+            )}
+            {editing && (
+              <details className={ui.disclosure}>
+                <summary>Delete this {group.noun}</summary>
+                <div>
+                  <button type="button" className={ui.danger} onClick={remove} disabled={saving}>
+                    Delete {group.noun}
+                  </button>
+                </div>
+              </details>
+            )}
+          </details>
         )}
-        <div>
-          <button type="button" className={ui.secondary} onClick={() => setCourses((l) => [...l, ''])}>
-            <Plus size={14} aria-hidden="true" /> Add a course
-          </button>
-        </div>
-      </section>
-
-      <section className={ui.section} aria-labelledby="mf-cover">
-        <h2 id="mf-cover" className={ui.sectionTitle}>Cover photo <span className={ui.optional}>optional</span></h2>
-        <p className={ui.sectionHelp}>Shown on the Past menus page. The home page uses the signature piece instead.</p>
-        <PhotoPicker value={cover} onChange={setCover} folder={`menu-${title || 'cover'}`} single />
-      </section>
-
-      <div className={ui.saveBar}>
-        <span className={ui.saveStatus} data-tone={msg?.tone} role="status" aria-live="polite">{msg?.text}</span>
-        {editing && <button type="button" className={ui.danger} onClick={remove} disabled={saving}>Delete</button>}
-        <button type="submit" className={ui.primary} disabled={saving}>{editing ? 'Save changes' : 'Create menu'}</button>
       </div>
+      {inlineSave ? <FormScroll area={area} /> : saveBar}
     </form>
   );
 }

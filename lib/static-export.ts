@@ -272,7 +272,10 @@ export function rewriteDoc(doc: Document, o: RewriteOptions): { missing: string[
     const key = sameSiteKey(href, o.origin);
     if (key === null) return; // another website: left as it is
     const [pathOnly] = key.split('?');
-    const path = pathOnly.length > 1 ? pathOnly.replace(/\/+$/, '') : pathOnly;
+    let path = pathOnly.length > 1 ? pathOnly.replace(/\/+$/, '') : pathOnly;
+    // A drop shop's pieces are in the copy at /product/<slug>; links that still say /piece/ go there, as on the site.
+    const product = path.replace(/^\/piece\//, '/product/');
+    if (!o.pages.has(path) && o.pages.has(product)) path = product;
     const hash = href.includes('#') ? `#${href.split('#').slice(1).join('#')}` : '';
     if (!NEVER.test(path) && o.pages.has(path)) {
       a.setAttribute('href', relPath(from, pageFile(path)) + hash);
@@ -285,7 +288,7 @@ export function rewriteDoc(doc: Document, o: RewriteOptions): { missing: string[
     const key = sameSiteKey(r.url, o.origin);
     if (key === null) return;
     const file = o.resolve(key);
-    if (file) r.set(relPath(from, file));
+    if (file) r.set(relPath(from, file) + new URL(r.url, o.origin).hash);
     else missing.push(key);
   });
   return { missing };

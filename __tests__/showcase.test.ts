@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SITES } from '@/lib/sites';
 import { setSiteKey } from '@/lib/site';
-import { PUBLISH_GALLERY, showcaseAllows, showcaseGate, withShowcaseAnalytics } from '@/lib/showcase';
+import { PUBLISH_GALLERY, SHOWCASE_NOT_FOUND_PATH, showcaseAllows, showcaseGate, showcaseRequest, withShowcaseAnalytics } from '@/lib/showcase';
 import { publishMetadata } from '@/components/showcase/PublishPage';
 import { TEMPLATES, templateDoc } from '@/components/site-sections/templates';
 import { hasSampleMenu, sampleShopData } from '@/components/site-sections/sample-shop';
@@ -30,7 +30,7 @@ describe('the demos stay on the demo Worker', () => {
   });
 
   it('a real site answers /demo/<template> with a 404', async () => {
-    for (const key of [undefined, '3d4u', 'example']) {
+    for (const key of [undefined, '4u3d', 'example']) {
       setSiteKey(key);
       const err = await run('kiln').then(() => null, (e) => e);
       expect(is404(err), String(key)).toBe(true);
@@ -46,17 +46,54 @@ describe('the demos stay on the demo Worker', () => {
 
 describe('what the demo Worker lets through', () => {
   it('publiSH’s pages, the demos and their viewer, and the files they load', () => {
-    for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/demo/kiln/edit', '/demo/kiln/canvas', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
+    for (const p of ['/', '/templates', '/templates/', '/pricing', '/start', '/hosted-sites', '/hosted-sites/', '/demo/kiln', '/demo/kiln/', '/demo/kiln/view', '/demo/kiln/edit', '/demo/kiln/canvas', '/_next/static/chunks/a.js', '/templates/photos/honeycomb.webp', '/templates/cards/kiln.webp']) expect(showcaseAllows(p), p).toBe(true);
   });
 
   // '/admin' itself is publiSH's own owner page (__tests__/publish-owner.test.tsx); nothing under it is open.
   it('nothing of the shop, the admin or the API', () => {
     for (const p of ['/admin/', '/admin/pieces', '/admin/pages/home', '/api/auth/session', '/checkout', '/cart', '/maker', '/demo', '/demo/a/b', '/demo/kiln/admin', '/builder/home', '/whats-new/x.mp4', '/faq']) {
       expect(showcaseAllows(p), p).toBe(false);
-      const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`))!;
-      expect(r.status, p).toBe(302);
-      expect(r.headers.get('location')).toBe(PUBLISH_GALLERY);
+      const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`));
+      // The admin, the API and /demo still go to the gallery; any other address that is no page of publiSH's is its 404 (below).
+      if (/^\/(admin|api|demo)(\/|$)/.test(p)) {
+        expect(r!.status, p).toBe(302);
+        expect(r!.headers.get('location')).toBe(PUBLISH_GALLERY);
+      } else {
+        expect(r, p).toBeNull();
+        expect(new URL(showcaseRequest(new Request(`https://publish.lefthanddev.com${p}`)).url).pathname, p).toBe(SHOWCASE_NOT_FOUND_PATH);
+      }
     }
+  });
+
+  // UX review 2026-12-18: /zzz and /pricing/foo used to redirect to /templates and answer 200, so a typo looked like a page.
+  it('an unknown page address is publiSH’s own 404 at that address, not a redirect to Templates', () => {
+    for (const p of ['/zzz', '/pricing/foo', '/start/now', '/terms/x']) {
+      const req = new Request(`https://publish.lefthanddev.com${p}?a=1`);
+      expect(showcaseAllows(p), p).toBe(false);
+      expect(showcaseGate(req), p).toBeNull();
+      const inner = showcaseRequest(req);
+      expect(new URL(inner.url).pathname, p).toBe(SHOWCASE_NOT_FOUND_PATH);
+      expect(new URL(inner.url).search, p).toBe('');
+      expect(inner.method).toBe('GET');
+    }
+    // The real pages are untouched, and so are POSTs and the machine addresses.
+    for (const p of ['/', '/pricing', '/pricing/', '/start', '/templates', '/join', '/makers']) {
+      const req = new Request(`https://publish.lefthanddev.com${p}`);
+      expect(showcaseRequest(req), p).toBe(req);
+    }
+    const post = new Request('https://publish.lefthanddev.com/zzz', { method: 'POST' });
+    expect(showcaseRequest(post)).toBe(post);
+    // ...and a POST (or any non-page method) to an unknown address is still refused by the gate (405), never passed on to the
+    // app: on this Worker the shop's own routes must not run. (The gate answers every method but GET and HEAD first.)
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      for (const p of ['/zzz', '/checkout', '/cart', '/account']) {
+        const r = showcaseGate(new Request(`https://publish.lefthanddev.com${p}`, { method }));
+        expect(r, `${method} ${p}`).not.toBeNull();
+        expect(r!.status, `${method} ${p}`).toBe(405);
+      }
+    }
+    // HEAD is a page request like GET.
+    expect(showcaseGate(new Request('https://publish.lefthanddev.com/zzz', { method: 'HEAD' }))).toBeNull();
   });
 
   it('answers a demo page’s prefetch of a page it does not have with nothing', () => {
@@ -111,8 +148,8 @@ describe('publiSH’s own pages', () => {
   });
 
   it('the template viewer is a 404 on a real site', async () => {
-    setSiteKey('3d4u');
-    const err = await ViewTemplate({ params: Promise.resolve({ key: 'kiln' }) }).then(() => null, (e) => e);
+    setSiteKey('4u3d');
+    const err = await ViewTemplate({ params: Promise.resolve({ key: 'kiln' }), searchParams: Promise.resolve({}) }).then(() => null, (e) => e);
     expect(is404(err)).toBe(true);
   });
 });
@@ -154,8 +191,8 @@ describe('helping people find publiSH', () => {
 
 describe('the editor sandbox', () => {
   it('is a 404 on a real site, editor and preview alike', async () => {
-    setSiteKey('3d4u');
-    for (const page of [SandboxEdit({ params: Promise.resolve({ key: 'kiln' }) }), SandboxCanvas({ params: Promise.resolve({ key: 'kiln' }), searchParams: Promise.resolve({}) })]) {
+    setSiteKey('4u3d');
+    for (const page of [SandboxEdit({ params: Promise.resolve({ key: 'kiln' }), searchParams: Promise.resolve({}) }), SandboxCanvas({ params: Promise.resolve({ key: 'kiln' }), searchParams: Promise.resolve({}) })]) {
       expect(is404(await page.then(() => null, (e) => e))).toBe(true);
     }
   });
@@ -163,23 +200,39 @@ describe('the editor sandbox', () => {
   it('opens for every template on the showcase, and not for unknown ones', async () => {
     setSiteKey('showcase');
     for (const t of TEMPLATES) {
-      expect(await SandboxEdit({ params: Promise.resolve({ key: t.key }) }), t.key).toBeTruthy();
+      expect(await SandboxEdit({ params: Promise.resolve({ key: t.key }), searchParams: Promise.resolve({}) }), t.key).toBeTruthy();
       expect(await SandboxCanvas({ params: Promise.resolve({ key: t.key }), searchParams: Promise.resolve({}) }), t.key).toBeTruthy();
     }
-    expect(is404(await SandboxEdit({ params: Promise.resolve({ key: 'nope' }) }).then(() => null, (e) => e))).toBe(true);
+    expect(is404(await SandboxEdit({ params: Promise.resolve({ key: 'nope' }), searchParams: Promise.resolve({}) }).then(() => null, (e) => e))).toBe(true);
   });
 });
 
 describe('Running on publiSH', () => {
-  it('shows 4U3D with its own words and address, on Home only', async () => {
+  it('shows 4U3D on Home and links to the public directory', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { default: RunningOn } = await import('@/components/showcase/RunningOn');
     const html = renderToStaticMarkup(RunningOn());
     expect(html).toContain('href="https://4u3d.lefthanddev.com"');
-    expect(html).toContain(SITES['3d4u'].description);
+    expect(html).toContain(SITES['4u3d'].description);
     expect(html).toContain('Opening soon');
+    expect(html).toContain('href="/hosted-sites"');
     expect(readFileSync('public/templates/publish/4u3d-logo.svg', 'utf8')).toContain('<svg');
     const page = readFileSync('components/showcase/PublishPage.tsx', 'utf8');
     expect(page).toContain("{pageKey === 'home' && <RunningOn />}");
+  });
+});
+
+describe('Hosted sites', () => {
+  it('shows the public shop card and is in the sitemap', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { default: HostedSites } = await import('@/components/showcase/HostedSites');
+    const { showcaseSitemap } = await import('@/lib/showcase');
+    const html = renderToStaticMarkup(HostedSites({ makers: false }));
+    expect(html).toMatch(/<a(?=[^>]*href="\/hosted-sites")(?=[^>]*aria-current="page")/);
+    expect(html).toContain('<h1>Hosted sites</h1>');
+    expect(html).toContain('href="https://4u3d.lefthanddev.com"');
+    expect(html).toContain('Visit 4U3D');
+    expect(html).not.toContain('href="/admin');
+    expect(showcaseSitemap()).toContain('<loc>https://publish.lefthanddev.com/hosted-sites</loc>');
   });
 });

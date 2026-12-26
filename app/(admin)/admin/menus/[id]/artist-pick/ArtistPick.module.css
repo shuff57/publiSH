@@ -1,0 +1,101 @@
+/* Admin → Artist's Pick: the on/off card first, then price and size, then the pieces, then a save bar that stays in
+   the form column (as on Settings). Cards, fields, the switch and the buttons come from admin-ui.module.css. */
+
+.page { display: grid; gap: 24px; max-width: 760px; padding-bottom: 24px; }
+.page > * { min-width: 0; }
+
+.form { display: grid; gap: 20px; }
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--form-error-text) 45%, transparent);
+  color: var(--form-error-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* The secondary link at the foot of the on/off card. */
+.cardActions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* A price is short: the field is sized to fit one, not the card. */
+.priceField { max-width: 220px; }
+
+/* The pieces card is a fieldset so the boxes keep their group name; the legend sits inside the card as its title. */
+.pieces {
+  display: block;
+  margin: 0;
+  min-width: 0;
+  padding: 22px 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+.pieces > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.pieces > legend + * { clear: both; }
+.piecesHead { display: grid; gap: 6px; margin: 8px 0 14px; }
+/* The shared help line pulls itself up under a card title (admin-ui .sectionHelp, margin-top -12px). Here it sits
+   under the count instead, and that pull drew it over the count. */
+.piecesHead > p { margin: 0; }
+.count {
+  margin: 0;
+  font: 600 12px var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-hover);
+}
+
+.pieceRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pieceRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-strong);
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.pieceRow:hover { border-color: var(--border-strong); }
+.pieceRow:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.pieceRow:has(input:focus-visible) { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.pieceRow[data-locked] { cursor: default; }
+.pieceRow input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.pieceName { min-width: 0; overflow-wrap: anywhere; }
+.pieceNote { display: block; font-size: 12.5px; color: var(--text-muted); }
+
+/* Save bar: sticks to the bottom of the screen while the form is in view, as wide as the cards. */
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  /* Solid, so the pieces list passes under it cleanly instead of showing through. */
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 767px) {
+  .page { gap: 20px; }
+  .pieces { padding: 18px 14px; }
+  /* Above the phone tab bar. */
+  .saveBar { bottom: calc(60px + env(safe-area-inset-bottom)); padding: 10px 14px; }
+}

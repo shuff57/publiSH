@@ -1,5 +1,9 @@
+import Link from 'next/link';
+import ui from '../admin-ui.module.css';
+import listStyles from '@/components/admin-ui/Choices.module.css';
+import Choices from '@/components/admin-ui/Choices';
 import { getD1 } from '@/lib/db';
-import { loadPrivacyRequests, dueLabel, PRIVACY_RESPONSE_DAYS } from '@/lib/privacy-requests';
+import { loadPrivacyRequests, dueLabel, PRIVACY_REQUEST_SAID, PRIVACY_RESPONSE_DAYS } from '@/lib/privacy-requests';
 import NewRequestForm from './NewRequestForm';
 import DoneButton from './DoneButton';
 import DeleteDataButton from './DeleteDataButton';
@@ -12,7 +16,7 @@ export default async function PrivacyRequestsPage() {
   if (!loaded.ok) {
     return (
       <div>
-        <h1 className="admin-h1">Privacy requests</h1>
+        <h1 className={ui.title}>Privacy requests</h1>
         <p role="alert" className="form-error">{loaded.error}</p>
       </div>
     );
@@ -23,26 +27,33 @@ export default async function PrivacyRequestsPage() {
 
   return (
     <div>
-      <div className="admin-page-header--tight">
-        <h1 className="admin-h1">Privacy requests</h1>
-        <p className="admin-subtitle">
-          Data requests (copy, deletion, correction). Requests from the /privacy/request form appear here by themselves once the requester clicks the emailed link (marked &ldquo;web form, email confirmed&rdquo;: the address is verified, and you also get an email). Requests that arrive by email or from the account page are logged here by you the day they arrive (verify them first, runbook section 8); the privacy page promises a response within {PRIVACY_RESPONSE_DAYS} days. How to fulfil one: docs/RUNBOOK.md.
+      <div className={ui.head}>
+        <div>
+        <h1 className={ui.title}>Privacy requests</h1>
+        <p className={ui.sub}>
+          People may ask for a copy of what your site holds about them, or ask you to delete or correct it. Answer within {PRIVACY_RESPONSE_DAYS} days.
+          Requests from your site&rsquo;s own form show up here by themselves, and you get an email. If someone asks another way, write it down below the day it comes, after
+          you checked that it is really them. <Link href="/admin/help">Help</Link> has the steps.
         </p>
+        </div>
       </div>
 
-      <h2 className="admin-h2">Log a request</h2>
-      <NewRequestForm />
+      <section className={ui.section} aria-labelledby="pr-new">
+        <h2 id="pr-new" className={ui.sectionTitle}>Write down a request</h2>
+        <NewRequestForm />
+      </section>
 
-      <h2 className="admin-h2">Open ({open.length})</h2>
+      <section className={ui.section} aria-labelledby="pr-open">
+      <h2 id="pr-open" className={ui.sectionTitle}>To answer ({open.length})</h2>
       {open.length === 0 ? (
-        <p>No open requests.</p>
+        <p className={ui.help}>Nobody is waiting.</p>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 16 }}>
+        <Choices as="ul" noun="open requests" labels={open.map(r => r.email)} className={listStyles.list}>
           {open.map((r) => {
             return (
-              <li key={r.id} style={{ border: '1px solid var(--border, #ddd)', padding: 12 }}>
+              <li key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-box, 10px)', padding: 14 }}>
                 <div>
-                  <strong>#{r.id} &middot; {r.requestType}</strong> &middot; {r.email}{r.source === 'web' ? ' \u00b7 web form, email confirmed' : ''}
+                  <strong>{PRIVACY_REQUEST_SAID[r.requestType]}</strong> &middot; {r.email}{r.source === 'web' ? ' \u00b7 from your site, email confirmed' : ''}
                 </div>
                 <div>
                   {dueLabel(r.receivedAt)}
@@ -53,22 +64,26 @@ export default async function PrivacyRequestsPage() {
               </li>
             );
           })}
-        </ul>
+        </Choices>
       )}
 
-      <h2 className="admin-h2">Done ({done.length})</h2>
+      </section>
+
+      <section className={ui.section} aria-labelledby="pr-done">
+      <h2 id="pr-done" className={ui.sectionTitle}>Answered ({done.length})</h2>
       {done.length === 0 ? (
-        <p>None yet.</p>
+        <p className={ui.help}>None yet.</p>
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 12 }}>
+        <Choices as="ul" noun="completed requests" labels={done.map(r => r.email)} className={listStyles.list}>
           {done.map((r) => (
-            <li key={r.id} style={{ border: '1px solid var(--border, #ddd)', padding: 12 }}>
-              #{r.id} &middot; {r.requestType} &middot; {r.email}{r.source === 'web' ? ' (web form)' : ''} &mdash; received {r.receivedAt}, done {r.completedAt}
+            <li key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-box, 10px)', padding: 14 }}>
+              {PRIVACY_REQUEST_SAID[r.requestType]} &middot; {r.email}{r.source === 'web' ? ' (from your site)' : ''} &mdash; received {r.receivedAt}, done {r.completedAt}
               {r.completedNote && <p style={{ whiteSpace: 'pre-wrap' }}>{r.completedNote}</p>}
             </li>
           ))}
-        </ul>
+        </Choices>
       )}
+      </section>
     </div>
   );
 }

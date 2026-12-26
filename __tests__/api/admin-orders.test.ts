@@ -30,7 +30,7 @@ import { dueDate, daysLeft, createPrivacyRequest } from '@/lib/privacy-requests'
 import { statusUpdate } from '@/lib/email/templates/status-update';
 
 const rows = (sql: string) => sqlite.prepare(sql).all();
-const json = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) });
+const json = (body: unknown) => new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body: JSON.stringify(body) });
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const order = () => rows('SELECT * FROM orders WHERE id = 1')[0];
 
@@ -71,6 +71,26 @@ describe('admin routes require an admin', () => {
 });
 
 describe('PATCH /api/admin/orders/[id]', () => {
+  it('sends edited instructions with just the pickup notification', async () => {
+    sqlite.exec("UPDATE orders SET fulfillment = 'pickup' WHERE id = 1");
+    const res = await patchOrder(json({ status: 'ready_for_pickup', pickupInstructions: '  Come at noon  ' }), ctx('1'));
+    expect(res.status).toBe(200);
+    expect(sendStatusUpdate.mock.calls[0][0].pickupDetails).toBe('Come at noon');
+    await patchOrder(json({ status: 'delivered' }), ctx('1'));
+    expect(sendStatusUpdate.mock.calls[1][0]).toMatchObject({ newStatus: 'delivered', pickup: true });
+    expect(sendStatusUpdate.mock.calls[1][0]).not.toHaveProperty('pickupDetails');
+  });
+
+  it('rejects invalid instructions before changing the order or sending email', async () => {
+    sqlite.exec("UPDATE orders SET fulfillment = 'pickup' WHERE id = 1");
+    for (const pickupInstructions of [false, ' ', 'a'.repeat(1001)]) {
+      const res = await patchOrder(json({ status: 'ready_for_pickup', pickupInstructions }), ctx('1'));
+      expect(res.status).toBe(400);
+    }
+    expect(order().status).toBe('pending');
+    expect(sendStatusUpdate).not.toHaveBeenCalled();
+  });
+
   it('saves a status change and emails the customer through sendStatusUpdate', async () => {
     const res = await patchOrder(json({ status: 'processing' }), ctx('1'));
     expect(res.status).toBe(200);

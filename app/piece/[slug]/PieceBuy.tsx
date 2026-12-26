@@ -6,9 +6,19 @@ import { Check, Minus, Plus } from '@phosphor-icons/react';
 import { useCart } from '@/lib/cart';
 import { useSite } from '@/components/SiteProvider';
 import { menuPrice } from '@/lib/format';
+import Price from '@/components/Price';
 import { maxOrderQty } from '@/lib/catalog-format';
 import { optionName, type Piece } from '@/lib/catalog-types';
 import styles from './piece.module.css';
+
+/** The second way to ask, in the words of the first ("Ask to buy this"); null when the address does not say what it is. */
+export function otherWay(href: string): string | null {
+  if (href.startsWith('mailto:')) return 'Or ask us by email';
+  let host = '';
+  try { host = new URL(href).hostname.replace(/^www\./, ''); } catch { return null; }
+  if (host === 'ig.me' || host === 'instagram.com') return 'Or ask us on Instagram';
+  return ['m.me', 'facebook.com', 'messenger.com'].includes(host) ? 'Or ask us on Facebook' : null;
+}
 
 export default function PieceBuy({
   piece,
@@ -23,7 +33,7 @@ export default function PieceBuy({
   privateToken?: string;
 }) {
   const { addItem } = useCart();
-  const { orderBy } = useSite();
+  const { orderBy, contactForm } = useSite();
   const ids = useId();
   const [finish, setFinish] = useState(piece.finishes[0]?.name);
   const [size, setSize] = useState(piece.sizes[0]?.label);
@@ -42,13 +52,20 @@ export default function PieceBuy({
   // Colour swatches when every choice has a colour; otherwise named buttons, like sizes.
   const swatches = piece.finishes.length > 0 && piece.finishes.every((f) => f.hex);
   const maxQty = maxOrderQty(piece);
+  // What was chosen here starts the message (components/ContactPage.tsx).
+  const wanted = new URLSearchParams(Object.entries({ piece: piece.slug, first: finish, second: size, words: perso && text.trim() }).filter((x): x is [string, string] => !!x[1]));
+  const here = !!orderBy && !!contactForm && !/^(\/|tel:)/.test(orderBy.href);
 
   if (!available) {
     return (
       <div className={styles.buy}>
-        <p className={styles.price}>{menuPrice(piece.price)}</p>
+        <p className={styles.price}><Price piece={piece} format={menuPrice} /></p>
         <p className={styles.stock}>{stock}</p>
-        {orderBy ? (
+        {here ? (
+          <Link href={`/custom?piece=${piece.slug}#form`} className={`btn-outline ${styles.addBtn}`}>
+            Ask about this one
+          </Link>
+        ) : orderBy ? (
           <a href={orderBy.href} className={`btn-outline ${styles.addBtn}`} target={orderBy.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
             Ask about this one
           </a>
@@ -90,7 +107,7 @@ export default function PieceBuy({
   return (
     // The cart needs the server: a static copy of the site (lib/static-export.ts) shows a note here instead.
     <div className={styles.buy} {...(!orderBy ? { 'data-needs-server': 'order' } : {})}>
-      <p className={styles.price} aria-live="polite">{menuPrice(unitPrice)}</p>
+      <p className={styles.price} aria-live="polite"><Price piece={piece} extra={unitPrice - piece.price} format={menuPrice} /></p>
       {/* Orders by message: shipping and pickup are agreed in the message, so no "Ready to ship". */}
       {!orderBy && <p className={styles.stock}>{stock}</p>}
 
@@ -185,11 +202,20 @@ export default function PieceBuy({
       )}
 
       {orderBy ? (
-        <div className={styles.field}>
-          <a className={`btn ${styles.addBtn}`} href={orderBy.href} target={orderBy.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
-            {orderBy.label}
+        <div className={styles.orderWays}>
+          {/* Everyone can use the site's own form (the message starts with this item); not everyone has the app. Only where
+              there is a form, and not beside a number to call: that order is taken by phone. */}
+          {here && <p className={styles.orderNote}><strong className="plain-only">You don’t pay now.</strong>{orderBy.note && ` ${orderBy.note}`}</p>}
+          {here && (
+            // Not fetched ahead: the address changes with every letter typed.
+            <Link className={`btn ${styles.addBtn}`} href={`/custom?${wanted}#form`} prefetch={false}>
+              Ask to buy this
+            </Link>
+          )}
+          <a className={here ? styles.orderOther : `btn ${styles.addBtn}`} href={orderBy.href} target={orderBy.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer">
+            {here && otherWay(orderBy.href) ? <><span className="plain-only">{otherWay(orderBy.href)}</span><span className="own-css-only">{orderBy.label}</span></> : orderBy.label}
           </a>
-          {orderBy.note && <p className={styles.help}>{orderBy.note}</p>}
+          {!here && orderBy.note && <p className={styles.orderNote}>{orderBy.note}</p>}
         </div>
       ) : (
       <div className={styles.actions}>

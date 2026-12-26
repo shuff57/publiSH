@@ -77,6 +77,29 @@ describe('the photo library', () => {
     expect((await del('other/x.jpg')).status).toBe(400);
   });
 
+  it('a site’s own icons (lib/sites.ts icons) are in use, so they are never deleted', async () => {
+    const { SITES } = await import('@/lib/sites');
+    const { setSiteKey } = await import('@/lib/site');
+    await import('./helpers/test-sites');
+    const icon = 'products/ti/favicon.svg';
+    (SITES as Record<string, unknown>).testiconsphotos = { ...(SITES as Record<string, object>).testclub, key: 'testiconsphotos', icons: { svg: `/api/images/${icon}` } };
+    objects.set(icon, { uploaded: day(5), size: 2_000 });
+    const del = () => route.DELETE(new Request('http://x/api/admin/photos', { method: 'DELETE', headers: { 'sec-fetch-site': 'same-origin', 'Content-Type': 'application/json' }, body: JSON.stringify({ key: icon }) }));
+    try {
+      setSiteKey('testiconsphotos');
+      expect((await photoUses(d1(sqlite), [icon])).get(icon)?.usedIn).toEqual(['Site icons']);
+      expect((await del()).status).toBe(409);
+      expect(objects.has(icon)).toBe(true);
+      // A site without that icon: just another unused upload.
+      setSiteKey('testclub');
+      expect((await del()).status).toBe(200);
+      expect(objects.has(icon)).toBe(false);
+    } finally {
+      setSiteKey(undefined);
+      delete (SITES as Record<string, unknown>).testiconsphotos;
+    }
+  });
+
   it('is for the owner only, and deleting needs the site’s own page', async () => {
     const cross = await route.DELETE(new Request('http://x/api/admin/photos', { method: 'DELETE', headers: { origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'products/page-about/3-old.webp' }) }));
     expect(cross.status).toBe(403);
@@ -102,5 +125,18 @@ describe('photo keys and descriptions', () => {
     expect(altKeyFor('image', [{ kind: 'image', key: 'image', label: '' }, { kind: 'text', key: 'imageAlt', label: '', max: 160 }])).toBe('imageAlt');
     expect(altKeyFor('image', [{ kind: 'image', key: 'image', label: '' }, { kind: 'text', key: 'alt', label: '', max: 160 }])).toBe('alt');
     expect(altKeyFor('cover', [{ kind: 'image', key: 'cover', label: '' }])).toBeNull();
+  });
+});
+
+describe('a photo swapped in the page editor', () => {
+  const fields = [{ kind: 'image', key: 'image', label: '' }, { kind: 'text', key: 'imageAlt', label: '', max: 160 }] as const;
+  it('never keeps the old photo\u2019s description or crop', async () => {
+    const { newPhoto } = await import('@/components/builder/Fields');
+    expect(newPhoto('image', fields, '/a.jpg', '/b.jpg')).toEqual({ imageFocus: '', imageAlt: '' });
+    // From the library: its own description comes along.
+    expect(newPhoto('image', fields, '/a.jpg', '/b.jpg', 'A white jar')).toEqual({ imageFocus: '', imageAlt: 'A white jar' });
+    // The same photo again keeps what was written about it.
+    expect(newPhoto('image', fields, '/a.jpg', '/a.jpg')).toEqual({ imageFocus: '' });
+    expect(newPhoto('cover', [{ kind: 'image', key: 'cover', label: '' }], '', '/b.jpg')).toEqual({ coverFocus: '' });
   });
 });

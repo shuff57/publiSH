@@ -1,0 +1,83 @@
+Return-Path: <>
+Delivered-To: news@news.clayroom.example
+X-Spam-Status: No
+DKIM-Signature: v=1; a=ed25519-sha256; s=v1-ed25519-20260919; d=lefthanddev.example; c=relaxed/relaxed; r=y;
+	h=Date:Subject:Message-ID:To:From; t=1797050092; bh=He97DcwOh+CKEAjLvyLITBW
+	bMO78Hf13+QQfOlg/3eg=; b=QqFujeP6/dzqPXKcHRr/7fe/DF3zEqJaMv3q+1C03oTy87MK7b
+	OEsWAXojC5kgU8NnHwDKnYKshYZMjQeQ5wCA==;
+DKIM-Signature: v=1; a=rsa-sha256; s=v1-rsa-20260919; d=lefthanddev.example; c=relaxed/relaxed; r=y;
+	h=Date:Subject:Message-ID:To:From; t=1797050092; bh=He97DcwOh+CKEAjLvyLITBW
+	bMO78Hf13+QQfOlg/3eg=; b=EyubLGVFeIcDT7tfTlmXwpWjtZvEnNy5Leel4c2GINq+KE6KeP
+	nc6y7nE3j5Wq2Yasnyg7qLO/WqsnkzrPn3ZXCPrZimb74MKCFZOvNcXH9LAxlLHKxpOCvPM2fEN
+	S4YQ8ipVwvk8KVY+ihYXNomTYn9T66qpIHTH8clIB4njw86SljthPQk5BFPLlC7egNIdcuZA4Am
+	8CPmEZTVb5ZSryOhKq0+rpPDBDLCHNZFfh9bFKX0XzXdQljP++g4WzoFlstexnNzUpf6MIN1XpG
+	wueUkUi1JoiPjWEr5SCif2CxE5ew/ObjMqaTZuBgQxDz0deOETUQKK4Gt+rO8ZLq6og==;
+From: "Mail Delivery Subsystem" <MAILER-DAEMON@lefthanddev.example>
+To: news@news.clayroom.example
+Auto-Submitted: auto-generated
+Message-ID: <18f06789a12de383.76423c93315337c0.6b588b2633dd0b52@mail2.lab.example>
+Subject: Failed to deliver message
+Date: Sat, 12 Dec 2026 04:34:52 +0000
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type="delivery-status";
+ boundary="18f06789a12e2aa9_5e8a6ed8a477c73f_6b588b2633dd0b52"
+
+--18f06789a12e2aa9_5e8a6ed8a477c73f_6b588b2633dd0b52
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Your message could not be delivered to the following recipients:
+
+<conn049936@down.lab.example> (connection to '192.0.2.8' failed: I/O error: C=
+onnection refused (os error 111))
+
+
+--18f06789a12e2aa9_5e8a6ed8a477c73f_6b588b2633dd0b52
+Content-Type: message/delivery-status
+Content-Transfer-Encoding: 7bit
+
+Reporting-MTA: dns;mail2.lab.example
+Arrival-Date: Sat, 12 Dec 2026 04:32:22 +0000
+
+Final-Recipient: rfc822;conn049936@down.lab.example
+Action: failed
+Status: 5.0.0
+Remote-MTA: dns;192.0.2.8
+
+
+--18f06789a12e2aa9_5e8a6ed8a477c73f_6b588b2633dd0b52
+Content-Type: message/rfc822; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+DKIM-Signature: v=3D1; a=3Ded25519-sha256; s=3Dv1-ed25519-20261212; d=3Dnew=
+s.clayroom.example; c=3Drelaxed/relaxed; r=3Dy;
+	h=3DDate:Message-ID:Subject:To:From; t=3D1797049942; bh=3D6ZyKqA2gv9/BaDpt=
+XkB2pQf
+	y1IlO3OVsd2/KFoCvXAs=3D; b=3DzPz/S9qv9F/4oqia9urUygDcrWOOgZvNNKaGyJ35t1a53=
+ae5fa
+	txoMpx4ecxtub8YR6UKI1Oh3SZ7qoAajPTDA=3D=3D;
+DKIM-Signature: v=3D1; a=3Drsa-sha256; s=3Dv1-rsa-20261212; d=3Dnews.clayroom.example; c=3Drelaxed/relaxed; r=3Dy;
+	h=3DDate:Message-ID:Subject:To:From; t=3D1797049942; bh=3D6ZyKqA2gv9/BaDpt=
+XkB2pQf
+	y1IlO3OVsd2/KFoCvXAs=3D; b=3DeacocLE4A3UJVlDBmBB66Qo/cXRc9m7AZr64mguiXw822=
+qmaX0
+	kynW8A3dj4Y70fdrbyMxBN6GA7CfcZSfUg6uMJ3CCWy9+njJCjyHdZ2BKpznomZcvtCJ+TIjjc=
+S
+	G1mly8+ooVTS5Jb/AhZtwAlIUW2XvkmDCDOJo6NAhMjCkaX3uIR+z9e2Z2L8LutCsieHDgHnuJ=
+y
+	IsgyLAMTCz6z5mqYkBbhDX0he0WQI+uQyLTDYhwft8b50IAV9zCbVprEFrEwqO9KLYafIt45BO=
+E
+	F7x6z9gLJ9P5IEywkJhxiqEZQUoKuARvaPCZUldZsRGoogbXcxD6oW/rf8WTab0zP3w=3D=3D;
+From: "The Clay Room" <news@news.clayroom.example>
+To: <conn049936@down.lab.example>
+Subject: Spring classes (expiry-conn) 049936
+Message-ID: <send-52313-b5109d74b354.camp-expiry-conn@news.clayroom.example>
+List-Unsubscribe: <https://clayroom.example/leave/abc>
+List-Unsubscribe-Post: List-Unsubscribe=3DOne-Click
+Date: Sat, 12 Dec 2026 04:32:22 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary=3D"18f06766b8e491af_c9bfafa6fd6dc3c8_af4d9e9c497832e9"
+
+
+--18f06789a12e2aa9_5e8a6ed8a477c73f_6b588b2633dd0b52--

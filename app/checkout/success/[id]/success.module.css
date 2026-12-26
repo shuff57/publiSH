@@ -2,8 +2,8 @@
 
 .label {
   margin: 0 0 14px;
-  font: 500 11px var(--font-ui);
-  letter-spacing: 0.24em;
+  font: 500 max(var(--read-min), 11px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.24em);
   text-transform: uppercase;
   color: var(--accent-hover);
 }
@@ -37,8 +37,9 @@
 .sums dt, .sums dd { margin: 0; }
 .sums .total { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 26px; color: var(--text-strong); }
 
+.firstOrder { margin: 18px 0 0; padding: 12px 14px; border: 1px solid var(--border); font-size: 15px; line-height: 1.5; color: var(--text); }
 .ship { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
-.shipLabel { margin: 0 0 6px; font: 500 10.5px var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); }
+.shipLabel { margin: 0 0 6px; font: 500 max(var(--read-min), 10.5px) var(--font-ui); letter-spacing: min(var(--track-max), 0.2em); text-transform: uppercase; color: var(--text-muted); }
 .shipAddr { margin: 0; white-space: pre-line; font-family: var(--font-display); font-size: 18px; line-height: 1.45; color: var(--text); }
 
 .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }

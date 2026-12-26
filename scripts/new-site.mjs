@@ -4,7 +4,12 @@
 //
 //   node scripts/new-site.mjs <key> --name "Display name" --email support@example.com
 //        [--template <key>] [--description "Search description"]
-//        [--tagline "Line under every email and in the footer"] [--profile answers.json] [--apply]
+//        [--tagline "Line under every email and in the footer"] [--profile answers.json]
+//        [--from https://their-old-site.example] [--look palette,fonts,buttons[,accent]] [--apply]
+//
+// The site's starting look (lib/site-look.ts, decided 2026-12-11): a site moving from an old website inherits
+// its style (--from reads the old site's CSS and picks the nearest palette, accent, fonts and buttons); with no
+// old site it takes its template's look. --look sets it by hand. The owner can change it in Admin → Site style.
 //
 // --profile starts the client's Get started answers (lib/site-profile.ts) from a JSON file, for example
 // what they told you in publiSH's request form: { "name": ..., "tagline": ..., "about": ..., "phone": ... }.
@@ -18,19 +23,20 @@
 //      already exist, so a half-finished run can be run again),
 //   2. adds the site to lib/sites.ts and an [env.<key>-staging] block to wrangler.toml,
 //   3. checks the code still compiles and the site tests pass,
-//   4. applies the database migrations,
+//   4. applies the database migrations and reads the remote list back (stops unless every one is there), then
+//      saves the starting look (and the Get started answers),
 //   5. builds and deploys only this site (scripts/deploy-staging.sh <key>),
 //   6. sets a random AUTH_SECRET on the new Worker (made in memory, sent on stdin, never shown).
 //   7. gives the client an editor login with a temporary password (scripts/preview-owner.ts).
 // The site is an open preview (PREVIEW = "open", lib/preview.ts): visitors see it while its Go Live switch
 // stays off, with no Stripe key and checkout off. Nothing is committed.
 //
-// Only ever acts on the Left Hand Dev Cloudflare account. Production addresses (a custom domain,
-// a cron) are added by hand when a site launches.
+// Only ever acts on the Left Hand Dev Cloudflare account. Production addresses are added when a site launches.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { migrationsNotApplied, queryArgs } from './check-migrations.mjs';
 
 export const ACCOUNT_ID = 'YOUR_CLOUDFLARE_ACCOUNT_ID';
 export const WORKERS_SUBDOMAIN = 'your-account.workers.dev';
@@ -38,8 +44,8 @@ const SITES_FILE = 'lib/sites.ts';
 const WRANGLER_FILE = 'wrangler.toml';
 /** components/site-sections/templates.ts TEMPLATES keys (__tests__/new-site.test.ts keeps them equal). */
 export const TEMPLATE_KEYS = [
-  'kiln', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
-  'florist', 'barber', 'photographer', 'mend', 'nightmarket', 'workshop', 'launch', 'gignight', 'boosters',
+  'kiln', 'workbench', 'pantry', 'greenhouse', 'spoke', 'grain', 'candles', 'bakery', 'roastery', 'streetfood', 'winebar', 'beerhall',
+  'florist', 'barber', 'photographer', 'mend', 'hoops', 'tutor', 'calculator', 'nightmarket', 'workshop', 'launch', 'gignight', 'boosters',
   'shop', 'studio', 'portfolio', 'local', 'soon',
 ];
 /**
@@ -48,7 +54,7 @@ export const TEMPLATE_KEYS = [
  */
 const TEMPLATE_KIND = {
   bakery: 'food', roastery: 'food', streetfood: 'food', winebar: 'food', beerhall: 'food',
-  florist: 'services', barber: 'services', photographer: 'services', mend: 'services', studio: 'services', portfolio: 'services',
+  florist: 'services', barber: 'services', photographer: 'services', mend: 'services', hoops: 'services', tutor: 'services', calculator: 'services', studio: 'services', portfolio: 'services',
   nightmarket: 'events', workshop: 'events', launch: 'events', gignight: 'events', boosters: 'events',
 };
 export const kindOf = (template) => TEMPLATE_KIND[template] ?? 'shops';
@@ -62,6 +68,10 @@ export const SITES_ANCHOR = '} as const satisfies Record<string, SiteConfig>;';
 export const RESERVED_SITE_KEYS = [
   'publish', 'showcase', 'lefthanddev', 'lhd', 'login', 'contact', 'mail', 'webmail', 'smtp', 'imap', 'cloud', 'drive', 'www', 'api',
   'admin', 'auth', 'autoconfig', 'autodiscover', 'mta-sts', 'demo', 'status', 'support', 'staging', 'platform',
+  // Names every JavaScript object already has (#101 review).
+  'constructor', 'prototype', 'tostring', 'valueof', 'hasownproperty', 'isprototypeof', 'propertyisenumerable', 'tolocalestring',
+  // Old keys of built-in sites (lib/sites.ts previousKeys).
+  '3d4u',
 ];
 
 /** Keys become Worker, database and bucket names, so they stay short, lower case and DNS safe. */
@@ -139,7 +149,7 @@ export function hasEnv(toml, env) {
   return toml.split('\n').some((l) => l.trim() === `[env.${env}]`);
 }
 
-/** The wrangler.toml block: workers.dev only, no routes, no cron, its own database and bucket. */
+/** The wrangler.toml block: workers.dev, a payment retry cron, its own database and bucket. */
 export function envBlock({ key, name, dbId, date = new Date().toISOString().slice(0, 10) }) {
   const n = namesFor(key);
   return `
@@ -151,10 +161,11 @@ export function envBlock({ key, name, dbId, date = new Date().toISOString().slic
 [env.${n.env}]
 name = ${q(n.worker)}
 workers_dev = true
+preview_urls = false
 routes = []
 
 [env.${n.env}.triggers]
-crons = []
+crons = ["*/10 * * * *"]
 
 [env.${n.env}.observability]
 enabled = true
@@ -177,6 +188,7 @@ R2_PUBLIC_URL = "/api/images"
 # owner board and followed with no redeploy (lib/site-stage.ts); these vars only hold until the first answer.
 PREVIEW = "open"
 STAGE_FROM = "publish"
+STRIPE_CONNECT_WEBHOOK_RELAY = "publish"
 
 [[env.${n.env}.d1_databases]]
 binding = "DB"
@@ -205,7 +217,7 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') out.apply = true;
-    else if (['--name', '--email', '--template', '--description', '--tagline', '--profile'].includes(a)) out[a.slice(2)] = argv[++i];
+    else if (['--name', '--email', '--template', '--description', '--tagline', '--profile', '--from', '--look'].includes(a)) out[a.slice(2)] = argv[++i];
     else if (!a.startsWith('--') && out.key === undefined) out.key = a;
     else throw new Error(`Unknown argument: ${a}`);
   }
@@ -219,6 +231,8 @@ export function checkArgs(o) {
   if (!o.name || !o.name.trim()) errs.push('--name is required (the brand as visitors read it).');
   if (!o.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) errs.push('--email must be the support address (legal pages and emails point there).');
   if (o.template !== undefined && !TEMPLATE_KEYS.includes(o.template)) errs.push(`--template must be one of: ${TEMPLATE_KEYS.join(', ')}.`);
+  if (o.from !== undefined && !/^https?:\/\/[^\s/]+/i.test(o.from)) errs.push('--from must be the old site\'s address, starting with https://.');
+  if (o.look !== undefined && o.look.split(',').length < 3) errs.push('--look is palette,fonts,buttons[,accent], e.g. paper,modern,square.');
   if (o.profile !== undefined) {
     try {
       profileSql(readFileSync(o.profile, 'utf8'));
@@ -252,6 +266,14 @@ function d1Id(name) {
 
 function bucketExists(name) {
   return bucketNames(wrangler(['r2', 'bucket', 'list'])).includes(name);
+}
+
+/** The starting look (scripts/site-look.ts): --look, else the old site's (--from), else the template's. Only reads. */
+function siteLook(o) {
+  const args = ['tsx', 'scripts/site-look.ts', '--json', '--template', o.template ?? 'shop'];
+  if (o.from) args.push('--from', o.from);
+  if (o.look) args.push('--look', o.look);
+  return JSON.parse(execFileSync('npx', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }));
 }
 
 function step(msg) {
@@ -292,9 +314,15 @@ function main() {
   console.log(`  Home     ${o.template ?? 'shop'} template`);
   console.log(`  D1       ${n.db}`);
   console.log(`  R2       ${n.bucket}`);
-  console.log(`  Stripe   test key, optional: ${n.vars} (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...)`);
+  console.log('  Stripe   live setup when ready: docs/RUNBOOK.md (Stripe Connect for hosted shops)');
   console.log(`  ${SITES_FILE}: ${siteThere ? 'already listed, kept as is' : 'entry added'}`);
   console.log(`  ${WRANGLER_FILE}: ${envThere ? `[env.${n.env}] already there, kept as is` : `[env.${n.env}] added`}`);
+  // Worked out before anything is made, so a bad --look or an old site that doesn't answer stops here.
+  const look = siteLook(o);
+  const t = look.theme;
+  console.log(`  Look     ${t ? `${t.palette} palette${t.accent ? `, accent ${t.accent}` : ''}, ${t.fonts} fonts, ${t.buttons} buttons` : 'none'} (${look.source})`);
+  for (const r of look.reasons) console.log(`             ${r}`);
+  for (const g of look.gaps) console.log(`             Not carried over: ${g}`);
 
   if (!o.apply) {
     if (!siteThere) console.log(`\n--- ${SITES_FILE} ---\n${siteEntry(o)}`);
@@ -332,7 +360,22 @@ function main() {
 
   step('Database migrations');
   wrangler(['d1', 'migrations', 'apply', n.db, '--remote', '--env', n.env], { stdio: ['ignore', 'ignore', 'inherit'] });
-  console.log('  applied');
+  // Its exit status is not proof: read the remote list back before the look, the answers or the deploy use it.
+  const notApplied = migrationsNotApplied({
+    db: n.db,
+    args: queryArgs(n.db, n.env).slice(1),
+    local: readdirSync('migrations'),
+    run: (args) => wrangler(args),
+    applyCommand: `CLOUDFLARE_ACCOUNT_ID=${ACCOUNT_ID} npx wrangler d1 migrations apply ${n.db} --remote --env ${n.env}`,
+  });
+  if (notApplied) throw new Error(notApplied);
+  console.log('  applied (checked against the remote list)');
+
+  if (look.sql) {
+    step('Starting look');
+    wrangler(['d1', 'execute', n.db, '--remote', '--env', n.env, '--command', look.sql], { stdio: ['ignore', 'ignore', 'inherit'] });
+    console.log(`  saved (${look.source}); the owner can change it in Admin → Pages → Site style`);
+  }
 
   if (o.profile) {
     step('Get started answers');
@@ -365,7 +408,7 @@ Done: ${n.url}, an open preview (PREVIEW = "open"); its Go Live switch stays off
 Next:
   1. Send the client the editor login above. A new password any time: npx tsx scripts/preview-owner.ts ${o.key}
   2. Logo, policies and address: the TODOs in ${SITES_FILE}, then bash scripts/deploy-staging.sh ${o.key}
-  3. Checkout: a Stripe test key in ${n.vars}, plus wrangler secret put STRIPE_SECRET_KEY --env ${n.env}
+  3. Checkout: follow Stripe Connect for hosted shops in docs/RUNBOOK.md, using --env ${n.env}.
   4. Commit ${SITES_FILE} and ${WRANGLER_FILE}.`);
 }
 

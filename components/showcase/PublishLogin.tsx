@@ -5,7 +5,7 @@
 // sites publiSH hosts. While the grace period lasts (lib/auth/grace.ts) the old email and password form
 // stays under the LeftHandDev button; after it only the button is left. Without the central Rauthy client
 // (PUBLISH_LHD_ID / PUBLISH_LHD_SECRET) the page says so instead of showing a button that goes nowhere.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import styles from './PublishLogin.module.css';
 
@@ -19,15 +19,15 @@ const MESSAGES: Record<string, string> = {
   no_site: 'That LeftHandDev account isn’t an admin of a site we host. Use the account whose email is on your site’s admin list.',
   unavailable: 'Signing in from here isn’t working right now. Sign in on your own site’s address instead.',
   throttled: 'Too many tries. Wait 15 minutes and try again.',
+  too_many_sites: 'That account can sign in to more sites than this page can list. Open each site’s admin from the publiSH board, or sign in on the site’s own address.',
+  choices_expired: 'That list of sites has expired. Sign in again to see it.',
 };
-
-// A choice is only ever a link to a site's own /login with its one-time pass.
-const CHOICE_URL = /^https:\/\/[a-z0-9.-]+(:\d+)?\/login#handoff=[0-9a-f]{64}$/;
 
 export default function PublishLogin({
   passwordLogin = true,
   lhdReady = true,
   error: errorCode,
+  initialChoices = null,
 }: {
   /** The grace period: the old email and password form is shown under the LeftHandDev button. */
   passwordLogin?: boolean;
@@ -35,28 +35,16 @@ export default function PublishLogin({
   lhdReady?: boolean;
   /** `?error=` from the way back from LeftHandDev. */
   error?: string;
+  /** Several sites from LeftHandDev's way back, already checked on the server (lib/publish-login-sites.ts readChoices). */
+  initialChoices?: Match[] | null;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [choices, setChoices] = useState<Match[] | null>(null);
+  const [choices, setChoices] = useState<Match[] | null>(initialChoices && initialChoices.length ? initialChoices : null);
   const shown = (errorCode && MESSAGES[errorCode]) || '';
 
-  // Several sites: the way back from LeftHandDev puts their links in the #fragment (never sent to a server).
-  useEffect(() => {
-    const m = /^#sites=([A-Za-z0-9_-]+)$/.exec(window.location.hash);
-    if (!m) return;
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    try {
-      const p = m[1].replace(/-/g, '+').replace(/_/g, '/');
-      const bytes = Uint8Array.from(atob(p + '='.repeat((4 - (p.length % 4)) % 4)), (c) => c.charCodeAt(0));
-      const list = (JSON.parse(new TextDecoder().decode(bytes)) as Match[]).filter(
-        (c) => typeof c?.name === 'string' && typeof c?.url === 'string' && CHOICE_URL.test(c.url)
-      );
-      if (list.length) setChoices(list);
-    } catch {}
-  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -71,11 +59,13 @@ export default function PublishLogin({
       const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string; data?: { sites: Match[] } };
       if (!res.ok || !json.success || !json.data?.sites.length) throw new Error(json.error || 'We couldn’t sign you in. Try again.');
       setPassword('');
-      if (json.data.sites.length === 1) {
-        window.location.assign(json.data.sites[0].url);
+      // Already checked on the server: only links to the sites publiSH hands off to.
+      const sites = json.data.sites;
+      if (sites.length === 1) {
+        window.location.assign(sites[0].url);
         return;
       }
-      setChoices(json.data.sites);
+      setChoices(sites);
       setBusy(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We couldn’t sign you in. Try again.');

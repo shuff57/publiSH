@@ -1,0 +1,151 @@
+/* Admin → Classes: day cards with the people on them, and the class form. Days wrap, they are never cut off. */
+.part { margin-bottom: 40px; scroll-margin-top: 90px; }
+.partTitle { margin: 0 0 14px; font: 650 24px/1.25 var(--font-ui); color: var(--text-strong); }
+.classHead { display: grid; gap: 4px; margin-bottom: 24px; }
+.classLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 6px 0; }
+/* The one thing to add here. "Save" further down is the filled button. */
+.classLinks .addDay { gap: 6px; border-color: var(--accent-hover); color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.card {
+  display: grid; gap: 10px; min-width: 0; padding: 18px 20px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--bg-secondary); overflow-wrap: anywhere; scroll-margin-top: 90px;
+}
+.card[data-added] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.day { margin: 0; font: 650 20px/1.3 var(--font-ui); color: var(--text-strong); }
+.hours { display: block; margin-top: 2px; font-size: 17px; font-weight: 500; color: var(--text); }
+/* One of several: its button above has just said the day and how many, so here they are one line and a quieter one. */
+.card[data-listed] .hours { display: inline-block; margin: 0 0 0 6px; }
+@media (max-width: 600px) { .card[data-listed] .hours { display: block; margin: 0; } }
+.card[data-listed] .count strong { font-size: 17px; font-weight: 600; }
+.className { margin: 0; font-size: 17px; line-height: 1.4; }
+.className a, .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-hover); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.count { margin: 0; font-size: 17px; line-height: 1.4; color: var(--text); }
+.count strong { font-size: 20px; color: var(--text-strong); }
+.quiet { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text-muted); }
+.warn { margin: 0; padding: 12px 14px; border: 1px solid var(--form-error-text); border-radius: 12px; font-size: 16px; line-height: 1.5; color: var(--form-error-text); }
+
+/* ── People ─────────────────────────────────────────────────────────── */
+.people { list-style: none; margin: 0; padding: 0; }
+.person { padding: 6px 0; border-top: 1px solid var(--border); }
+/* On a computer: the name, how to reach them, and cancelling at the end, each always in the same place. */
+.personHead { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto; column-gap: 20px; align-items: start; }
+.moreButton {
+  flex: none; display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; white-space: nowrap; background: none; cursor: pointer;
+  font: 500 16px var(--font-ui); color: var(--text); text-decoration: underline; text-underline-offset: 3px;
+}
+.moreButton:hover { color: var(--text-strong); }
+/* Cancel this booking? Keeping it comes first. */
+.question { display: grid; gap: 12px; margin: 4px 0 10px; padding: 16px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg); }
+.question[hidden] { display: none; }
+.question:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.question p { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text-strong); }
+/* The other days, with how many come, at the top: a press goes there. */
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.jump a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 12px; font: 500 16px var(--font-ui); color: var(--text-strong); }
+.jump a[aria-current] { border-color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); box-shadow: inset 0 0 0 1px var(--accent-hover); }
+.jump a[aria-current] small { color: var(--text); }
+.jump a:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.jump small { font-size: 15px; color: var(--text-muted); }
+.shortDay { display: none; }
+@media (max-width: 600px) {
+  .jump { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .jump a { display: flex; flex-direction: column; justify-content: center; gap: 0; min-height: 56px; padding: 6px 4px; font-size: 16px; line-height: 1.3; }
+  .jump .longDay { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .jump .shortDay { display: inline; }
+}
+.moreButton:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+/* Phone, then email, each in its own column: without a phone its place stays empty, so emails stand under emails. */
+.reach { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 12px; min-width: 0; }
+.reach a { display: flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.reach a:only-child { grid-column: 2; }
+.who { min-width: 0; padding-block: 8px 2px; font-size: 17px; line-height: 1.4; color: var(--text); }
+.who strong { display: block; color: var(--text-strong); }
+.who span { font-size: 16px; }
+.person a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.note { margin: 0 0 6px; font-size: 16px; line-height: 1.45; color: var(--text); }
+
+/* A part that stays closed until it is wanted. */
+.more { min-width: 0; }
+.hint { display: block; margin-top: 2px; font: 400 15px/1.4 var(--font-ui); color: var(--text-muted); }
+.more > summary {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; cursor: pointer; list-style: none;
+  font: 600 16px/1.35 var(--font-ui); color: var(--accent-hover);
+}
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
+.more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.more > summary:focus-visible, .link:focus-visible, .person a:focus-visible, .className a:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; border-radius: 6px; }
+.more[open] > summary > .closed, .more:not([open]) > summary > .opened { display: none; }
+.inside { display: grid; gap: 18px; justify-items: start; padding: 4px 0 12px; }
+.inside > * { max-width: 100%; }
+.inside > form, .inside > ul { width: 100%; }
+.box { padding: 0 16px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 14px; background: var(--bg-secondary); }
+.box > summary { justify-content: space-between; min-height: 56px; font-size: 17px; color: var(--text-strong); }
+.box > .inside { justify-items: stretch; gap: 22px; padding-bottom: 20px; }
+
+/* ── The form ───────────────────────────────────────────────────────── */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 640px; }
+.form :is(input, textarea), .days input { scroll-margin-block: 110px 160px; }
+/* The day has a line of its own, so its month opens under it and moves the times down instead of covering them. */
+.times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; max-width: 480px; }
+.times > :first-child { grid-column: 1 / -1; }
+/* The new form's three parts, each with a short heading. */
+/* Twice: the shared form's own 20px would put a part as close as a box. */
+.formBody.formBody { gap: 28px; }
+.formPart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.formPart > .formTitle { margin-bottom: -4px; }
+/* A computer's window ends sooner: a little closer, so the bar cuts no line. */
+@media (min-width: 768px) { .formBody.formBody { gap: 25px; } .formPart > .formTitle { margin-bottom: -7px; } }
+/* The times of the last class, in one press. */
+.lastTimes { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--field-outline, var(--border-strong)); border-radius: 12px; background: none; cursor: pointer; font: 600 16px var(--font-ui); color: var(--accent-hover); }
+/* In the form for a new class the day and the times stand on the first half and the times of the last class on the second, like the price and the
+   people under them, whether that button is there or not. */
+@media (min-width: 900px) {
+  .formPart > .times { grid-template-columns: repeat(2, minmax(0, calc(25% - 12px))) minmax(0, 1fr); max-width: none; }
+  /* The third stands on the same line as "How many people" under it: half the form, and half the room between (20px). */
+  .formPart > .times > :first-child { max-width: calc(50% - 10px); }
+  .formPart > .times > .lastTimes { grid-column: 3; margin: 28px 0 0 6px; text-align: left; }
+}
+.lastTimes:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.formTitle { margin: 0; font: 650 21px/1.3 var(--font-ui); color: var(--text-strong); }
+.linkButton { min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; font: 600 16px var(--font-ui); color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.linkButton:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.unfinished { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 28px; }
+.short > :is(input, span) { max-width: 220px; }
+.tick { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; color: var(--text-strong); cursor: pointer; }
+/* "It's free" stands beside the price it takes the place of. */
+.price { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; }
+.price > .short { flex: 1 1 150px; max-width: 220px; }
+.price > .tick { margin-top: 31px; }
+.price > p { flex: 1 1 100%; margin-top: 8px; }
+.tick input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+.days { display: grid; gap: 18px; }
+/* The days a weekly repeat will make. */
+.dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.5; color: var(--text-strong); }
+.dates li[data-there] { color: var(--text-muted); }
+.oneDay { display: grid; gap: 12px; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+.oneDay legend { float: left; width: 100%; padding: 0; font: 600 17px/1.35 var(--font-ui); color: var(--text-strong); }
+.oneDay legend + * { clear: both; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.buttons > * { text-align: center; }
+
+/* ── What a save did ────────────────────────────────────────────────── */
+.said { flex: 1 1 100%; margin: 0; padding: 12px 14px; border: 1px solid var(--ok-text, var(--accent-hover)); border-radius: 12px; font-size: 17px; line-height: 1.45; color: var(--text-strong); scroll-margin-top: 110px; }
+.said[data-tone='error'] { border-color: var(--form-error-text); color: var(--form-error-text); }
+.said:focus-visible, .doneTitle:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.done { display: grid; gap: 16px; max-width: 640px; padding: 24px 22px; border: 1px solid var(--ok-text, var(--accent-hover)); border-radius: 14px; background: var(--bg-secondary); overflow-wrap: anywhere; }
+.doneTitle { margin: 0; font: 650 24px/1.35 var(--font-ui); color: var(--text-strong); scroll-margin-top: 110px; }
+
+@media (max-width: 540px) {
+  .personHead { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  /* The name beside the button, then how many and how they pay, over the whole row. */
+  .personHead .who { display: contents; }
+  .personHead .who strong { grid-column: 1; align-self: center; }
+  .personHead .who span { grid-column: 1 / -1; margin-top: -6px; color: var(--text); }
+  .personHead .reach { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 24px; }
+  .moreButton { grid-column: 2; grid-row: 1; }
+  .card { padding: 16px; }
+  .classHead { margin-bottom: 12px; }
+  .partTitle { margin-bottom: 10px; font-size: 22px; }
+  .buttons > * { flex: 1 1 100%; }
+}

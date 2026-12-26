@@ -184,7 +184,7 @@ describe('a palette that follows the device', () => {
 describe('photo tone', () => {
   it('only 4U3D tones its photos; every other site shows them as taken', async () => {
     const { SITES } = await import('@/lib/sites');
-    for (const [key, s] of Object.entries(SITES as Record<string, { photoTone?: string }>)) expect(s.photoTone, key).toBe(key === '3d4u' ? 'moody' : undefined);
+    for (const [key, s] of Object.entries(SITES as Record<string, { photoTone?: string }>)) expect(s.photoTone, key).toBe(key === '4u3d' ? 'moody' : undefined);
     const dark = { palette: 'forest', accent: null, fonts: 'bold', buttons: 'soft' } as const;
     expect(theme.themeCss(dark)).not.toContain('--photo-filter');
     expect(theme.themeCss(dark, ':root', true)).toContain('--photo-vignette:1');

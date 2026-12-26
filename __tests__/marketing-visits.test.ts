@@ -104,7 +104,7 @@ describe('the real Worker counts visits on every site, and keeps nothing about t
     // The stand-in for the built app answers HTML, as a real page does.
     const stub = (await import('./helpers/open-next-worker-stub.js')).default as { fetch: (...a: unknown[]) => Promise<Response> };
     const spy = vi.spyOn(stub, 'fetch').mockImplementation(async () => new Response('<html></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-    const res = await run({ SITE: '3d4u', SHOP_ENV: 'production' }, 'https://shop.example.com/menus?utm_source=Instagram&utm_medium=social&utm_campaign=winter', visitor);
+    const res = await run({ SITE: '4u3d', SHOP_ENV: 'production' }, 'https://shop.example.com/menus?utm_source=Instagram&utm_medium=social&utm_campaign=winter', visitor);
     spy.mockRestore();
     expect(res.headers.get('set-cookie')).toBeNull();
     expect(rows('SELECT path, views FROM page_views')).toEqual([{ path: '/menus', views: 1 }]);

@@ -1,9 +1,16 @@
+import { releaseDomain } from '@/lib/domain-release';
+import { withDomainLock } from '@/lib/shop-domain-lock';
+import { siteStatement } from '@/lib/site-key-db';
+import { resolveSiteKey } from '@/lib/sites';
 import { currentOwner, ownerEnv, sameOrigin } from '@/lib/publish-owner';
 import { boardRows, stageFromBoard } from '@/lib/publish-owner-sites';
-import { addDomain, cfConfig, checkDomain, markInUse, removeDomain, type DomainError } from '@/lib/custom-domains';
+import { addDomain, cfConfig, checkDomain, markInUse, type DomainError } from '@/lib/custom-domains';
 import { readLedger, stageFor } from '@/lib/trials';
 import { getD1 } from '@/lib/db';
 import { site } from '@/lib/site';
+import { readDomainInput } from '@/lib/site-domain';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 // The "Own domain" fold on publiSH's own /admin (showcase Worker only): form POST { site, action, hostname }. Needs the
 // owner session. add: makes the Cloudflare custom hostname and keeps the records it returns; check: asks Cloudflare
@@ -22,20 +29,33 @@ export async function POST(req: Request) {
   const owner = await currentOwner(req.headers.get('cookie'));
   if (!owner) return back(origin, '?error=signed_out');
   const form = await req.formData().catch(() => null);
-  const key = String(form?.get('site') ?? '');
+  const key = resolveSiteKey(String(form?.get('site') ?? ''));
   const action = String(form?.get('action') ?? '') as Action;
   const db = getD1();
   const row = form && ACTIONS.includes(action) ? (await boardRows(db).catch(() => [])).find((r) => r.key === key && !r.staging) : undefined;
   if (!row || !(row.provisioned || stageFromBoard(key))) return back(origin, '?error=domain_failed');
+  if (siteContactScope(publishLoginEnv()).active) return back(origin, `?error=domain_scoped${at(key, action)}`);
   const cf = cfConfig(ownerEnv());
   if (!cf) return back(origin, `?error=domain_off${at(key, action)}`);
-  let err: DomainError | null;
+  let err: string | null;
   try {
-    if (action === 'add') err = await addDomain(db, cf, key, String(form?.get('hostname') ?? ''));
-    else if (action === 'check') err = await checkDomain(db, cf, key);
-    else err = await removeDomain(db, cf, key);
-    // A site that is live already takes a domain that just verified at once (the owner's decision 2).
-    if (!err && action !== 'remove') await markInUse(db, key, stageFor((await readLedger(db)).get(key)));
+    const result = await withDomainLock(db, key, async () => {
+      let error: DomainError | string | null;
+      if (action === 'add') {
+        const pending = await siteStatement(db, 'SELECT site FROM shop_domain_setup WHERE site = ?site', key).first();
+        if (pending) return { error: 'domain_has' };
+        const read = readDomainInput(form?.get('hostname'));
+        error = 'host' in read ? await addDomain(db, cf, key, read.host) : read.refused;
+      } else if (action === 'check') {
+        error = await checkDomain(db, cf, key);
+      } else {
+        error = await releaseDomain(db, key, cf);
+        if (!error || error === 'domain_search_left') await siteStatement(db, 'DELETE FROM shop_domain_setup WHERE site = ?site', key).run();
+      }
+      if (!error && action !== 'remove') await markInUse(db, key, stageFor((await readLedger(db)).get(key)));
+      return { error };
+    });
+    err = result ? result.error : 'domain_failed';
   } catch (e) {
     console.error('[domains] failed', action, (e as { name?: string })?.name ?? 'error');
     err = 'domain_failed';

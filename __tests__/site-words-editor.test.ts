@@ -13,11 +13,11 @@ const SITES = ALL as unknown as Record<keyof typeof ALL | keyof typeof TEST_SITE
 const MAKER_WORDS = /maker|bespoke|piece|repair|seasonal/i;
 
 describe("4U3D's words are unchanged", () => {
-  const w = shopWords(SITES['3d4u']);
+  const w = shopWords(SITES['4u3d']);
   it('page names, groups and links', () => {
     for (const k of PAGE_KEYS) expect(pageInfo(k, w), k).toEqual(PAGE_INFO[k]);
     expect(pageGroups(w)).toEqual(PAGE_GROUPS);
-    expect(siteLinks(SITES['3d4u'])).toBe(SITE_LINKS);
+    expect(siteLinks(SITES['4u3d'])).toBe(SITE_LINKS);
   });
 });
 
@@ -35,15 +35,16 @@ describe('every other site in its own words', () => {
   it('a candle shop: shop links, classes, no Shipping or Returns (orders by message)', () => {
     expect(siteLinks(SITES.testcandles)).toEqual([
       { href: '/', label: 'Home' },
-      { href: '/menus', label: 'Past collections' },
+      { href: '/#menu', label: 'Shop' },
+      { href: '/menus', label: 'Past products' },
       { href: '/maker', label: 'Our story' },
       { href: '/custom', label: 'Contact' },
       { href: '/classes', label: 'Classes' },
     ]);
     const w = shopWords(SITES.testcandles);
     expect(pageInfo('piece', w).name).toBe('Product pages');
-    expect(pageInfo('pastMenu', w).name).toBe('Past collection pages');
-    expect(pageGroups(w).find((g) => g.id === 'layouts')?.help).toBe('One layout for every product, and one for every past collection. Each product and collection fills it with its own photos and words.');
+    expect(pageInfo('pastMenu', w).name).toBe('Past product pages');
+    expect(pageGroups(w).find((g) => g.id === 'layouts')?.help).toBe('One layout for every product, and one for every page of past products. Each page fills it with its own photos and words.');
   });
 
   it('a restaurant: the menu, past menus, dish pages', () => {

@@ -2,7 +2,8 @@
 // accent colour of the owner's own, a font pairing and a button shape. Turned into CSS custom
 // properties on :root (app/layout.tsx). Every palette and every accepted accent passes WCAG AA for
 // text (__tests__/site-theme.test.ts). The admin keeps its own fixed look (admin-layout.module.css).
-import { contrast, HEX, mix, nearestReadable } from './color';
+import { contrast, HEX, luminance, mix, nearestReadable } from './color';
+import { checkFontRef, fontFaceCss, type FontRef } from './font-files';
 
 export interface Palette {
   id: string;
@@ -27,6 +28,8 @@ export interface Palette {
    * when the device asks for dark (prefers-color-scheme). Every check runs on both.
    */
   dark?: string;
+  /** Its dark half shows only when the visitor picks it with the Light / Dark switch, never by the device's setting. */
+  manualDark?: true;
 }
 
 export const PALETTES: Palette[] = [
@@ -48,6 +51,9 @@ export const PALETTES: Palette[] = [
   { id: 'lhd', name: 'Left Hand Dev, light or dark', scheme: 'light', dark: 'lhd-ink', bg: '#F4F4F1', bg2: '#EBE8F1', raised: '#FBFBF9', text: '#1C1F24', strong: '#111318', muted: '#4A515C', subtle: '#4F5662', error: '#A3352B', warn: '#735000', border: '#DCDBE0', borderStrong: '#C3C1CB', accent: '#4E2A84', accentHover: '#3E2069', btnText: '#FBFBF9' },
   { id: 'lhd-paper', name: 'Left Hand Dev paper', scheme: 'light', bg: '#F4F4F1', bg2: '#EBE8F1', raised: '#FBFBF9', text: '#1C1F24', strong: '#111318', muted: '#4A515C', subtle: '#4F5662', error: '#A3352B', warn: '#735000', border: '#DCDBE0', borderStrong: '#C3C1CB', accent: '#4E2A84', accentHover: '#3E2069', btnText: '#FBFBF9' },
   { id: 'lhd-ink', name: 'Left Hand Dev ink', scheme: 'dark', bg: '#1B1E23', bg2: '#23272E', raised: '#2A2F37', text: '#E8EAEE', strong: '#F5F6F8', muted: '#B9BFC8', subtle: '#A7AEB8', error: '#FF9B8F', warn: '#E2B866', border: '#30353D', borderStrong: '#424852', accent: '#B48EF0', accentHover: '#C7A8F4', btnText: '#1B1E23' },
+  // A plain white shop window with a black button, and a warm near-black with gold by the switch only.
+  { id: 'gallery', name: 'Gallery white, with a dark switch', scheme: 'light', dark: 'gallery-night', manualDark: true, bg: '#FFFFFF', bg2: '#F7F7F5', raised: '#FFFFFF', text: '#0A0A0A', strong: '#000000', muted: '#6B6B6B', subtle: '#707070', error: '#B00020', warn: '#92400E', border: '#E5E5E3', borderStrong: '#CFCFCC', accent: '#0A0A0A', accentHover: '#333333', btnText: '#FFFFFF' },
+  { id: 'gallery-night', name: 'Gallery night', scheme: 'dark', bg: '#0C0A09', bg2: '#1C1917', raised: '#1C1917', text: '#FAFAF9', strong: '#FFFFFF', muted: '#A8A29E', subtle: '#8F8A86', error: '#F87171', warn: '#FBBF24', border: '#292524', borderStrong: '#3A3533', accent: '#CA8A04', accentHover: '#D97706', btnText: '#0C0A09' },
   { id: 'paper', name: 'Paper and navy', scheme: 'light', bg: '#F4F4F1', bg2: '#EAEAE5', raised: '#FFFFFF', text: '#23262B', strong: '#111316', muted: '#53585F', subtle: '#5D6269', error: '#A3352B', warn: '#755000', border: '#D8D9D3', borderStrong: '#C2C4BD', accent: '#2F4A6B', accentHover: '#223851', btnText: '#F7F8FA' },
 ];
 
@@ -68,6 +74,10 @@ const STACK = {
   bricolage: "var(--font-bricolage), 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
 };
 
+/** The handwriting and code voices before a site picks its own (globals.css sets the same). */
+export const HAND_STACK = "'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive";
+export const MONO_STACK = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
 export const PAIRINGS: FontPairing[] = [
   { id: 'classic', name: 'Classic', display: STACK.cormorant, ui: STACK.montserrat },
   { id: 'editorial', name: 'Editorial', display: STACK.playfair, ui: STACK.montserrat },
@@ -84,13 +94,51 @@ export const SHAPES = [
   { id: 'pill', name: 'Pill', btn: '999px', box: '14px' },
 ] as const;
 
+/** The owner's exact colours for one mode (Admin → Site style → Your own colours). The rest is worked out from them. */
+export interface ColorSet {
+  bg: string;
+  text: string;
+  accent: string;
+  /** Cards and raised boxes; worked out from the page colour when left out. */
+  surface?: string;
+}
+
 export interface SiteTheme {
+  /** A PALETTES id, or CUSTOM_PALETTE with `colors`. */
   palette: string;
   /** The owner's own accent (#rrggbb), or null for the palette's. */
   accent: string | null;
   fonts: string;
   buttons: string;
+  /** palette CUSTOM_PALETTE: exact colours by day, and by night when the site has a dark mode. */
+  colors?: { light: ColorSet; dark?: ColorSet };
+  /** Corner size in px for buttons, photos and boxes, in place of the shape's own. */
+  radius?: number;
+  /** 'offset': buttons in the text colour with a hard accent shadow that lifts on hover. Default: filled with the accent. */
+  buttonStyle?: 'solid' | 'offset';
+  /** A Light / Dark switch in the header for visitors (only for colours with a night mode). */
+  toggle?: boolean;
+  /**
+   * The site's own fonts (lib/font-files.ts) by role, in place of the pairing's: headings and text, and two more
+   * voices custom CSS can use, handwriting (--font-hand) and code (--font-mono).
+   */
+  fontFiles?: Partial<Record<FontRole, FontRef>>;
 }
+
+export const FONT_ROLES = [
+  { id: 'display', name: 'Headings' },
+  { id: 'ui', name: 'Text' },
+  { id: 'hand', name: 'Handwriting' },
+  { id: 'mono', name: 'Code and labels' },
+] as const;
+export type FontRole = (typeof FONT_ROLES)[number]['id'];
+
+export const CUSTOM_PALETTE = 'custom';
+export const MAX_RADIUS = 40;
+export const BUTTON_STYLES = [
+  { id: 'solid', name: 'Filled' },
+  { id: 'offset', name: 'Offset shadow' },
+] as const;
 
 export const DEFAULT_THEME: SiteTheme = { palette: 'bronze', accent: null, fonts: 'classic', buttons: 'square' };
 
@@ -140,25 +188,166 @@ export function suggestAccent(p: Palette, accent: string): string | null {
   return null;
 }
 
+/**
+ * A whole palette from the owner's few exact colours: the page, the text and the accent (and the cards, if given)
+ * are kept exactly; the other shades are mixed from them and moved until they read (WCAG AA). Returns why not,
+ * when the given colours themselves can't be read.
+ */
+export function derivePalette(c: ColorSet, id: string, name: string): Palette | string {
+  if (!c?.bg || !c.text || !c.accent) return 'Add a page, a text and an accent color.';
+  for (const [k, v] of Object.entries(c)) if (v !== undefined && !HEX.test(v)) return `The ${k === 'bg' ? 'page' : k === 'surface' ? 'card' : k} color must look like #A9744A.`;
+  const bg = c.bg.toUpperCase();
+  const text = c.text.toUpperCase();
+  const scheme: Palette['scheme'] = luminance(bg) > 0.18 ? 'light' : 'dark';
+  const bg2 = mix(bg, text, 0.05);
+  const raised = (c.surface ?? mix(bg, scheme === 'light' ? '#FFFFFF' : text, scheme === 'light' ? 0.55 : 0.07)).toUpperCase();
+  const pages = [bg, bg2, raised];
+  if (pages.some((x) => contrast(text, x) < MIN_TEXT)) return `The text color ${text} is too hard to read on ${contrast(text, bg) < MIN_TEXT ? `the page color ${bg}` : `the card color ${raised}`}.`;
+  const shade = (t: number) => nearestReadable(mix(text, bg, t), pages, MIN_TEXT) ?? text;
+  const p: Palette = {
+    id,
+    name,
+    scheme,
+    bg,
+    bg2,
+    raised,
+    text,
+    strong: mix(text, scheme === 'light' ? '#000000' : '#FFFFFF', 0.4),
+    muted: shade(0.25),
+    subtle: shade(0.32),
+    error: nearestReadable(scheme === 'light' ? '#A3352B' : '#F08A7E', pages, MIN_TEXT) ?? text,
+    warn: nearestReadable(scheme === 'light' ? '#735000' : '#E2B866', pages, MIN_TEXT) ?? text,
+    border: mix(bg, text, 0.13),
+    borderStrong: mix(bg, text, 0.24),
+    accent: c.accent.toUpperCase(),
+    accentHover: '',
+    btnText: '',
+  };
+  const a = accentColors(p, c.accent);
+  if (!a) {
+    const near = suggestAccent(p, c.accent);
+    return `The accent ${c.accent.toUpperCase()} would make buttons or links hard to read on ${bg}.${near ? ` ${near} is close and passes.` : ''}`;
+  }
+  return { ...p, accentHover: a.accentHover, btnText: a.btnText };
+}
+
+/** The colours a look shows: its day palette, then its night one when it has a dark mode. */
+export function themePalettes(t: Pick<SiteTheme, 'palette' | 'colors'>): Palette[] {
+  if (t.palette === CUSTOM_PALETTE && t.colors) {
+    const day = derivePalette(t.colors.light, 'custom', 'Your own colors');
+    if (typeof day !== 'string') {
+      const night = t.colors.dark ? derivePalette(t.colors.dark, 'custom-dark', 'Your own colors, night') : null;
+      return night && typeof night !== 'string' ? [day, night] : [day];
+    }
+  }
+  return schemesOf(paletteOf(t.palette));
+}
+
+function colorSet(v: unknown): ColorSet | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const pick = (k: string) => (typeof o[k] === 'string' ? (o[k] as string).trim() : undefined);
+  const set: ColorSet = { bg: pick('bg') ?? '', text: pick('text') ?? '', accent: pick('accent') ?? '' };
+  const surface = pick('surface');
+  if (surface) set.surface = surface;
+  return set;
+}
+
 export function validateTheme(body: unknown): { ok: true; value: SiteTheme } | { ok: false; error: string } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const extras = fineTuning(b);
+  if (typeof extras === 'string') return { ok: false, error: extras };
+  if (b.palette === CUSTOM_PALETTE) {
+    const raw = (b.colors && typeof b.colors === 'object' ? b.colors : {}) as Record<string, unknown>;
+    const light = colorSet(raw.light);
+    if (!light) return { ok: false, error: 'Add your page, text and accent colors.' };
+    const day = derivePalette(light, 'custom', 'Your own colors');
+    if (typeof day === 'string') return { ok: false, error: day };
+    const colors: NonNullable<SiteTheme['colors']> = { light: { ...light, bg: day.bg, text: day.text, accent: day.accent, ...(light.surface ? { surface: day.raised } : {}) } };
+    if (raw.dark != null) {
+      const dark = colorSet(raw.dark);
+      if (!dark) return { ok: false, error: 'Add your night page, text and accent colors, or turn night colors off.' };
+      const night = derivePalette(dark, 'custom-dark', 'Your own colors, night');
+      if (typeof night === 'string') return { ok: false, error: `Night colors: ${night}` };
+      colors.dark = { ...dark, bg: night.bg, text: night.text, accent: night.accent, ...(dark.surface ? { surface: night.raised } : {}) };
+    }
+    const fonts = PAIRINGS.find((f) => f.id === b.fonts);
+    if (!fonts) return { ok: false, error: 'Pick one of the font pairings.' };
+    const buttons = SHAPES.find((s) => s.id === b.buttons);
+    if (!buttons) return { ok: false, error: 'Pick a button shape.' };
+    return { ok: true, value: withExtras({ palette: CUSTOM_PALETTE, accent: null, fonts: fonts.id, buttons: buttons.id, colors }, extras, !!colors.dark) };
+  }
   const palette = PALETTES.find((p) => p.id === b.palette);
-  if (!palette) return { ok: false, error: 'Pick one of the colour palettes.' };
+  if (!palette) return { ok: false, error: 'Pick one of the color palettes.' };
   const fonts = PAIRINGS.find((f) => f.id === b.fonts);
   if (!fonts) return { ok: false, error: 'Pick one of the font pairings.' };
   const buttons = SHAPES.find((s) => s.id === b.buttons);
   if (!buttons) return { ok: false, error: 'Pick a button shape.' };
   let accent: string | null = null;
   if (b.accent != null && b.accent !== '') {
-    if (typeof b.accent !== 'string' || !HEX.test(b.accent)) return { ok: false, error: 'The accent colour must look like #A9744A.' };
+    if (typeof b.accent !== 'string' || !HEX.test(b.accent)) return { ok: false, error: 'The accent color must look like #A9744A.' };
     if (schemesOf(palette).some((p) => !accentColors(p, b.accent as string))) {
       const s = palette.dark ? null : suggestAccent(palette, b.accent);
       return { ok: false, error: `That accent would make buttons or links hard to read on ${palette.name}.${s ? ` ${s} is close and passes.` : ''}` };
     }
     accent = b.accent.toUpperCase();
   }
-  return { ok: true, value: { palette: palette.id, accent, fonts: fonts.id, buttons: buttons.id } };
+  return { ok: true, value: withExtras({ palette: palette.id, accent, fonts: fonts.id, buttons: buttons.id }, extras, !!palette.dark) };
 }
+
+type Extras = Pick<SiteTheme, 'radius' | 'buttonStyle' | 'toggle' | 'fontFiles'>;
+
+/** Corner size, button style and the visitor switch: each optional, each checked. */
+function fineTuning(b: Record<string, unknown>): Extras | string {
+  const out: Extras = {};
+  if (b.radius != null) {
+    if (typeof b.radius !== 'number' || !Number.isInteger(b.radius) || b.radius < 0 || b.radius > MAX_RADIUS) return `Corners must be a whole number of pixels from 0 to ${MAX_RADIUS}.`;
+    out.radius = b.radius;
+  }
+  if (b.buttonStyle != null) {
+    if (!BUTTON_STYLES.some((x) => x.id === b.buttonStyle)) return 'Pick a button style.';
+    if (b.buttonStyle !== 'solid') out.buttonStyle = b.buttonStyle as 'offset';
+  }
+  if (b.toggle != null && typeof b.toggle !== 'boolean') return 'The light and dark switch is on or off.';
+  if (b.toggle === true) out.toggle = true;
+  if (b.fontFiles != null) {
+    if (typeof b.fontFiles !== 'object' || Array.isArray(b.fontFiles)) return 'Pick your own fonts from the list.';
+    const files: NonNullable<SiteTheme['fontFiles']> = {};
+    for (const [role, ref] of Object.entries(b.fontFiles as Record<string, unknown>)) {
+      if (!FONT_ROLES.some((r) => r.id === role)) return 'Pick your own fonts from the list.';
+      if (ref == null) continue;
+      const f = checkFontRef(ref);
+      if (!f) return 'One of the fonts isn’t one of this site’s fonts.';
+      files[role as FontRole] = f;
+    }
+    if (Object.keys(files).length) out.fontFiles = files;
+  }
+  return out;
+}
+
+/** The look with its extras; the switch is kept only for colours that have a night mode. */
+function withExtras(t: SiteTheme, x: Extras, hasNight: boolean): SiteTheme {
+  return {
+    ...t,
+    ...(x.radius !== undefined ? { radius: x.radius } : {}),
+    ...(x.buttonStyle ? { buttonStyle: x.buttonStyle } : {}),
+    ...(x.toggle && hasNight ? { toggle: true } : {}),
+    ...(x.fontFiles ? { fontFiles: x.fontFiles } : {}),
+  };
+}
+
+/**
+ * Whether two looks show the same: every part of the style (colours, accent, fonts, buttons, own colours, corners,
+ * button style, the switch), each as checked. Comparing only some parts would make the editor drop a change to the
+ * others as "no change".
+ */
+export function sameLook(a: SiteTheme, b: SiteTheme): boolean {
+  const va = validateTheme(a);
+  const vb = validateTheme(b);
+  if (!va.ok || !vb.ok) return false;
+  return JSON.stringify(va.value) === JSON.stringify(vb.value);
+}
+
 
 /** For the page builder (ValidateOptions.look): a template's look, checked like a saved style. */
 export function checkLook(raw: unknown): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
@@ -171,13 +360,21 @@ export function checkLook(raw: unknown): { ok: true; value: Record<string, unkno
  * above and checked hex colours.
  */
 export function themeCss(t: SiteTheme, selector = ':root', photoTone = false): string {
-  const p = paletteOf(t.palette);
+  const [day, night] = themePalettes(t);
   const f = PAIRINGS.find((x) => x.id === t.fonts) ?? PAIRINGS[0];
   const s = SHAPES.find((x) => x.id === t.buttons) ?? SHAPES[0];
-  const rule = (pal: Palette) => `${selector}{${Object.entries({ ...paletteVars(pal, t.accent, f, s), ...(photoTone ? photoToneVars(pal.scheme) : {}) }).map(([k, v]) => `${k}:${v}`).join(';')}}`;
-  // A palette that follows the device: its night colours (and everything that depends on light or
-  // dark) apply when the device asks for dark.
-  return p.dark ? `${rule(p)}@media (prefers-color-scheme: dark){${rule(paletteOf(p.dark))}}` : rule(p);
+  // A custom palette carries its accent in its colours; a named one may take the owner's own.
+  const accent = t.palette === CUSTOM_PALETTE ? null : t.accent;
+  const vars = (pal: Palette) => Object.entries({ ...paletteVars(pal, accent, f, s, t), ...(photoTone ? photoToneVars(pal.scheme) : {}) }).map(([k, v]) => `${k}:${v}`).join(';');
+  // The site's own fonts first: @font-face can't sit inside a rule.
+  const faces = fontFaces(t);
+  if (!night) return `${faces}${selector}{${vars(day)}}`;
+  // Night colours (and everything that depends on light or dark) when the device asks for dark. With the
+  // visitor switch (SiteThemeToggle), html[data-theme] wins over the device either way.
+  if (!t.toggle && day.manualDark) return `${faces}${selector}{${vars(day)}}`;
+  if (!t.toggle) return `${faces}${selector}{${vars(day)}}@media (prefers-color-scheme: dark){${selector}{${vars(night)}}}`;
+  const device = day.manualDark ? '' : `@media (prefers-color-scheme: dark){${selector}:not([data-theme="light"]){${vars(night)}}}`;
+  return `${faces}${selector}{${vars(day)}}${device}${selector}[data-theme="dark"]{${vars(night)}}`;
 }
 
 /**
@@ -203,9 +400,39 @@ export function photoToneCss(selector = ':root'): string {
   return `${selector}{${Object.entries(photoToneVars('dark')).map(([k, v]) => `${k}:${v}`).join(';')}}`;
 }
 
-function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (typeof SHAPES)[number]): Record<string, string> {
+/** One @font-face per font file the style uses (checked names only, lib/font-files.ts). */
+function fontFaces(t: Pick<SiteTheme, 'fontFiles'>): string {
+  const seen = new Map<string, FontRef>();
+  for (const ref of Object.values(t.fontFiles ?? {})) {
+    const f = checkFontRef(ref);
+    if (f && !seen.has(`${f.family}|${f.file}`)) seen.set(`${f.family}|${f.file}`, f);
+  }
+  return [...seen.values()].map(fontFaceCss).join('');
+}
+
+/** A role's own font, ahead of the stack it falls back to while it loads (or if it is gone). */
+function ownFont(t: Pick<SiteTheme, 'fontFiles'>, role: FontRole, fallback: string): string | null {
+  const f = checkFontRef(t.fontFiles?.[role]);
+  return f ? `"${f.family}", ${fallback}` : null;
+}
+
+function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (typeof SHAPES)[number], t: Pick<SiteTheme, 'radius' | 'buttonStyle' | 'fontFiles'> = {}): Record<string, string> {
   const a = accentColors(p, accent) ?? accentColors(p, null)!;
   const light = p.scheme === 'light';
+  const corner = t.radius !== undefined ? `${t.radius}px` : null;
+  // Offset buttons: the text colour filled, a hard accent shadow that lifts on hover and presses in (globals.css .btn).
+  const offset: Record<string, string> =
+    t.buttonStyle === 'offset'
+      ? {
+          '--btn-bg': p.strong,
+          '--btn-hover': p.text,
+          '--btn-shadow': `4px 4px 0 ${a.accent}`,
+          '--btn-shadow-hover': `6px 6px 0 ${a.accent}`,
+          '--btn-shadow-active': `1px 1px 0 ${a.accent}`,
+          '--btn-lift': 'translate(-2px, -2px)',
+          '--btn-press': 'translate(2px, 2px)',
+        }
+      : {};
   const vars: Record<string, string> = {
     'color-scheme': p.scheme,
     '--bg': p.bg,
@@ -221,53 +448,91 @@ function paletteVars(p: Palette, accent: string | null, f: FontPairing, s: (type
     '--border-strong': p.borderStrong,
     '--accent': a.accent,
     '--accent-hover': a.accentHover,
-    '--btn-text': a.btnText,
-    '--font-display': f.display,
-    '--font-ui': f.ui,
-    '--radius-btn': s.btn,
-    '--radius-box': s.box,
+    '--btn-text': t.buttonStyle === 'offset' ? p.bg : a.btnText,
+    '--font-display': ownFont(t, 'display', f.display) ?? f.display,
+    '--font-ui': ownFont(t, 'ui', f.ui) ?? f.ui,
+    ...(ownFont(t, 'hand', HAND_STACK) ? { '--font-hand': ownFont(t, 'hand', HAND_STACK)! } : {}),
+    ...(ownFont(t, 'mono', MONO_STACK) ? { '--font-mono': ownFont(t, 'mono', MONO_STACK)! } : {}),
+    '--radius-btn': corner ?? s.btn,
+    '--radius-box': corner ?? s.box,
     // The logo is drawn in light strokes for the dark site; on a light palette it is shown dark.
     '--logo-filter': light ? 'invert(1) hue-rotate(180deg) brightness(0.9)' : 'none',
     // Menu colours are picked for any palette; text in them is kept light (dark palettes) or dark (light).
     '--season-lmin': light ? '0' : '0.66',
     '--season-lmax': light ? '0.5' : '1',
+    ...offset,
   };
   return vars;
 }
 
 // ── Storage (D1 table site_theme, migration 0051). No row = the original look. ────────────────────
+// The row's JSON is the look ({palette, accent, fonts, buttons}) plus, optionally, the site's custom CSS
+// ({css}, lib/custom-css.ts). Each is saved without touching the other: a row with only css has no look of
+// its own (the original look shows), and resetting the look keeps the CSS.
 
 const TTL_MS = 15_000;
-let cached: { theme: SiteTheme | null; at: number } | null = null;
+let cached: { theme: SiteTheme | null; css: string; at: number } | null = null;
 
 export function resetThemeCache() {
   cached = null;
 }
 
-export async function getSiteTheme(db: D1Database, now = Date.now()): Promise<SiteTheme | null> {
-  if (cached && now - cached.at < TTL_MS) return cached.theme;
+async function readRow(db: D1Database): Promise<Record<string, unknown> | null> {
+  const row = await db.prepare('SELECT data FROM site_theme WHERE id = 1').first<{ data: string }>();
+  if (!row) return null;
+  const v = JSON.parse(row.data) as unknown;
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+async function load(db: D1Database, now: number) {
+  if (cached && now - cached.at < TTL_MS) return cached;
   let theme: SiteTheme | null = null;
+  let css = '';
   try {
-    const row = await db.prepare('SELECT data FROM site_theme WHERE id = 1').first<{ data: string }>();
-    if (row) {
-      const v = validateTheme(JSON.parse(row.data));
+    const data = await readRow(db);
+    if (data) {
+      const v = validateTheme(data);
       theme = v.ok ? v.value : null;
+      css = typeof data.css === 'string' ? data.css : '';
     }
   } catch (err) {
     console.error('[theme] read failed; showing the original look', err);
   }
-  cached = { theme, at: now };
-  return theme;
+  cached = { theme, css, at: now };
+  return cached;
 }
 
-export async function saveSiteTheme(db: D1Database, t: SiteTheme | null): Promise<void> {
-  if (!t) await db.prepare('DELETE FROM site_theme WHERE id = 1').run();
+export async function getSiteTheme(db: D1Database, now = Date.now()): Promise<SiteTheme | null> {
+  return (await load(db, now)).theme;
+}
+
+/** The site's custom CSS as stored (check it again before showing it: lib/custom-css.ts customCssForStyle). */
+export async function getSiteCss(db: D1Database, now = Date.now()): Promise<string> {
+  return (await load(db, now)).css;
+}
+
+async function writeRow(db: D1Database, data: Record<string, unknown>): Promise<void> {
+  if (Object.keys(data).length === 0) await db.prepare('DELETE FROM site_theme WHERE id = 1').run();
   else
     await db
       .prepare(`INSERT INTO site_theme (id, data, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP`)
-      .bind(JSON.stringify(t))
+      .bind(JSON.stringify(data))
       .run();
   resetThemeCache();
+}
+
+/** Saves the look (null: back to the original look). The custom CSS stays as it is. */
+export async function saveSiteTheme(db: D1Database, t: SiteTheme | null): Promise<void> {
+  const old = await readRow(db).catch(() => null);
+  const css = typeof old?.css === 'string' && old.css ? { css: old.css } : {};
+  await writeRow(db, t ? { ...t, ...css } : css);
+}
+
+/** Saves the custom CSS (already checked; '' removes it). The look stays as it is. */
+export async function saveSiteCss(db: D1Database, css: string): Promise<void> {
+  const old = (await readRow(db).catch(() => null)) ?? {};
+  const rest = Object.fromEntries(Object.entries(old).filter(([k]) => k !== 'css'));
+  await writeRow(db, css ? { ...rest, css } : rest);
 }
 
 /**

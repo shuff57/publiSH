@@ -81,7 +81,7 @@ describe('new site: what it writes', () => {
   const toml = readFileSync('wrangler.toml', 'utf8');
 
   it('slots the entry into the real SITES list once, with no logo and no contact form', () => {
-    expect(ns.hasSite(sites, '3d4u')).toBe(true);
+    expect(ns.hasSite(sites, '4u3d')).toBe(true);
     expect(ns.hasSite(sites, 'example')).toBe(true);
     expect(ns.hasSite(sites, 'bakery')).toBe(false);
     const entry = ns.siteEntry(opts);
@@ -99,14 +99,16 @@ describe('new site: what it writes', () => {
     expect(entry).toContain('name: "Jo\'s \\"Best\\" \\\\ Shop"');
   });
 
-  it('the env block is workers.dev only: no routes, no cron, its own database and bucket', () => {
+  it('the env block is workers.dev only: with the Connect cron, its own database and bucket', () => {
     const block = ns.envBlock({ ...opts, dbId: '00000000-0000-0000-0000-000000000000' });
     expect(ns.hasEnv(toml, 'example-staging')).toBe(true);
     expect(ns.hasEnv(toml, 'bakery-staging')).toBe(false);
     expect(ns.hasEnv(toml + block, 'bakery-staging')).toBe(true);
     expect(block).toContain('workers_dev = true');
+    expect(block).toContain('preview_urls = false');
     expect(block).toContain('routes = []');
-    expect(block).toContain('crons = []');
+    expect(block).toContain('crons = ["*/10 * * * *"]');
+    expect(block).toContain('STRIPE_CONNECT_WEBHOOK_RELAY = "publish"');
     expect(block).toContain('SITE = "bakery"');
     expect(block).toContain('SHOP_ENV = "staging"');
     expect(block).toContain('database_name = "bakery-staging"');
@@ -119,7 +121,7 @@ describe('admin scripts: --site', () => {
   it('points at that site’s staging database', () => {
     expect(siteTarget(['x'])).toBeNull();
     expect(siteTarget(['--site', 'example'])).toEqual(['example-staging', '--remote', '--env', 'example-staging']);
-    expect(siteTarget(['--site', '3d4u'])).toEqual(['3d4u-staging', '--remote', '--env', 'staging']);
+    expect(siteTarget(['--site', '4u3d'])).toEqual(['3d4u-staging', '--remote', '--env', 'staging']);
     expect(() => siteTarget(['--site'])).toThrow();
     expect(() => siteTarget(['--site', 'Bad Key'])).toThrow();
   });

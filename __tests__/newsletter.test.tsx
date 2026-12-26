@@ -28,7 +28,7 @@ beforeEach(() => {
   sqlite = openMemoryDb();
   const dir = path.join(process.cwd(), 'migrations');
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
   delete process.env.PREVIEW;
 });
 afterEach(() => setSiteKey(undefined));
@@ -101,7 +101,7 @@ describe('joining the list', () => {
     delete process.env.PREVIEW;
     setSiteKey('showcase');
     expect((await signup(req({ email: 'ana@example.com' }))).status).toBe(409);
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await signup(req({ email: 'ana@example.com', website: 'spam.example' }))).status).toBe(201);
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM newsletter_subscribers').all()[0]).toEqual({ n: 0 });
   });

@@ -1,0 +1,30 @@
+{
+    "providerId": "lefthanddev.com",
+    "providerName": "publiSH",
+    "serviceId": "publish-shop",
+    "serviceName": "publiSH shop address",
+    "version": 1,
+    "logoUrl": "https://publish.lefthanddev.com/templates/publish/icon.svg",
+    "description": "Connect a website subdomain to a publiSH shop.",
+    "variableDescription": "verification is the unique shop domain ownership challenge.",
+    "syncPubKeyDomain": "publish.lefthanddev.com",
+    "syncRedirectDomain": "publish.lefthanddev.com",
+    "hostRequired": true,
+    "records": [
+        {
+            "type": "CNAME",
+            "host": "@",
+            "pointsTo": "sites.lefthanddev.com",
+            "ttl": 3600
+        },
+        {
+            "type": "TXT",
+            "host": "_publish",
+            "data": "publish-domain=%verification%",
+            "ttl": 3600,
+            "essential": "OnApply",
+            "txtConflictMatchingMode": "Prefix",
+            "txtConflictMatchingPrefix": "publish-domain="
+        }
+    ]
+}

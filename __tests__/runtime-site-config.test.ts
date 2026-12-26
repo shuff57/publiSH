@@ -51,7 +51,7 @@ describe('runtime site config', () => {
 
   it('leaves built-in sites exactly as they were when there is no SITE_CONFIG', () => {
     setSiteKey(undefined, undefined);
-    expect(siteKey()).toBe('3d4u');
+    expect(siteKey()).toBe('4u3d');
     setSiteKey('testcandles', '');
     expect(site().name).toBe(TEST_SITES.testcandles.name);
   });
@@ -74,7 +74,7 @@ describe('runtime site config', () => {
     for (const key of Object.keys(SITES)) {
       expect(() => setSiteKey(key, json({ ...good, key }))).toThrow(/built-in/);
     }
-    expect(() => parseRuntimeSiteConfig(json({ ...good, key: '3d4u' }))).toThrow(/built-in/);
+    expect(() => parseRuntimeSiteConfig(json({ ...good, key: '4u3d' }))).toThrow(/built-in/);
   });
 
   it('refuses keys that are not DNS safe', () => {
@@ -87,6 +87,10 @@ describe('runtime site config', () => {
     expect(() => parseRuntimeSiteConfig(json({ ...good, showcase: true }))).toThrow(/showcase/);
     expect(() => parseRuntimeSiteConfig(json({ ...good, publishLogin: true }))).toThrow(/publishLogin/);
     expect(() => parseRuntimeSiteConfig(json({ ...good, previousHosts: ['x.example.com'] }))).toThrow(/previousHosts/);
+    expect(() => parseRuntimeSiteConfig(json({ ...good, otherPaths: ['/signup'] }))).toThrow(/otherPaths is not allowed on a provisioned site/);
+    expect(() => parseRuntimeSiteConfig(json({ ...good, icons: { svg: '/api/images/products/x/icon.svg' } }))).toThrow(/icons is not allowed on a provisioned site/);
+    // A domain on publiSH's own zone is set in a built-in site's config only (lib/site-domain.ts PUBLIC_DOMAINS).
+    expect(() => parseRuntimeSiteConfig(json({ ...good, publicDomain: 'lefthanddev.com' }))).toThrow(/publicDomain is not allowed on a provisioned site/);
     expect(() => parseRuntimeSiteConfig(json({ ...good, businessKind: 'platform' }))).toThrow(/businessKind/);
   });
 
@@ -164,9 +168,17 @@ describe('runtime site config', () => {
     expect(src).toMatch(/^STAGE_FROM = "publish"$/m);
   });
 
+  it('accepts contactPath only as /contact (lib/contact-path.ts)', () => {
+    expect(parseRuntimeSiteConfig(json({ ...good, contactPath: '/contact' }))).toMatchObject({ contactPath: '/contact' });
+    for (const bad of ['/custom', '/contact/', '/elsewhere', 'https://evil.example/contact', 1, null]) {
+      expect(() => parseRuntimeSiteConfig(json({ ...good, contactPath: bad })), String(bad)).toThrow(/contactPath/);
+    }
+    expect('contactPath' in parseRuntimeSiteConfig(json(good))).toBe(false);
+  });
+
   it('knows every field SiteConfig has today (a new one must be decided here)', () => {
-    const known = new Set(Object.keys(good).concat(['contactButton', 'contactCopy', 'aiCredits', 'shopWords', 'orderBy', 'photoTone', 'classes', 'timeZone', 'stageFromBoard', 'noShop', 'previewHomes']));
-    const platformOnly = new Set(['showcase', 'publishLogin', 'previousHosts']);
+    const known = new Set(Object.keys(good).concat(['contactButton', 'contactPath', 'contactCopy', 'contactServiceNote', 'aiCredits', 'shopWords', 'orderBy', 'photoTone', 'classes', 'timeZone', 'stageFromBoard', 'noShop', 'previewHomes']));
+    const platformOnly = new Set(['showcase', 'publishLogin', 'previousHosts', 'icons', 'publicDomain', 'otherPaths', 'previousKeys', 'stableKey', 'adminGroup', 'storefront', 'contactIntro', 'shippingNote']);
     const seen = new Set<string>();
     for (const s of Object.values(SITES)) for (const k of Object.keys(s)) seen.add(k);
     for (const k of seen) expect(known.has(k) || platformOnly.has(k), `SiteConfig field "${k}" is not decided in lib/site-config.ts`).toBe(true);
@@ -180,6 +192,6 @@ describe('runtime site config', () => {
   it('switching between Workers in tests does not leak the previous site', () => {
     setSiteKey('tryout-a1', json(good));
     setSiteKey(undefined, undefined);
-    expect(siteKey()).toBe('3d4u');
+    expect(siteKey()).toBe('4u3d');
   });
 });

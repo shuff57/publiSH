@@ -92,9 +92,11 @@ describe('the header menu from the page editor', () => {
     session = null;
     expect((await menuApi.PATCH(json('PATCH', { move: { from: 0, to: 2 } }))).status).toBe(401);
     session = { user: { role: 'admin' } };
-    expect((await menuApi.PATCH(json('PATCH', { move: { from: 0, to: 2 } }))).status).toBe(200);
+    let revision = (await menus.getEditableMenus(db)).revision;
+    expect((await menuApi.PATCH(json('PATCH', { move: { from: 0, to: 2 }, revision }))).status).toBe(200);
+    revision = (await menus.getEditableMenus(db)).revision;
     expect((await menus.getSiteMenus(db)).header.map((l) => l.label)).toEqual(['Past menus', 'The maker', 'Menu', 'Bespoke']);
-    expect((await menuApi.PATCH(json('PATCH', { move: { from: 0, to: 9 } }))).status).toBe(409);
+    expect((await menuApi.PATCH(json('PATCH', { move: { from: 0, to: 9 }, revision }))).status).toBe(409);
     expect((await menuApi.PATCH(json('PATCH', { move: { from: 'a', to: 1 } }))).status).toBe(400);
   });
 
@@ -105,7 +107,7 @@ describe('the header menu from the page editor', () => {
     const body = { title: 'Gift guide', slug: 'gift-guide', description: '', shareImage: '' };
     expect((await settings.PATCH(json('PATCH', { ...body, inHeader: true }), ctx(key))).status).toBe(400);
     const st = await store.getPageState(db, key);
-    expect((await page.POST(json('POST', { doc: st.draft }), ctx(key))).status).toBe(200);
+    expect((await page.POST(json('POST', { doc: st.draft, revision: st.editRevision }), ctx(key))).status).toBe(200);
     expect((await settings.PATCH(json('PATCH', { ...body, inHeader: true }), ctx(key))).status).toBe(200);
     expect((await menus.getSiteMenus(db)).header.at(-1)).toEqual({ label: 'Gift guide', href: '/gift-guide' });
     // Saving again with it on does not add it twice.

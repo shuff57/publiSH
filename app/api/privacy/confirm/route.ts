@@ -4,6 +4,7 @@ import { confirmPrivacyRequest } from '@/lib/privacy-confirmation';
 import { dueDate } from '@/lib/privacy-requests';
 import { sendPrivacyRequestAlert } from '@/lib/email/send';
 import { LEGAL } from '@/lib/legal';
+import { escapeHtml } from '@/lib/email/templates/_layout';
 
 function page(body: string, status = 200) {
   return new Response(
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
     console.error('[privacy-confirm] failed', err);
     return page(
       `<h1 style="font-size:20px">Something went wrong</h1>
-       <p>We could not record your request. Please submit the form again or email ${LEGAL.supportEmail}.</p>`,
+       <p>We could not record your request. Please submit the form again or email ${escapeHtml(LEGAL.supportEmail)}.</p>`,
       500
     );
   }
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   }
   return page(
     `<h1 style="font-size:20px">Request received</h1>
-     <p>${result.duplicate ? 'We already have an open request like this one from you.' : 'Thank you.'} We will carry it out by hand and aim to reply to this email address within 45 days of the day you submitted the form. Questions: ${LEGAL.supportEmail}.</p>
+     <p>${result.duplicate ? 'We already have an open request like this one from you.' : 'Thank you.'} We will carry it out by hand and aim to reply to this email address within 45 days of the day you submitted the form. Questions: ${escapeHtml(LEGAL.supportEmail)}.</p>
      <p><a href="/privacy">Privacy Policy</a></p>`
   );
 }

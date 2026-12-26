@@ -69,12 +69,23 @@ describe('what each event changes', () => {
     expect(billingChange(customer(), { type: 'payment_recovered' })).toEqual({});
   });
 
-  it('a cancelled subscription pauses a customer and starts the hold, without deleting anything', () => {
+  it('a cancelled subscription pauses a customer and deletes nothing', () => {
     const t = apply(customer(), billingChange(customer(), { type: 'canceled', at: iso('2027-02-01') }));
     expect(t).toMatchObject({ billing: 'canceled', status: 'paused', pausedAt: iso('2027-02-01') });
     // A site already taken down stays taken down.
     const down = customer({ status: 'taken_down', pausedAt: iso('2027-01-01') });
     expect(billingChange(down, { type: 'canceled', at: iso('2027-02-01') })).toEqual({ billing: 'canceled', pastDueSince: null });
+  });
+
+  it('a payment after the cancellation does not bring the site back: the subscription it paid has ended', () => {
+    // Stripe sends invoice.paid for the final invoice it left open at cancellation. That is not a resumption: coming
+    // back would leave a site marked paid up that Stripe will never bill again (decided 2026-12-13).
+    const cancelled = customer({ status: 'paused', billing: 'canceled', pausedAt: iso('2027-02-01') });
+    expect(billingChange(cancelled, { type: 'payment_recovered' })).toEqual({});
+    const down = customer({ status: 'taken_down', billing: 'canceled', pausedAt: iso('2027-01-01') });
+    expect(billingChange(down, { type: 'payment_recovered' })).toEqual({});
+    // A new subscription is the way back, from any state.
+    expect(apply(cancelled, billingChange(cancelled, subscribed))).toMatchObject({ status: 'customer', billing: 'active', pausedAt: null, pastDueSince: null });
   });
 
   it('a cancellation only ends a subscription on record, so a customer billed by hand is never paused by one', () => {
@@ -126,10 +137,12 @@ describe('the lapse clock', () => {
     expect(down).toMatchObject({ client: paused.client, plan: 'shop', setupPaid: true, stripeCustomerId: 'cus_1' });
   });
 
-  it('a cancelled subscription is held the same way', () => {
+  it('a cancellation is not a lapse: no clock runs against it, however long it has been paused', () => {
     const cancelled = customer({ status: 'paused', billing: 'canceled', pausedAt: iso('2027-02-01') });
+    expect(lapseOf(cancelled, plusDays('2027-02-01', LAPSE_HOLD_DAYS))).toMatchObject({ stage: 'none', daysPastDue: 0, holdLeft: null });
     expect(lapseChange(cancelled, plusDays('2027-02-01', LAPSE_HOLD_DAYS - 1))).toEqual({});
-    expect(lapseChange(cancelled, plusDays('2027-02-01', LAPSE_HOLD_DAYS))).toEqual({ status: 'taken_down' });
+    expect(lapseChange(cancelled, plusDays('2027-02-01', LAPSE_HOLD_DAYS))).toEqual({});
+    expect(lapseChange(cancelled, plusDays('2027-02-01', 365))).toEqual({});
   });
 
   it('never touches a trial, a customer billed by hand, or a site the owner paused by hand', () => {
@@ -163,8 +176,8 @@ describe('pausing by hand', () => {
   it('a customer whose payment failed: the pause starts the hold, and paying brings the site back', async () => {
     const sqlite = open(...all);
     sqlite.exec("UPDATE hosted_sites SET billing = 'past_due', past_due_since = '2027-01-03T12:00:00.000Z', stripe_subscription_id = 'sub_1' WHERE site_key = '3d4u'");
-    await applyAction(d1(sqlite), '3d4u', 'pause', null, now);
-    const paused = (await readLedger(d1(sqlite))).get('3d4u')!;
+    await applyAction(d1(sqlite), '4u3d', 'pause', null, now);
+    const paused = (await readLedger(d1(sqlite))).get('4u3d')!;
     expect(paused).toMatchObject({ status: 'paused', pausedAt: now.toISOString() });
     expect(lapseOf(paused, now)).toMatchObject({ stage: 'held', holdLeft: LAPSE_HOLD_DAYS });
     // Paying afterwards puts the site back, because billing is what paused it.
@@ -175,19 +188,27 @@ describe('pausing by hand', () => {
     const sqlite = open(...all);
     sqlite.exec("INSERT INTO hosted_sites (site_key, status) VALUES ('t', 'trial')");
     await applyAction(d1(sqlite), 't', 'pause', null, now);
-    await applyAction(d1(sqlite), '3d4u', 'pause', null, now);
+    await applyAction(d1(sqlite), '4u3d', 'pause', null, now);
     const ledger = await readLedger(d1(sqlite));
     expect(ledger.get('t')).toMatchObject({ status: 'paused', pausedAt: null });
-    expect(ledger.get('3d4u')).toMatchObject({ status: 'paused', pausedAt: null });
+    expect(ledger.get('4u3d')).toMatchObject({ status: 'paused', pausedAt: null });
   });
 
   it('still works on a database from before migration 0065', async () => {
     const sqlite = open('0063_hosted_sites.sql');
     sqlite.exec("INSERT INTO hosted_sites (site_key, status) VALUES ('t', 'trial')");
     await applyAction(d1(sqlite), 't', 'pause', null, now);
-    await applyAction(d1(sqlite), '3d4u', 'pause', null, now);
+    await applyAction(d1(sqlite), '4u3d', 'pause', null, now);
     expect((await readLedger(d1(sqlite))).get('t')).toMatchObject({ status: 'paused' });
-    expect((await readLedger(d1(sqlite))).get('3d4u')).toMatchObject({ status: 'paused' });
+    expect((await readLedger(d1(sqlite))).get('4u3d')).toMatchObject({ status: 'paused' });
+  });
+
+  it('making a cancelled site live by hand clears the date its pause began, and keeps the cancellation on record', async () => {
+    const sqlite = open(...all);
+    sqlite.exec("UPDATE hosted_sites SET status = 'paused', billing = 'canceled', paused_at = '2027-01-01T12:00:00.000Z', stripe_subscription_id = 'sub_1' WHERE site_key = '3d4u'");
+    await applyAction(d1(sqlite), '4u3d', 'customer', null, now);
+    // No subscription is billed, so billing stays 'canceled'; the row must not claim to be paused since the cancellation.
+    expect((await readLedger(d1(sqlite))).get('4u3d')).toMatchObject({ status: 'customer', billing: 'canceled', pausedAt: null });
   });
 });
 
@@ -208,6 +229,17 @@ describe('what the board says about payment trouble', () => {
     const held = customer({ status: 'paused', billing: 'past_due', pastDueSince: iso('2027-01-10'), pausedAt: iso('2027-01-25') });
     expect(stageOf(held, now)).toMatchObject({ label: 'Paused for non-payment, nothing deleted', tone: 'alert', message: null, next: expect.stringContaining(`Held for ${LAPSE_HOLD_DAYS - 7} more days`) });
     expect(stageOf({ ...held, pausedAt: iso('2026-12-01') }, now).next).toContain('daily check takes the site down overnight');
+  });
+
+  it('a cancelled site says it was cancelled: no payment wording, and no clock to count', () => {
+    const cancelled = customer({ status: 'paused', billing: 'canceled', pausedAt: iso('2027-01-01') });
+    const stage = stageOf(cancelled, now);
+    expect(stage).toMatchObject({ label: 'Cancelled, nothing deleted', tone: 'quiet', message: null });
+    // Every billing-pause state carries the "only records it" caveat while no customer site has BILLING = "live".
+    expect(stage.next).toContain('This only records it');
+    expect(stage.next).not.toMatch(/payment|non-payment|held|taken down|grace/i);
+    // A year later it says exactly the same thing: there is no hold running out.
+    expect(stageOf({ ...cancelled, pausedAt: iso('2026-01-01') }, now)).toEqual(stage);
   });
 
   it('says nothing about payment for a paid-up customer, a trial or a customer billed by hand', () => {
@@ -245,13 +277,13 @@ describe('the ledger columns (migration 0065)', () => {
 
   it('starts every site with no subscription, and reads them back', async () => {
     const sqlite = run(['0063_hosted_sites.sql', '0065_billing.sql', '0066_billing_event_order.sql']);
-    const row = (await readLedger(d1(sqlite))).get('3d4u');
+    const row = (await readLedger(d1(sqlite))).get('4u3d');
     expect(row).toMatchObject({ billing: '', stripeCustomerId: '', stripeSubscriptionId: '', pastDueSince: null, pausedAt: null, billingEventAt: null, plan: 'shop', setupPaid: true });
   });
 
   it('still reads the ledger before the migration is applied', async () => {
     const sqlite = run(['0063_hosted_sites.sql']);
-    expect((await readLedger(d1(sqlite))).get('3d4u')).toMatchObject({ billing: '', stripeSubscriptionId: '', pausedAt: null, billingEventAt: null });
+    expect((await readLedger(d1(sqlite))).get('4u3d')).toMatchObject({ billing: '', stripeSubscriptionId: '', pausedAt: null, billingEventAt: null });
   });
 
   it('refuses a billing state it does not know, and lists an event once', () => {

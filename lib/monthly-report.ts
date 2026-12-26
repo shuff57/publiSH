@@ -1,10 +1,12 @@
 // A site's monthly report (marketing plan, Phase 0): last month in numbers, built from the site's own
 // database. Shown in its admin (Admin → Report) and sent, signed, to publiSH (app/api/publish/report), which
-// emails it to the client on the 1st with the operator's note. Aggregate numbers only: no names, no email
-// addresses, no messages, nothing about a visitor. Search Console numbers come later (Phase 1).
+// emails it to the client on the 1st with a short "This month" list from their to-do (lib/marketing-todo.ts).
+// Aggregate numbers only: no names, no email addresses, no messages, nothing about a visitor. Search Console
+// numbers come later (Phase 1).
 import { SOLD_STATUSES } from './guest-book';
 import { readSources, readViewsBetween } from './page-views';
 import { MONTH } from './signed-report';
+import { readTodo, type TodoSummary } from './marketing-todo-items';
 
 export interface MonthlyReport {
   /** "2027-01". */
@@ -23,6 +25,8 @@ export interface MonthlyReport {
   bookings: { count: number; seats: number };
   /** Guest Book reviews written this month, and review requests that went out. */
   reviews: { count: number; average: number | null; asked: number };
+  /** The client's to-do for the site's current month (ids, ticks, counts); absent from a site without it. */
+  todo?: TodoSummary;
 }
 
 /** The first day and the last day of a month ("2027-01" → "2027-01-01", "2027-01-31"). */
@@ -106,8 +110,11 @@ export function readReport(raw: unknown, month: string): MonthlyReport | null {
   if (!o.orders || !num(o.orders.count) || !num(o.orders.revenue) || !o.bookings || !num(o.bookings.count) || !num(o.bookings.seats)) return null;
   if (!o.reviews || !num(o.reviews.count) || !num(o.reviews.asked) || !(o.reviews.average === null || num(o.reviews.average))) return null;
   const list = <T,>(v: unknown, ok: (x: T) => boolean) => (Array.isArray(v) ? (v as T[]).slice(0, 20).filter(ok) : []);
-  // Only the known parts are kept: anything else the answer carried is dropped.
+  // Only the known parts are kept: anything else the answer carried is dropped. A to-do that doesn't read
+  // cleanly is dropped too (the numbers still count).
+  const todo = o.todo === undefined ? null : readTodo(o.todo);
   return {
+    ...(todo ? { todo } : {}),
     month,
     newContacts: o.newContacts,
     signups: o.signups,

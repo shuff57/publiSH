@@ -1,10 +1,11 @@
 // Which policy wording this site shows (wording: lib/privacy-kinds.ts). publiSH's own site always has
 // its own; any other site has, in this order:
-//   1. a lock the platform owner set (lib/sites.ts policyLock),
+//   1. a lock the platform owner set (lib/sites.ts policyLock, or the owner board's Lock button, which
+//      stores site_policy.locked_kind through the signed call in lib/policy-lock.ts),
 //   2. the pack its owner picked in Admin → Policies (site_policy.pinned = 1),
 //   3. the kind of its last published Home template,
 //   4. its lib/sites.ts businessKind.
-// Table site_policy (migrations 0057 and 0077).
+// Table site_policy (migrations 0057, 0077 and 0082).
 import { BUSINESS_KINDS, isBusinessKind, type BusinessKind } from './privacy-kinds';
 import { site } from './site';
 
@@ -21,6 +22,10 @@ export interface SitePolicy {
   templateKind: BusinessKind | null;
   /** The platform owner locked it to this pack; nobody can pick or follow until it is lifted. */
   lock: BusinessKind | null;
+  /** Where the lock is set: 'code' (lib/sites.ts, needs a deploy to lift) or 'owner' (the owner board's Lock button). */
+  lockBy: 'code' | 'owner' | null;
+  /** The wording the site has without the lock (its pick, its Home template or its starting kind). */
+  underlying: BusinessKind;
   by: PolicyChoice;
 }
 
@@ -33,7 +38,7 @@ function startingKind(): BusinessKind {
   return isBusinessKind(k) ? k : 'shops';
 }
 
-function lockedKind(): BusinessKind | null {
+function codeLock(): BusinessKind | null {
   const k = site().policyLock;
   return isBusinessKind(k) ? k : null;
 }
@@ -43,20 +48,25 @@ interface Row {
   changed_at: string;
   pinned: number;
   template_kind: string | null;
+  locked_kind: string | null;
 }
 
 async function readRow(db: D1Database): Promise<Row | null> {
   try {
-    return await db.prepare('SELECT kind, changed_at, pinned, template_kind FROM site_policy WHERE id = 1').first<Row>();
+    return await db.prepare('SELECT kind, changed_at, pinned, template_kind, locked_kind FROM site_policy WHERE id = 1').first<Row>();
   } catch {
-    // Before migration 0077 the table has only kind and changed_at.
-    const old = await db.prepare('SELECT kind, changed_at FROM site_policy WHERE id = 1').first<{ kind: string; changed_at: string }>();
-    return old && { ...old, pinned: 0, template_kind: null };
+    // Before migration 0082 there is no locked_kind; before 0077 the table has only kind and changed_at.
+    try {
+      const mid = await db.prepare('SELECT kind, changed_at, pinned, template_kind FROM site_policy WHERE id = 1').first<Omit<Row, 'locked_kind'>>();
+      return mid && { ...mid, locked_kind: null };
+    } catch {
+      const old = await db.prepare('SELECT kind, changed_at FROM site_policy WHERE id = 1').first<{ kind: string; changed_at: string }>();
+      return old && { ...old, pinned: 0, template_kind: null, locked_kind: null };
+    }
   }
 }
 
 export async function getSitePolicy(db: D1Database): Promise<SitePolicy> {
-  const lock = lockedKind();
   let row: Row | null = null;
   try {
     row = await readRow(db);
@@ -68,9 +78,14 @@ export async function getSitePolicy(db: D1Database): Promise<SitePolicy> {
   const templateKind = stored && isBusinessKind(stored.template_kind) ? stored.template_kind : null;
   const pinned = stored?.pinned === 1;
   const switchedAt = stored && stored.changed_at !== NEVER ? stored.changed_at : null;
-  if (lock) return { kind: lock, switchedAt, pinned, templateKind, lock, by: 'lock' };
-  if (stored) return { kind: stored.kind as BusinessKind, switchedAt, pinned, templateKind, lock: null, by: pinned ? 'pick' : 'template' };
-  return { kind: startingKind(), switchedAt: null, pinned: false, templateKind, lock: null, by: 'template' };
+  const underlying = stored ? (stored.kind as BusinessKind) : startingKind();
+  const fromCode = codeLock();
+  const fromOwner = stored && isBusinessKind(stored.locked_kind) ? stored.locked_kind : null;
+  const lock = fromCode ?? fromOwner;
+  const lockBy = fromCode ? 'code' : fromOwner ? 'owner' : null;
+  if (lock) return { kind: lock, switchedAt, pinned, templateKind, lock, lockBy, underlying, by: 'lock' };
+  if (stored) return { kind: underlying, switchedAt, pinned, templateKind, lock: null, lockBy: null, underlying, by: pinned ? 'pick' : 'template' };
+  return { kind: underlying, switchedAt: null, pinned: false, templateKind, lock: null, lockBy: null, underlying, by: 'template' };
 }
 
 /**
@@ -112,8 +127,8 @@ const LOCKED = 'Left Hand Dev chose this site’s policy wording. Ask them if yo
 export async function pickPolicyKind(db: D1Database, kind: unknown, now = new Date()): Promise<PickResult> {
   if (site().showcase) return { ok: false, error: 'This site’s policy is not picked.' };
   if (!isBusinessKind(kind)) return { ok: false, error: `Pick one of: ${BUSINESS_KINDS.join(', ')}.` };
-  if (lockedKind()) return { ok: false, error: LOCKED, locked: true };
   const current = await getSitePolicy(db);
+  if (current.lock) return { ok: false, error: LOCKED, locked: true };
   const changed = current.kind !== kind;
   // Same wording as now: only pin it. With no row yet the stored date is the placeholder NEVER, so the
   // policy keeps showing its words' own date.
@@ -132,8 +147,8 @@ export async function pickPolicyKind(db: D1Database, kind: unknown, now = new Da
 /** "Follow my template": the wording goes back to the last published Home template's kind (else the site's starting kind). */
 export async function followTemplate(db: D1Database, now = new Date()): Promise<PickResult> {
   if (site().showcase) return { ok: false, error: 'This site’s policy is not picked.' };
-  if (lockedKind()) return { ok: false, error: LOCKED, locked: true };
   const current = await getSitePolicy(db);
+  if (current.lock) return { ok: false, error: LOCKED, locked: true };
   if (!current.pinned) return { ok: true, changed: false };
   const kind = current.templateKind ?? startingKind();
   const changed = current.kind !== kind;
@@ -153,4 +168,38 @@ export async function previewKind(pack: unknown): Promise<BusinessKind | null> {
   const { auth } = await import('@/lib/auth/config');
   const session = await auth();
   return session?.user?.role === 'admin' ? pack : null;
+}
+
+export type LockResult = { ok: true; changed: boolean } | { ok: false; error: string };
+
+/**
+ * The platform owner locks the site's wording to one pack (kind), or lifts the lock (null). Reached only
+ * through the signed call (app/api/publish/policy-lock). The pick and the Home template are left as they were,
+ * so lifting the lock goes back to them. The date the policy shows moves when the wording shown really changes.
+ * A lock in lib/sites.ts (policyLock) is not touched here: it needs a deploy.
+ */
+export async function setPolicyLock(db: D1Database, kind: unknown, now = new Date()): Promise<LockResult> {
+  if (site().showcase) return { ok: false, error: 'This site’s policy cannot be locked.' };
+  if (kind !== null && !isBusinessKind(kind)) return { ok: false, error: `Lock to one of: ${BUSINESS_KINDS.join(', ')}.` };
+  const current = await getSitePolicy(db);
+  if (current.lockBy === 'code') return { ok: false, error: 'This site’s lock is set in its code (lib/sites.ts policyLock) and is lifted by a deploy.' };
+  if (kind === null) {
+    if (!current.lock) return { ok: true, changed: false };
+    const changed = current.underlying !== current.lock;
+    await db
+      .prepare('UPDATE site_policy SET locked_kind = NULL, changed_at = CASE WHEN ? THEN ? ELSE changed_at END WHERE id = 1')
+      .bind(changed ? 1 : 0, now.toISOString())
+      .run();
+    return { ok: true, changed };
+  }
+  const changed = current.kind !== kind;
+  await db
+    .prepare(
+      `INSERT INTO site_policy (id, kind, changed_at, locked_kind) VALUES (1, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET locked_kind = excluded.locked_kind,
+         changed_at = CASE WHEN ? THEN ? ELSE site_policy.changed_at END`
+    )
+    .bind(current.underlying, changed ? now.toISOString() : NEVER, kind, changed ? 1 : 0, now.toISOString())
+    .run();
+  return { ok: true, changed };
 }

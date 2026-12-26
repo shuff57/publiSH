@@ -4,9 +4,23 @@
   max-width: 680px;
 }
 
+/* The arrow eyebrow back link, as on the cart and checkout. */
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 4px;
+  font: 500 max(var(--read-min), 10.5px) var(--font-ui);
+  letter-spacing: min(var(--track-max), 0.2em);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.back:hover { color: var(--accent-hover); }
+
 .label {
-  font-size: 11px;
-  letter-spacing: 0.18em;
+  font-size: max(var(--read-min), 11px);
+  letter-spacing: min(var(--track-max), 0.18em);
   text-transform: uppercase;
   color: var(--text-muted);
   margin: 0 0 12px;
@@ -50,8 +64,8 @@
 .step::before {
   content: '';
   position: absolute;
-  left: 6px;
-  top: 26px;
+  left: 8px;
+  top: 28px;
   bottom: -10px;
   width: 2px;
   background: var(--border);
@@ -59,9 +73,10 @@
 .step:last-child::before { display: none; }
 
 .dot {
+  position: relative;
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   border: 2px solid var(--border);
   background: var(--bg);
@@ -75,8 +90,20 @@
 
 .step[data-state='done'] .dot,
 .step[data-state='current'] .dot {
-  border-color: #16a34a;
-  background: #16a34a;
+  border-color: var(--accent, #16a34a);
+  background: var(--accent, #16a34a);
+}
+/* A finished step carries a check mark, so progress does not rest on colour alone. */
+.step[data-state='done'] .dot::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .step[data-state='current'] .stepLabel {
@@ -163,3 +190,10 @@
   display: flex;
   gap: 12px;
 }
+
+/* The long how-updates-work text waits behind one line. */
+.how { margin: 0 0 20px; }
+.how summary { cursor: pointer; font-size: 13px; color: var(--text-muted); }
+.how summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.how p { margin-top: 8px; }
+.note { color: var(--text-muted); font-size: max(var(--read-min), 12px); }

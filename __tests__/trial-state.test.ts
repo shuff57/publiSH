@@ -50,7 +50,7 @@ describe('the answer publiSH gives', () => {
     sqlite.exec("UPDATE hosted_sites SET status = 'taken_down' WHERE site_key = 'testdiner'");
     expect(await ask('testcandles')).toEqual({ state: 'paused', stage: 'trial' });
     expect(await ask('testdiner')).toEqual({ state: 'down', stage: 'trial' });
-    expect(await ask('3d4u')).toEqual({ state: 'open', stage: 'live' });
+    expect(await ask('4u3d')).toEqual({ state: 'open', stage: 'live' });
     const res = await route.GET(new Request('https://publish.lefthanddev.com/api/publish/trial-status?site=testcandles'));
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
     // Nothing else: no names, dates or prices.
@@ -70,7 +70,7 @@ describe('the answer publiSH gives', () => {
     expect(showcaseGate(new Request('https://publish.lefthanddev.com/api/publish/trial-status', { method: 'POST' }))!.status).toBe(405);
   });
   it('a hosted site does not answer', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await route.GET(new Request('https://x.example/api/publish/trial-status?site=testcandles'))).status).toBe(404);
   });
 });

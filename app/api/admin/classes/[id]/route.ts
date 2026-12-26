@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
 import { fail, guardWrite, idParam, ok, readJson } from '@/lib/admin-api';
 import { hasStripeKeys } from '@/lib/stripe';
@@ -17,7 +18,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   const json = await readJson(req);
   if (!json.ok) return json.res;
   const r = await saveClass(getD1(), json.body as ClassInput, { id, isImage: classImage, canPayOnline: hasStripeKeys() });
-  if (!r.ok) return fail(r.error);
+  if (!r.ok) return NextResponse.json({ success: false, error: r.error, field: r.field }, { status: 400 });
   await classesPolicy(getD1(), true);
   return ok(r);
 }
@@ -36,7 +37,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     )
     .bind(id)
     .first();
-  if (busy) return fail('People are booked on dates still to come. Cancel those dates first; that tells them.');
+  if (busy) return fail('People are booked on days still to come. Cancel those days first. We will email the people for you.');
   if (!(await archiveClass(db, id))) return fail('Not found', 404);
   await classesPolicy(db, true);
   return ok({ archived: true });

@@ -1,6 +1,9 @@
 import { flashQuery } from '@/lib/billing-flash';
 import { applyBillingPatch } from '@/lib/billing-store';
-import { StripeError, isStripeLink, createCardLink, createSetupInvoice, createSubscriptionLink, ensureCustomer, parseDollars, stripeMode, type StripeOpts } from '@/lib/billing-stripe';
+import { StripeError, isStripeLink, createCardLink, createSetupInvoice, createSubscriptionLink, ensureAddonProduct, ensureCustomer, parseDollars, stripeMode, type StripeOpts } from '@/lib/billing-stripe';
+import { BILLED_ADDONS, tickedAddons } from '@/lib/billing-addons';
+import { clientOf } from '@/lib/marketing';
+import { ADD_ON_READY } from '@/lib/hosting-plans';
 import { getD1 } from '@/lib/db';
 import { HOSTING_NAME, type HostingPlan, type Interval } from '@/lib/hosting-plans';
 import { TERMS_URL, termsPublic } from '@/lib/hosting-terms';
@@ -8,8 +11,10 @@ import { currentOwner, ownerEnv, ownerSecret, sameOrigin } from '@/lib/publish-o
 import { boardRows } from '@/lib/publish-owner-sites';
 import { cleanEmail } from '@/lib/owner-input';
 import { site } from '@/lib/site';
-import { SITES, type SiteKey } from '@/lib/sites';
+import { resolveSiteKey, SITES, type SiteKey } from '@/lib/sites';
 import { blankSite, readLedgerStrict } from '@/lib/trials';
+import { publishLoginEnv } from '@/lib/publish-login';
+import { siteContactScope } from '@/lib/publish-login-sites';
 
 // The billing buttons on publiSH's own /admin (showcase Worker only): form POST { site, action, ... }.
 // Owner session only (lib/publish-owner.ts). Each action asks the OWNER's Stripe account (key
@@ -30,11 +35,12 @@ export async function POST(req: Request) {
   if (!owner) return back(origin, '?error=signed_out');
 
   const form = await req.formData().catch(() => null);
-  const key = String(form?.get('site') ?? '');
+  const key = resolveSiteKey(String(form?.get('site') ?? ''));
   const action = String(form?.get('action') ?? '') as Action;
   const known = form && ACTIONS.includes(action) ? await boardRows(getD1()).then((rows) => rows.some((r) => r.key === key), () => false) : false;
   if (!form || !known) return back(origin, '?error=billing_failed');
   const at = `#site-${encodeURIComponent(key)}`;
+  if (siteContactScope(publishLoginEnv()).active) return back(origin, `?error=billing_scoped&site=${encodeURIComponent(key)}${at}`);
 
   const secret = (process.env as Record<string, string | undefined>).PUBLISH_STRIPE_SECRET_KEY;
   if (!stripeMode(secret)) return back(origin, `?error=billing_off${at}`);
@@ -64,19 +70,28 @@ export async function POST(req: Request) {
     const interval = String(form.get('interval') ?? 'month') as Interval;
     if (action === 'subscribe_link' && (!(plan in HOSTING_NAME) || (interval !== 'month' && interval !== 'year'))) return back(origin, `?error=billing_failed${at}`);
     if (action === 'card_link' && !row.stripeCustomerId) return back(origin, `?error=billing_nocustomer${at}`);
+    // One live subscription per site: a second link would start a second one, billing hosting (and add-ons) twice.
+    if (action === 'subscribe_link' && row.stripeSubscriptionId && (row.billing === 'active' || row.billing === 'past_due')) return back(origin, `?error=billing_live${at}`);
 
     const customerId = await ensureCustomer(stripe, { siteKey: key, name, email, existingId: row.stripeCustomerId });
     // Keep the customer straight away: later events find the site by it, and a retry won't make a second one.
     if (customerId !== row.stripeCustomerId) await applyBillingPatch(db, key, { stripeCustomerId: customerId });
 
     const returnUrl = `${origin}/pricing`;
+    // The ready monthly add-ons ticked on the Marketing tab go on the subscription link too, so they bill from the first
+    // invoice with the hosting (owner, 2026-12-12); until then, during the trial, they're free.
+    let addOns: (typeof BILLED_ADDONS)[number][] = [];
+    if (action === 'subscribe_link') {
+      addOns = tickedAddons(await clientOf(db, key)).filter((a) => ADD_ON_READY[a] && BILLED_ADDONS.includes(a));
+      for (const a of addOns) await ensureAddonProduct(stripe, a);
+    }
     // The hosting terms are linked from the invoice and the Checkout page only once that page is public.
     const termsUrl = termsPublic(ownerEnv()) ? TERMS_URL : undefined;
     const made =
       action === 'setup_invoice'
         ? await createSetupInvoice(stripe, { customerId, siteKey: key, siteName: name, amountCents, termsUrl })
         : action === 'subscribe_link'
-          ? await createSubscriptionLink(stripe, { customerId, siteKey: key, siteName: name, plan, interval, returnUrl, termsUrl })
+          ? await createSubscriptionLink(stripe, { customerId, siteKey: key, siteName: name, plan, interval, returnUrl, termsUrl, addOns })
           : await createCardLink(stripe, { customerId, returnUrl });
 
     // The link goes back in the address of the owner's own, never-cached admin page, once, to copy.

@@ -1,7 +1,7 @@
 // The page editor saves through a store (components/builder/editor-store.ts). The admin's store must
-// call the page API exactly as the editor did before it had one.
+// carry each confirmed page revision into the next write.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiStore } from '@/components/builder/editor-store';
+import { apiStore, EditConflictError } from '@/components/builder/editor-store';
 
 const doc = { version: 1, sections: [] };
 const ok = (data?: unknown) => new Response(JSON.stringify({ success: true, data }), { status: 200 });
@@ -15,7 +15,9 @@ describe('apiStore', () => {
       calls.push([init.method ?? 'GET', url, init.body ? JSON.parse(String(init.body)) : undefined]);
       if (url.endsWith('/schedule') && init.method === 'PUT') return ok({ scheduledAt: '2027-01-01T09:00:00.000Z' });
       if (url.includes('/versions/')) return ok(doc);
-      if (init.method === 'POST') return ok({ versions: [{ id: 1 }] });
+      if (init.method === 'POST') return ok({ versions: [{ id: 1 }], revision: 'published' });
+      if (init.method === 'PUT') return ok({ revision: 'saved' });
+      if (init.method === 'DELETE' && !url.endsWith('/schedule')) return ok({ revision: 'discarded' });
       return ok();
     }));
     const s = apiStore('/api/admin/pages/home');
@@ -33,8 +35,22 @@ describe('apiStore', () => {
       'DELETE /api/admin/pages/home',
       'GET /api/admin/pages/home/versions/7',
     ]);
-    expect(calls[0][2]).toEqual({ doc });
+    expect(calls[0][2]).toEqual({ doc, revision: null });
+    expect(calls[1][2]).toEqual({ doc, revision: 'saved' });
+    expect(calls[4][2]).toEqual({ revision: 'published' });
     expect(calls[2][2]).toEqual({ doc, at: '2027-01-01T09:00:00.000Z' });
+  });
+
+  it('keeps the old revision after a conflict so a retry cannot overwrite newer edits', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ success: false, error: 'This page changed.' }), { status: 409 });
+    }));
+    const s = apiStore('/x', 'first');
+    await expect(s.saveDraft(doc)).rejects.toBeInstanceOf(EditConflictError);
+    await expect(s.saveDraft(doc)).rejects.toBeInstanceOf(EditConflictError);
+    expect(sent).toEqual([{ doc, revision: 'first' }, { doc, revision: 'first' }]);
   });
 
   it('passes the API’s own error message on', async () => {

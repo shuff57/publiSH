@@ -5,7 +5,7 @@
 // choices the page editor offers (lib/site-theme.ts, lib/builder/layout.ts). Nothing is saved anywhere
 // but this browser tab (sessionStorage), and Reset puts it all back. The page is first drawn with its
 // own design and look on the server; saved choices are applied after it has loaded.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { ArrowCounterClockwise, SlidersHorizontal, X } from '@phosphor-icons/react';
 import PageView from '@/components/site-sections/render';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
@@ -16,6 +16,7 @@ import type { PageDoc, Section } from '@/lib/builder/types';
 import type { ShopData } from '@/lib/site-pages';
 import { PAIRINGS, PALETTES, SHAPES, paletteOf, themeCss, validateTheme, type SiteTheme } from '@/lib/site-theme';
 import styles from './TryIt.module.css';
+import { TRY_FRAME, isTryFrameMessage, type TryFrameState } from './try-frame';
 
 /** A template's colours, fonts and buttons, offered in the switcher bar. */
 export interface TemplateLook {
@@ -44,10 +45,58 @@ interface Props {
   shop: ShopData;
   title: string;
   ctx?: PageCtx;
-  /** For card pictures: no Try it button. */
-  hideButton?: boolean;
+  /** Inside publiSH's template viewer (/demo/<key>?in=viewer): the viewer's bar has the button (try-frame.ts). */
+  framed?: boolean;
   /** publiSH's pages: layout buttons beside Try it, and these templates' looks in the panel. */
   looks?: TemplateLook[];
+}
+
+/** The button is never drawn over the page: publiSH's own pages put it in their header (TryItHeaderButton, in
+ *  PublishChrome) and a template demo in its bar (TryItBarButton, in DemoSite); the button and the panel share
+ *  whether it is open through this. Inside the template viewer the button is in the viewer's bar, another document,
+ *  so there the panel hears when to open and close by message (try-frame.ts). */
+interface Shared {
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+}
+const TryCtx = createContext<Shared | null>(null);
+
+export function TryItProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <TryCtx.Provider value={{ open, setOpen }}>{children}</TryCtx.Provider>;
+}
+
+/** The button in publiSH's header (UX council, 2026-12-20): it stays in view with the header and covers nothing.
+ *  Under 1100px it shows its icon and the short word "Try" (PublishChrome.module.css); "Try other looks" stays its
+ *  name (the short word is hidden from screen readers, the full words only from sight) and its tooltip. */
+export function TryItHeaderButton({ className, labelClassName, shortClassName }: { className?: string; labelClassName?: string; shortClassName?: string }) {
+  const shared = useContext(TryCtx);
+  if (!shared) return null;
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-expanded={shared.open}
+      aria-controls="try-panel"
+      title="Try other looks"
+      onClick={() => shared.setOpen((o) => !o)}
+      data-try-fab=""
+    >
+      <SlidersHorizontal size={18} aria-hidden="true" /> <span className={shortClassName} aria-hidden="true">Try</span><span className={labelClassName}>Try other looks</span>
+    </button>
+  );
+}
+
+/** A template demo's button, in the bar above the sample site (DemoSite; UX council follow-up, 2026-12-20). The
+ *  same words it had in the corner, "Try it", which the Templates page tells visitors to press. */
+export function TryItBarButton({ className }: { className?: string }) {
+  const shared = useContext(TryCtx);
+  if (!shared) return null;
+  return (
+    <button type="button" className={className} aria-expanded={shared.open} aria-controls="try-panel" onClick={() => shared.setOpen((o) => !o)} data-try-fab="">
+      <SlidersHorizontal size={16} aria-hidden="true" /> Try it
+    </button>
+  );
 }
 
 const read = (k: string): unknown => {
@@ -77,16 +126,40 @@ function cleanLayout(sec: Section, raw: unknown): Record<string, string> {
   return out;
 }
 
-export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, title, ctx, hideButton, looks }: Props) {
+export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, title, ctx, framed, looks }: Props) {
   const [designId, setDesignId] = useState(designs[0].id);
   const [theme, setTheme] = useState<SiteTheme>(baseTheme);
   const [layouts, setLayouts] = useState<Layouts>({});
-  const [open, setOpen] = useState(false);
+  const shared = useContext(TryCtx);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = shared ? shared.open : ownOpen;
+  const setOpen = shared ? shared.setOpen : setOwnOpen;
   const [selId, setSelId] = useState<string | null>(null);
   // False until saved choices are read, so the defaults never overwrite them.
   const [ready, setReady] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Back to the button that opened it: the header's or the bar's (found by its mark, as it lives in PublishChrome or
+  // DemoSite), or, in the template viewer, the viewer's own, which this document cannot reach, so it is asked to.
+  const focusButton = useCallback(() => {
+    if (framed) window.parent.postMessage({ type: TRY_FRAME, open: false, focus: true } satisfies TryFrameState, location.origin);
+    else document.querySelector<HTMLElement>('[data-try-fab]')?.focus();
+  }, [framed]);
+
+  // In the template viewer: open and close when its bar's button says so (from the viewer, on this origin only), and
+  // tell it whether the panel is open, first once loaded (so a press made before then is sent again), then on each change.
+  useEffect(() => {
+    if (!framed || window.parent === window) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== window.parent || e.origin !== location.origin || !isTryFrameMessage(e.data)) return;
+      setOpen(e.data.open);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [framed, setOpen]);
+  useEffect(() => {
+    if (!framed || window.parent === window) return;
+    window.parent.postMessage({ type: TRY_FRAME, open } satisfies TryFrameState, location.origin);
+  }, [framed, open]);
 
   const design = designs.find((d) => d.id === designId) ?? designs[0];
 
@@ -138,12 +211,12 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
-        buttonRef.current?.focus();
+        focusButton();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, setOpen, focusButton]);
 
   const pick = (id: string) => {
     setSelId(id);
@@ -176,36 +249,13 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
         )}
       />
 
-      {!hideButton && (
-        <div className={styles.dock}>
-          {/* publiSH's pages: the page's layouts, one click each, beside Try it. */}
-          {looks && designs.length > 1 && (
-            <div className={styles.layouts} role="group" aria-label="Page layout">
-              {designs.map((d) => (
-                <button key={d.id} type="button" aria-pressed={d.id === designId} onClick={() => { setDesignId(d.id); setSelId(null); }}>
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <button
-            ref={buttonRef}
-            type="button"
-            className={styles.fab}
-            aria-expanded={open}
-            aria-controls="try-panel"
-            onClick={() => setOpen((o) => !o)}
-            data-try-fab=""
-          >
-            <SlidersHorizontal size={18} aria-hidden="true" /> Try it
-          </button>
-        </div>
-      )}
-
+      {/* No button here: the page's designs, colours, fonts and layouts are all in this panel, opened from a bar
+          that covers nothing (UX council, 2026-12-20): publiSH's header (TryItHeaderButton), a demo's bar
+          (TryItBarButton) or the template viewer's bar (Viewer.tsx). */}
       <aside id="try-panel" ref={panelRef} className={styles.panel} hidden={!open} aria-labelledby="try-title" tabIndex={-1}>
         <div className={styles.head}>
           <h2 id="try-title" className={styles.title}>Try it</h2>
-          <button type="button" className={styles.icon} onClick={() => { setOpen(false); buttonRef.current?.focus(); }} aria-label="Close">
+          <button type="button" className={styles.icon} onClick={() => { setOpen(false); focusButton(); }} aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -244,7 +294,7 @@ export default function TryIt({ pageKey, themeKey, designs, baseTheme, shop, tit
         )}
 
         <fieldset className={styles.group}>
-          <legend className={styles.legend}>Colours</legend>
+          <legend className={styles.legend}>Colors</legend>
           <div className={styles.swatches}>
             {PALETTES.map((p) => (
               <button

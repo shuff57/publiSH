@@ -1,20 +1,38 @@
-import { hasOrderPolicies } from '@/lib/legal';
+import { productGroup } from '@/lib/shop-words';
+import { hasOrderPolicies, hasShop, LEGAL } from '@/lib/legal';
+import { launchPaymentProblems, paymentRequestMode } from '@/lib/payment-setup';
+import { PaymentRequestProvider } from '@/components/admin-ui/PaymentSetupRequest';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
+import { recoveryKey } from '@/lib/product-recovery';
 import { auth } from '@/lib/auth/config';
+import { listPageStatus } from '@/lib/builder/store';
 import { getD1 } from '@/lib/db';
 import { countUnshipped } from '@/lib/admin-orders';
-import { countUnread } from '@/lib/contacts';
+import { countToAnswer } from '@/lib/contact-replies';
+import { Eye } from '@phosphor-icons/react/dist/ssr';
+import SeeOnSite from '@/components/admin-ui/SeeOnSite';
+import ShopStatusLink from '@/components/admin-ui/ShopStatusLink';
 import { getShopStatus } from '@/lib/go-live';
+import { MenuDraftProvider } from '@/components/admin-ui/MenuDraft';
+import { ProductDraftProvider } from '@/components/admin-ui/NewProductDraft';
 import AdminMobileMenu from '@/components/AdminMobileMenu';
-import SignOutButton from '@/components/SignOutButton';
-import AdminTabs from '@/components/AdminTabs';
-import WhatsNewDot from '@/components/WhatsNewDot';
+import AdminTabs, { AdminNav, type AdminPlace } from '@/components/AdminTabs';
+import AdminSearch from '@/components/admin-ui/AdminSearch';
+import { adminSearchItems } from '@/lib/admin-search-items';
+import { connectConfig } from '@/lib/stripe-connect';
+import { EDIT_SITE } from '@/lib/admin-home';
+import type { NavItem } from '@/components/AdminMobileMenu';
 import Wordmark from '@/components/showcase/Wordmark';
 import { ADMIN_THEME, themeCss } from '@/lib/site-theme';
 import styles from './admin-layout.module.css';
 import { site } from '@/lib/site';
-import { isOpenPreview } from '@/lib/preview';
+import { isOpenPreview, isTrial } from '@/lib/preview';
+import { canAskToOpen, openRequestMode } from '@/lib/open-site';
+import { syncPiecesSoon } from '@/lib/credits-site';
+import { shopDomainAvailable } from '@/lib/shop-domain-client';
+import { isDropStore } from '@/lib/storefront';
 
 export const metadata = { title: 'Admin' };
 // One admin look for every site on the platform (decided 2026-12-06): publiSH's own, Left Hand Dev's
@@ -28,30 +46,15 @@ export const viewport = {
   colorScheme: 'light dark' as const,
 };
 
-const NAV: { href: string; label: string; badge?: number; badgeLabel?: string }[] = [
-  { href: '/admin/pieces', label: 'Pieces' },
-  { href: '/admin/menus', label: 'Menus' },
-  { href: '/admin/orders', label: 'Orders' },
-  { href: '/admin/contacts', label: 'Contacts' },
-  { href: '/admin/custom', label: 'Custom' },
-  { href: '/admin/reviews', label: 'Reviews' },
-  { href: '/admin/pages', label: 'Pages' },
-  { href: '/admin/settings', label: 'Settings' },
-  { href: '/admin/policies', label: 'Policies' },
-  { href: '/admin/privacy-requests', label: 'Privacy' },
-  { href: '/admin/help', label: 'Help' },
-  { href: '/admin/whats-new', label: 'What’s new' },
-  { href: '/', label: 'View shop' },
-];
-
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // publiSH's own site has no shop admin: /admin there is the platform owner's page, which checks its
   // own session (app/(admin)/admin/page.tsx, lib/publish-owner.ts). Auth.js is never asked.
   if (site().showcase) return <>{children}</>;
   const session = await auth();
   if (!session || session.user?.role !== 'admin') {
-    redirect('/login?callbackUrl=/admin/pieces');
+    redirect('/login?callbackUrl=/admin');
   }
+  syncPiecesSoon(getD1());
 
   // Badge on Orders = paid orders not shipped yet. A failure here (for example a DB hiccup) must not
   // take the whole admin shell down, so it just shows no badge.
@@ -61,70 +64,117 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   } catch (err) {
     console.error('[admin-layout] unshipped count failed', err);
   }
-  // Badge on Contacts = contact-form messages not opened yet. Same rule: a failure shows no badge.
-  let unread = 0;
+  // Badge on Messages = people waiting for an answer; opening a message is not answering it. Same rule: a failure shows
+  // no badge.
+  let toAnswer = 0;
   try {
-    unread = await countUnread(getD1());
+    toAnswer = await countToAnswer(getD1());
   } catch (err) {
-    console.error('[admin-layout] unread count failed', err);
+    console.error('[admin-layout] to-answer count failed', err);
   }
+  const pageDrafts = await listPageStatus(getD1()).then(rows => Array.from(rows.values()).filter(row => row.hasDraft).length).catch(() => 0);
   const { live } = await getShopStatus(getD1());
   const s = site();
   // Its still wordmark if it has one (a logo may be animated), else its logo, else its name.
   const mark = s.wordmark ?? s.logo;
-  // A new site's preview starts with Get started (the client's checklist and questions).
-  // Discounts only where buyers check out (a site that takes orders by message has no checkout).
-  const shopNav = hasOrderPolicies() ? [...NAV.slice(0, 3), { href: '/admin/discounts', label: 'Discounts' }, ...NAV.slice(3)] : NAV;
-  const at = shopNav.findIndex((n) => n.href === '/admin/contacts') + 1;
-  const base = site().classes ? [...shopNav.slice(0, at), { href: '/admin/classes', label: 'Classes' }, ...shopNav.slice(at)] : shopNav;
-  const nav = isOpenPreview() ? [{ href: '/admin/get-started', label: 'Get started' }, ...base] : base;
-  const navFull = nav.map((n) =>
-    n.href === '/admin/orders'
-      ? { ...n, badge: unshipped, badgeLabel: `${unshipped} unshipped` }
-      : n.href === '/admin/contacts'
-        ? { ...n, badge: unread, badgeLabel: `${unread} unread` }
-        : n
-  );
+  const shop = hasShop(s);
+  const preview = isTrial() ? 'Trial' : isOpenPreview() ? 'Preview' : undefined;
+  const openAsked = canAskToOpen() && (await openRequestMode(getD1()).catch(() => 'direct')) === 'sent';
+  const paymentsNeeded = shop && !live && (await launchPaymentProblems()).length > 0;
+  const requested = paymentsNeeded && (await paymentRequestMode(getD1()).catch(() => 'manual')) === 'sent';
+  let recovery = null;
+  try {
+    const env = getCloudflareContext().env as { AUTH_SECRET?: string };
+    recovery = await recoveryKey(env.AUTH_SECRET || process.env.AUTH_SECRET || '', s.key, session.user.id, session.user.email ?? '');
+  } catch {
+    // Without recovery the in-memory copy still works for this tab.
+  }
+  const menuIds = shop && recovery ? await getD1().prepare('SELECT id FROM menus').all<{ id: number }>()
+    .then(rows => rows.results.map(row => row.id)).catch(() => null) : null;
+  // The everyday places come first and by their own names; everything else is one press further, under More.
+  // A site whose orders come by message (hasOrderPolicies) has no order list to look after, so no Orders place.
+  const takesOrders = hasOrderPolicies() || unshipped > 0;
+  const messages = { href: '/admin/contacts', label: 'Messages', badge: toAnswer, badgeLabel: `${toAnswer} to answer` };
+  const orders = { href: '/admin/orders', label: 'Orders', badge: unshipped, badgeLabel: `${unshipped} to pack` };
+  const places: AdminPlace[] = [
+    { href: '/admin', label: 'Home' },
+    { href: EDIT_SITE, label: 'Edit my site', short: 'Edit site', unpublished: pageDrafts },
+    messages,
+    ...(s.classes ? [{ href: '/admin/classes', label: 'Classes' }] : []),
+    ...(shop ? [{ href: '/admin/pieces', label: 'Products' }] : []),
+    ...(shop && takesOrders ? [orders] : []),
+  ];
+  const domain = shopDomainAvailable();
+  const nav: NavItem[] = [
+    ...places.map(({ href, label, badge, badgeLabel }) => ({ href, label, badge, badgeLabel })),
+    { href: '/admin/pages?view=facts', label: 'Phone, address and hours' },
+    { label: 'More', children: [
+      { href: '/admin/pages', label: 'All pages' },
+      { href: '/admin/pages?view=tools', label: 'Site tools' },
+      ...(shop ? [{ href: '/admin/menus', label: productGroup(s).plural }] : []),
+      ...(isDropStore(s) ? [{ href: '/admin/restock', label: 'Waiting for restock' }] : []),
+      ...(shop && hasOrderPolicies() ? [{ href: '/admin/discounts', label: 'Discounts' }] : []),
+      // Its order list still holds the reminder switch and gift cards.
+      ...(shop && !takesOrders ? [{ href: '/admin/orders', label: 'Orders' }] : []),
+      { href: '/admin/custom', label: 'Special requests' },
+      { href: '/admin/email', label: 'Email newsletters' },
+      { href: '/admin/reviews', label: 'Reviews' },
+      { href: '/admin/report', label: 'Monthly report' },
+    ] },
+    { label: 'Settings', children: [
+      { href: '/admin/settings', label: 'Site settings' },
+      ...(domain ? [{ href: '/admin/domain', label: 'Domain' }] : []),
+      { href: '/admin/policies', label: 'Policies' },
+      { href: '/admin/privacy-requests', label: 'Privacy requests' },
+    ] },
+    { label: 'Help', children: [
+      { href: '/admin/get-started', label: 'Get started' },
+      { href: '/admin/help', label: 'Help' },
+      { href: '/admin/whats-new', label: 'What’s new' },
+    ] },
+    { href: '/', label: 'See my site' },
+  ];
+
+  // "Find anything" is built from the menu above. It also opens the owner's own pages; a failed read only leaves them out.
+  const ownPages = await Promise.resolve()
+    .then(() => getD1().prepare('SELECT key, title FROM site_pages WHERE slug IS NOT NULL ORDER BY created_at, key').all<{ key: string; title: string | null }>())
+    .then(rows => (rows.results ?? []).map(r => ({ key: r.key, title: r.title ?? '' })))
+    .catch(() => []);
+  const searchItems = adminSearchItems(s, nav, { connect: connectConfig() !== null, askToOpen: canAskToOpen(), ownPages });
 
   return (
+    <ProductDraftProvider key={recovery ? session.user.id : undefined} recovery={recovery} shop={shop}>
+    <MenuDraftProvider ids={menuIds}>
+    <PaymentRequestProvider siteName={s.name} siteUrl={LEGAL.siteUrl} requested={requested}>
     <div className={styles.shell}>
       {/* Built only from the fixed palette, font and shape lists (lib/site-theme.ts). */}
       <style dangerouslySetInnerHTML={{ __html: themeCss(ADMIN_THEME, `.${styles.shell}`) }} />
-      {/* How many links the top menu holds: a longer menu switches to the menu button on wider screens
-          (admin-layout.module.css), so the page never scrolls sideways. */}
-      <header className={styles.header} data-nav={Math.min(15, Math.max(12, navFull.length))}>
-        <div className={styles.brandRow}>
-          <AdminMobileMenu nav={navFull} />
-          <Link href="/admin" className={styles.brand} aria-label={`${s.name} admin, on publiSH`}>
-            <Wordmark className={styles.wordmark} />
-            <span className={styles.brandSep} aria-hidden="true" />
-            {mark ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the site's own small wordmark or logo
-              <img src={mark.src} alt="" width={mark.width} height={mark.height} className={styles.siteLogo} data-recolor={mark.recolor || undefined} />
-            ) : (
-              <span className={styles.siteName}>{s.name}</span>
-            )}
-          </Link>
-          <Link href="/admin/settings" className={styles.livePill} data-live={live} title="Go Live switch in Settings">
-            <i aria-hidden="true" />
-            {live ? 'Live' : 'Offline'}
-          </Link>
-          <nav className={styles.nav}>
-            {navFull.map(({ href, label, badge, badgeLabel }) => (
-              <Link key={href} href={href} className={styles.navLink}>
-                {label}
-                {badge ? <span className={styles.navBadge} aria-label={badgeLabel}>{badge}</span> : null}
-                {href === '/admin/whats-new' && <WhatsNewDot className={styles.newDot} />}
-              </Link>
-            ))}
-          </nav>
+      <header className={styles.header}>
+        <Link href="/admin" className={styles.brand} aria-label={`${s.name} admin, on publiSH`}>
+          <Wordmark className={styles.wordmark} />
+          <span className={styles.brandSep} aria-hidden="true" />
+          {mark ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the site's own small wordmark or logo
+            <img src={mark.src} alt="" width={mark.width} height={mark.height} className={styles.siteLogo} data-recolor={mark.recolor || undefined} />
+          ) : (
+            <span className={styles.siteName}>{s.name}</span>
+          )}
+        </Link>
+        <AdminNav places={places} />
+        <div className={styles.actions}>
+          <AdminSearch items={searchItems} />
+          <SeeOnSite href="/" to="where you were" className={styles.seeSite}><Eye size={18} weight="bold" aria-hidden="true" /> See my site</SeeOnSite>
+          <AdminMobileMenu nav={nav} />
         </div>
-
-        <SignOutButton className={styles.signOut} />
       </header>
+      {/* In a row of its own, so nothing in the bar above moves when a site opens. */}
+      <ShopStatusLink key={paymentsNeeded ? 'pending' : 'ready'} live={live} preview={preview} openAsked={openAsked} shop={shop} paymentsNeeded={paymentsNeeded} />
 
       <div className={styles.main}>{children}</div>
-      <AdminTabs unshipped={unshipped} />
+      <AdminTabs places={places} />
     </div>
+    </PaymentRequestProvider>
+    </MenuDraftProvider>
+    </ProductDraftProvider>
   );
 }

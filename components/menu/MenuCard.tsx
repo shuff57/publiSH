@@ -1,8 +1,9 @@
-import Link from 'next/link';
+import Link from '@/components/SiteLink';
 import Photo from '@/components/Photo';
 import { stockShort } from '@/lib/catalog-format';
 import type { MenuView } from '@/lib/catalog-types';
 import { menuPrice } from '@/lib/format';
+import Price from '@/components/Price';
 import Stars from '@/components/Stars';
 import styles from './MenuCard.module.css';
 import { site } from '@/lib/site';
@@ -66,7 +67,7 @@ export default function MenuCard({
                   <Line href={sample ? null : `/piece/${piece.slug}`} className={styles.line}>
                     <span className={styles.name}>{piece.name}</span>
                     <span className={styles.dots} aria-hidden="true" />
-                    <span className={styles.price}>{menuPrice(piece.price)}</span>
+                    <span className={styles.price}><Price piece={piece} format={menuPrice} /></span>
                     <span className={styles.short}>
                       {ratings?.[piece.id] && (
                         <span className={styles.stars}>

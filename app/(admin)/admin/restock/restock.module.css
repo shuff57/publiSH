@@ -1,0 +1,7 @@
+.piece { padding: 18px 0; border-bottom: 1px solid var(--border); }
+.name { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 400; color: var(--text-strong); }
+.meta { margin: 4px 0 10px; font-size: 13px; color: var(--text-muted); }
+.people { margin: 0; padding: 0; list-style: none; }
+.people li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 0; font-size: 14px; }
+.email { overflow-wrap: anywhere; }
+.date { color: var(--text-muted); }

@@ -1,7 +1,9 @@
 // publiSH's invite-only intake (lib/join.ts, lib/join-request.ts, publish.lefthanddev.com/join, decided
 // 2026-12-09): one-time invites that last 14 days, the form's answers, the owner's approval, the command that
 // builds the site, and the 90-day cleanup. The command must never carry anything a person typed.
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
@@ -46,7 +48,7 @@ beforeEach(() => {
   setSiteKey('showcase');
   ownerOn = true;
 });
-afterEach(() => setSiteKey(undefined));
+afterEach(() => { vi.unstubAllEnvs(); setSiteKey(undefined); });
 
 async function submitted(over: Record<string, unknown> = {}) {
   const { code } = await join.createInvite(db(), 'Hanna', NOW);
@@ -130,7 +132,9 @@ describe('the command the owner runs', () => {
       const blob = /echo '([^']*)'/.exec(cmd)![1];
       expect(blob).toMatch(/^[A-Za-z0-9+/=]+$/);
       // Everything but the blob is fixed text.
-      expect(cmd.replace(blob, 'BLOB')).toBe(`f=$(mktemp) && echo 'BLOB' | base64 -d > "$f" && npx tsx scripts/provision-site.ts --request "$f" --apply; rm -f "$f"`);
+      expect(cmd.replace(blob, 'BLOB')).toBe('( if [ -z "${PUBLISH_PREVIEW_PASSWORD_MASTER_FILE-}" ]; then echo "Set the preview password master file path for this board." >&2; exit 1; fi' +
+        `; f=$(mktemp) && trap 'rm -f "$f"' EXIT && echo 'BLOB' | base64 -d > "$f"` +
+        ' && npx tsx scripts/provision-site.ts --request "$f" --preview-password-master-file "$PUBLISH_PREVIEW_PASSWORD_MASTER_FILE" --apply )');
       // ...and the file the script reads gets exactly the cleaned name back.
       const parsed = req.parseRequestFile(Buffer.from(blob, 'base64').toString('utf8'));
       expect(parsed.name).toBe(req.cleanAnswers({ ...answers, name }).ok ? (req.cleanAnswers({ ...answers, name }) as { value: { name: string } }).value.name : '');
@@ -138,11 +142,41 @@ describe('the command the owner runs', () => {
     }
   });
 
+  it('targets the staging board and returns a provisioning failure after removing the request file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'publish-join-test-'));
+    try {
+      writeFileSync(path.join(dir, 'npx'), '#!/bin/sh\nprintf "%s\\n" "$@"\nexit 42\n', { mode: 0o700 });
+      const master = path.join(dir, 'preview password master');
+      const cmd = req.provisionCommand(file('Hanna'), true);
+      const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, TMPDIR: dir };
+      const missing = spawnSync('sh', ['-c', cmd], {
+        encoding: 'utf8',
+        env: { ...env, PUBLISH_PREVIEW_PASSWORD_MASTER_FILE: '' },
+      });
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain('Set the preview password master file path');
+      expect(readdirSync(dir)).toEqual(['npx']);
+
+      const run = spawnSync('sh', ['-c', cmd], {
+        encoding: 'utf8',
+        env: { ...env, PUBLISH_PREVIEW_PASSWORD_MASTER_FILE: master },
+      });
+      expect(run.status).toBe(42);
+      expect(run.stdout.trimEnd().split('\n')).toEqual([
+        'tsx', 'scripts/provision-site.ts', '--request', expect.stringContaining(dir),
+        '--preview-password-master-file', master, '--staging-board', '--apply',
+      ]);
+      expect(readdirSync(dir)).toEqual(['npx']);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   it('the script re-checks the file: a built-in key, a bad key, an unknown template or a bad email are refused', () => {
     const good = file('Hanna');
     const text = (o: object) => JSON.stringify({ ...good, ...o });
     expect(req.parseRequestFile(text({})).template).toBe('bakery');
-    expect(() => req.parseRequestFile(text({ key: '3d4u' }))).toThrow(/built-in/);
+    expect(() => req.parseRequestFile(text({ key: '4u3d' }))).toThrow(/built-in/);
     expect(() => req.parseRequestFile(text({ key: 'testcandles' }))).toThrow(/built-in/);
     expect(() => req.parseRequestFile(text({ key: 'Bad Key' }))).toThrow(/key/);
     expect(() => req.parseRequestFile(text({ key: 'x-staging' }))).toThrow(/key/);
@@ -233,9 +267,9 @@ describe('the owner’s decisions', () => {
     const rb = await join.decideRequest(db(), b.id, 'approve', { template: 'bakery' }, NOW);
     expect(ra).toMatchObject({ ok: true, siteKey: 'hanna-s-bakery-2' });
     expect(rb).toMatchObject({ ok: true, siteKey: 'hanna-s-bakery-3' });
-    const c = await submitted({ name: '3d4u' });
+    const c = await submitted({ name: '4u3d' });
     const rc = await join.decideRequest(db(), c.id, 'approve', { template: 'shop' }, NOW);
-    expect(rc.ok && rc.siteKey).not.toBe('3d4u');
+    expect(rc.ok && rc.siteKey).not.toBe('4u3d');
   });
 
   it('an approved request can pick a NEW key (the old one counts as taken), and a built or declined one cannot', async () => {
@@ -285,11 +319,19 @@ const post = (url: string, body: unknown, headers: Record<string, string> = { or
   new Request(`${ORIGIN}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 
 describe('the public route', () => {
+  it('refuses intake on a scoped board before recording or sending', async () => {
+    const { code } = await join.createInvite(db(), '', new Date());
+    vi.stubEnv('PUBLISH_LOGIN_SITES', '{}');
+    expect((await publicRoute.POST(post('/api/publish/join', { code, answers }))).status).toBe(404);
+    expect(await join.inviteState(db(), code)).toBe('ok');
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM site_requests').all()[0]).toEqual({ n: 0 });
+    expect(alert).not.toHaveBeenCalled();
+  });
   it('is a 404 on every site but publiSH’s own', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await publicRoute.POST(post('/api/publish/join', { code: 'x', check: true }))).status).toBe(404);
     expect((await ownerRoute.POST(post('/api/publish/owner/join', { action: 'invite' }))).status).toBe(404);
-    expect(() => JoinPage()).toThrow();
+    await expect(JoinPage()).rejects.toThrow();
   });
 
   it('checks a link, then takes the answers; the code is in the body, never an address', async () => {
@@ -392,13 +434,15 @@ describe('the gate and headers', () => {
     expect(gate('/api/publish/join', 'POST')).toBeNull();
     expect(gate('/api/publish/owner/join', 'POST')).toBeNull();
     expect(gate('/join', 'POST')?.status).toBe(405);
-    expect(gate('/join/abc')?.status).toBe(302);
+    // Not a page of publiSH's: the gate lets it through and custom-worker.js answers publiSH's own 404 (lib/showcase.ts showcaseRequest).
+    expect(gate('/join/abc')).toBeNull();
     expect(gate('/api/publish/join')?.status).toBe(302);
   });
 
   it('keeps /join out of the sitemap and never lets the visitor counter in', async () => {
     const { showcaseSitemap } = await import('@/lib/showcase');
-    expect(showcaseSitemap()).not.toContain('/join');
+    // The invite page itself; /makers/join (the public invitation to makers) is a different page and is listed.
+    expect(showcaseSitemap()).not.toContain(`${ORIGIN}/join<`);
     const csp = "default-src 'self'; script-src 'self'; connect-src 'self'";
     const res = () => new Response('x', { headers: { 'content-security-policy': csp } });
     expect(withShowcaseAnalytics(res(), '/join').headers.get('content-security-policy')).toBe(csp);
@@ -445,8 +489,8 @@ describe('the owner board', () => {
 });
 
 describe('the page and the privacy policy', () => {
-  it('the form page renders on publiSH’s site', () => {
-    const html = renderToStaticMarkup(JoinPage() as ReactElement);
+  it('the form page renders on publiSH’s site', async () => {
+    const html = renderToStaticMarkup((await JoinPage()) as ReactElement);
     expect(html).toMatch(/Checking your invite/);
   });
 

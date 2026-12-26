@@ -1,9 +1,10 @@
 -- Email list (the page builder's "Email sign-up" section, lib/newsletter.ts). publiSH only collects and
--- confirms addresses; the owner downloads the list and sends with their own mail service.
+-- confirms addresses; the owner downloads the list (since 0087–0097 the site can also send to it itself: lib/campaign-run.ts).
 --
 -- Double opt-in: a row is on the list only once confirmed_at is set, by the link emailed to the
 -- address. Tokens are stored as SHA-256 hashes. confirm_hash is cleared on confirming; leave_hash is
--- the "leave the list" link from the last confirmation email, which deletes the row outright.
+-- the "leave the list" link from the last confirmation email, which deletes the row outright (since 0087 it also
+-- keeps a keyed fingerprint of the address, never the address, in email_suppressed: lib/email-suppression.ts).
 -- Unconfirmed rows are deleted by the daily cleanup after NEWSLETTER_CONFIRM_TTL_DAYS (lib/retention.ts).
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

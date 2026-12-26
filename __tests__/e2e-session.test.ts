@@ -51,12 +51,19 @@ describe('minting a session cookie for the e2e tests', () => {
     expect(await decode({ token: m.value, secret: SECRET, salt: 'authjs.session-token' }).catch(() => null)).toBeNull();
   });
 
-  it('the app’s own jwt and session callbacks accept it as an admin', async () => {
+  it('the app’s own jwt and session callbacks accept it as an admin, while its admin_users row is there (as e2e/global-setup.ts makes it)', async () => {
+    sqlite.exec("INSERT INTO admin_users (id, email, password_hash, salt) VALUES (7, 'e2e@example.test', 'h', 's')");
     const m = await mintSessionCookie({ secret: SECRET, baseURL: STAGING, user: { id: '7', email: 'e2e@example.test', role: 'admin' } });
     const payload = (await decode({ token: m.value, secret: SECRET, salt: m.name }))!;
     const token = (await captured.cfg!.callbacks.jwt({ token: payload })) as Record<string, unknown>;
     const session = (await captured.cfg!.callbacks.session({ session: { user: {} }, token })) as { user: { role?: string; id: string } };
     expect(session.user).toMatchObject({ role: 'admin', id: '7' });
+  });
+
+  it('a minted admin without its row is signed out (lib/auth/config.ts: every admin session is checked against its row)', async () => {
+    const m = await mintSessionCookie({ secret: SECRET, baseURL: STAGING, user: { id: '8', email: 'gone@example.test', role: 'admin' } });
+    const payload = (await decode({ token: m.value, secret: SECRET, salt: m.name }))!;
+    expect(await captured.cfg!.callbacks.jwt({ token: payload })).toBeNull();
   });
 
   it('a minted customer works only while the customers row does', async () => {

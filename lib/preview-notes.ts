@@ -17,6 +17,7 @@
 //
 // Relative imports only: also used by the tests and the board without Next's aliases mattering.
 import { bufferToHex, constantTimeEqual } from './auth/hex';
+import { stableSiteKey } from './sites';
 
 export const NOTES_PATH = '/api/publish/notes';
 export const SKEW_SEC = 60;
@@ -48,7 +49,7 @@ export async function sha256Hex(text: string): Promise<string> {
 export const notesKeyFrom = (passwordKey: string) => hmac(passwordKey, 'preview-notes');
 
 export const requestMessage = (method: string, path: string, siteKey: string, bodyHash: string, ts: string, nonce: string) =>
-  ['publiSH preview-notes request', method.toUpperCase(), path, siteKey, bodyHash, ts, nonce].join('\n');
+  ['publiSH preview-notes request', method.toUpperCase(), path, stableSiteKey(siteKey), bodyHash, ts, nonce].join('\n');
 export const responseMessage = (nonce: string, body: string) => ['publiSH preview-notes answer', nonce, body].join('\n');
 
 /** Headers for publiSH's signed request to site `siteKey` (GET: body ''). */

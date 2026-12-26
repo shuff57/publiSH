@@ -26,7 +26,7 @@ import { PATCH as patchOrder } from '@/app/api/admin/orders/[id]/route';
 
 const root = process.cwd();
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
-const req = (body: unknown) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) });
+const req = (body: unknown) => new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'POST', body: JSON.stringify(body) });
 
 beforeEach(() => {
   sqlite = openMemoryDb();
@@ -113,7 +113,7 @@ describe('partial refund email and pending', () => {
   });
   it('moving a status back to pending saves but sends no email', async () => {
     const res = await patchOrder(
-      new Request('http://x', { method: 'PATCH', body: JSON.stringify({ status: 'pending' }) }),
+      new Request('http://x', { headers: { origin: 'http://localhost' }, method: 'PATCH', body: JSON.stringify({ status: 'pending' }) }),
       ctx('1')
     );
     expect(((await res.json()) as { data: unknown }).data).toMatchObject({ status: 'pending', email: null });

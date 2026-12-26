@@ -14,7 +14,8 @@ const session = vi.hoisted(() => ({ value: { user: { role: 'admin' } } as { user
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
 vi.mock('@/lib/auth/config', () => ({ auth: async () => session.value }));
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
-vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); }, useRouter: () => ({ refresh: () => {} }) }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, useRouter: () => ({ refresh: () => {} }) }));
 
 const { default: PrivacyPage } = await import('@/app/privacy/page');
 const { default: TermsPage } = await import('@/app/terms/page');
@@ -23,7 +24,7 @@ const { POST: policiesApi } = await import('@/app/api/admin/policies/route');
 const { POST: publish } = await import('@/app/api/admin/pages/[key]/route');
 const { PUT: schedule } = await import('@/app/api/admin/pages/[key]/schedule/route');
 const { getSitePolicy, setSitePolicyKind, pickPolicyKind, followTemplate } = await import('@/lib/privacy-policy');
-const { POLICY_WORDING, BUSINESS_KINDS } = await import('@/lib/privacy-kinds');
+const { POLICY_WORDING, BUSINESS_KINDS, TRY_PART_UPDATED, policyDate } = await import('@/lib/privacy-kinds');
 const { POLICY_PACKS } = await import('@/lib/policy-packs');
 const { setSiteKey } = await import('@/lib/site');
 const { templateDoc } = await import('@/components/site-sections/templates');
@@ -61,7 +62,7 @@ const api = (body: unknown, headers: Record<string, string> = { origin: 'http://
   policiesApi(new Request('http://localhost/api/admin/policies', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }));
 const ctx = (key: string) => ({ params: Promise.resolve({ key }) });
 const publishHome = (policy: string) =>
-  publish(new Request('http://localhost/api/admin/pages/home', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ doc: { ...templateDoc('shop', 'Candles'), policy } }) }), ctx('home'));
+  publish(new Request('http://localhost/api/admin/pages/home', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ doc: { ...templateDoc('shop', 'Candles'), policy }, revision: (sqlite.prepare("SELECT edit_revision FROM site_pages WHERE key = 'home'").all()[0] as { edit_revision?: string } | undefined)?.edit_revision ?? null }) }), ctx('home'));
 const rows = () => sqlite.prepare('SELECT kind, pinned, template_kind AS t, changed_at AS at FROM site_policy').all();
 
 describe('the packs', () => {
@@ -94,7 +95,9 @@ describe('picking', () => {
     expect(await pickPolicyKind(db(), start)).toEqual({ ok: true, changed: false });
     const p = await getSitePolicy(db());
     expect(p).toMatchObject({ kind: start, pinned: true, switchedAt: null });
-    expect(await privacy()).toContain(`Last updated ${new Date(`${POLICY_WORDING[start].updated}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`);
+    // The words' own date, or the later day a part every site has was added (the try-it tests part); never the pick.
+    const own = [POLICY_WORDING[start].updated, TRY_PART_UPDATED].sort().at(-1)!;
+    expect(await privacy()).toContain(`Last updated ${policyDate(own)}`);
   });
 
   it('refuses anything that is not a pack', async () => {
@@ -230,7 +233,7 @@ describe('reading a pack before choosing it', () => {
 });
 
 describe('Admin → Policies', () => {
-  const page = async () => text((await PoliciesPage()) as ReactElement);
+  const page = async () => text((await PoliciesPage({ searchParams: Promise.resolve({}) })) as ReactElement);
 
   it('shows who chose, the four packs with their notes, and the site’s details', async () => {
     const t = await page();
@@ -256,15 +259,15 @@ describe('Admin → Policies', () => {
     expect(t).not.toMatch(/\[Mailing address/);
   });
 
-  it('is not on publiSH’s own site', async () => {
+  it('on publiSH’s own site it is the owner board’s tab, not a site’s picker: signed out goes to the sign-in', async () => {
     setSiteKey('showcase');
-    await expect(PoliciesPage()).rejects.toThrow('NOT_FOUND');
+    await expect(PoliciesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('REDIRECT /admin');
   });
 });
 
 describe('what stays as it was', () => {
   it('4U3D’s terms are its own words whatever is picked', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     const before = await terms();
     await pickPolicyKind(db(), 'food');
     expect(await terms()).toBe(before);

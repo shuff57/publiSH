@@ -3,6 +3,7 @@
 // which entry below it is (lib/site.ts). Plain data with no imports (types only), so client components,
 // the Worker entry (custom-worker.js) and tests can all read it.
 import type { PolicyKind } from './privacy-kinds';
+import type { SiteIcons } from './site-icons';
 
 export interface SiteImage {
   src: string;
@@ -84,10 +85,21 @@ export interface SiteConfig {
   /** The form's send button. Missing: "Send message". */
   contactButton?: string;
   /**
+   * Where the contact page lives (lib/contact-path.ts): '/contact' for a site rebuilt from an older one that had it
+   * there; /custom then sends visitors on. Missing: '/custom'.
+   */
+  contactPath?: '/contact';
+  /**
    * lhd-contact also copies each message into this site's Admin → Contacts (its src/sites.js `copy`,
    * plus CONTACT_COPY_SECRET here). The privacy page says so only when this is true.
    */
   contactCopy?: boolean;
+  /**
+   * lhd-contact itself sends the visitor a fixed "we have your message" note for this form (its src/sites.js
+   * `autoReply`: 3d4u and publish). The privacy page says so, and this site's own auto-reply (lib/form-autoreply.ts)
+   * can't be switched on while it is true, so nobody gets two. Remove it in the same change that removes lhd-contact's.
+   */
+  contactServiceNote?: boolean;
   /**
    * Which privacy policy wording the site starts with (lib/privacy-kinds.ts), until a Home template
    * from another kind is published. 'platform' is publiSH's own site only, and never changes.
@@ -104,8 +116,48 @@ export interface SiteConfig {
    * off for this site.
    */
   aiCredits?: number;
+  /**
+   * Paths on its address that another app serves (lib/other-paths.ts): links to them are plain <a>, never prefetched
+   * or routed in the page. Each a prefix, as a zone route's `path*`. Platform-only.
+   */
+  otherPaths?: string[];
   /** Addresses the site used to have: they redirect to siteUrl's host (custom-worker.js). */
   previousHosts?: string[];
+  /**
+   * Keys the site used to have (resolveSiteKey): a Worker var SITE, a ledger row, a signed request's `?site=`, Stripe
+   * metadata or PUBLISH_LOGIN_SITES that still says one of these means this site. Never reused for another site
+   * (lib/site-config.ts RESERVED_SITE_KEYS).
+   */
+  previousKeys?: readonly string[];
+  /**
+   * The key every hash, derived secret, signed message and Stripe reference for this site was made with
+   * (stableSiteKey): REPORT_KEY, the handoff and preview-password values, gift card and class pass code hashes, sealed
+   * codes, email opt-out hashes, Stripe Tax references. Missing: `key`. It never changes once set, or stored values
+   * and secrets already on the Worker stop matching.
+   */
+  stableKey?: string;
+  /** The Rauthy group whose members administer the site (lib/auth/lefthanddev.ts). Missing: `<key>-admin`. */
+  adminGroup?: string;
+  /** Its own icons, from its uploads (lib/site-icons.ts), in place of the platform's or publiSH's. Platform-only. */
+  icons?: SiteIcons;
+  /**
+   * Its address on publiSH's own zone (lib/site-domain.ts PUBLIC_DOMAINS), served once the Worker var PUBLIC_DOMAIN names
+   * it: canonical, links and sign-in work as for a client's domain, without the board. Platform-only.
+   */
+  publicDomain?: 'lefthanddev.com';
+  /**
+   * The drop-shop storefront (lib/storefront.ts): its own header, footer, phone tab bar, product list and product
+   * pages, for a shop that sells small runs of one-off pieces. Platform-only. Missing: the usual storefront.
+   */
+  storefront?: 'drop';
+  /**
+   * For a shop that quotes shipping after the order: its total covers the items only. While the shop's flat shipping
+   * price is 0, this shows where "Free" shipping would (cart, checkout, order pages and the confirmation email).
+   * Platform-only.
+   */
+  shippingNote?: string;
+  /** The line under "Contact" on a drop store's contact page (components/storefront/drop). Missing: a plain one. */
+  contactIntro?: string;
   /**
    * Its admins can sign in from publiSH's one login page (publish.lefthanddev.com/login,
    * lib/auth/handoff.ts). Also needs PUBLISH_HANDOFF_SECRET on both Workers.
@@ -170,22 +222,34 @@ export interface PreviewHomes {
 }
 
 export const SITES = {
-  '3d4u': {
-    key: '3d4u',
+  // The site key was 3d4u until 2026-12-21 (renamed in code only, stage 1). Cloudflare names (Worker `3d4u`, D1 `3d4u`
+  // and `3d4u-staging`, R2 `3d4u-images`) stay until stage 2 makes new ones.
+  '4u3d': {
+    key: '4u3d',
+    // Old Workers, rows and signed requests that still say 3d4u mean this site.
+    previousKeys: ['3d4u'],
+    // Kept: REPORT_KEY, PUBLISH_HANDOFF_SECRET, code hashes, opt-out hashes and Stripe references were all made with it.
+    stableKey: '3d4u',
+    // Kept: the Rauthy group its admins are in (a Worker without AUTH_LHD_ADMIN_GROUP uses this; it must not move).
+    adminGroup: '3d4u-admin',
     name: '4U3D',
     description: 'A small seasonal menu, bespoke pieces and repairs, made in small numbers and finished by hand.',
     logo: { src: '/brand/4u3d-filament-trace.svg', width: 147, height: 51, recolor: true },
     wordmark: { src: '/brand/4u3d-wordmark.svg', width: 147, height: 40, recolor: true },
     emailFrom: { email: 'orders@lefthanddev.com', name: '4U3D' },
     emailTagline: 'seasonal 3D-printed pieces, finished by hand',
+    // Kept: lhd-contact's own entry name (its src/sites.js), an external identifier.
     contactForm: '3d4u',
+    contactServiceNote: true,
     contactFields: [
       { name: 'topic', label: 'What is this about?', type: 'choice', required: true, options: ['A bespoke piece', 'A repair or replacement part', 'A question about an order', 'Something else'] },
       { name: 'budget', label: 'Budget', type: 'choice', options: ['Not sure yet', 'Under $50', '$50 to $150', '$150 to $300', 'Over $300'] },
       { name: 'needed', label: 'Needed by', type: 'date' },
     ],
     contactButton: 'Send to the maker',
-    contactCopy: true,
+    // No copy of contact messages on the site: production keeps none, so the privacy page says the message goes
+    // straight to the maker's inbox (owner, 2026-12-10, 4U3D launch decisions).
+    contactCopy: false,
     businessKind: 'shops',
     // TODO(owner): Shop plan, 1500, once Ask AI is switched on for 4U3D (decided 2026-12-05: not yet).
     aiCredits: 0,
@@ -207,11 +271,12 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://4u3d.lefthanddev.com',
       updated: 'November 27, 2026',
-      termsUpdated: 'December 10, 2026',
+      termsUpdated: 'December 12, 2026',
       formAnswers: 'topic, budget, date',
     },
   },
   // A second, made-up site, to show how one build runs several (add your own with npm run new-site).
+  // It wears the drop-shop look and quotes shipping after the order; the first site shows the other.
   example: {
     key: 'example',
     name: 'Example Studio',
@@ -225,6 +290,8 @@ export const SITES = {
     homeTemplate: 'shop',
     businessKind: 'shops',
     footerTagline: 'Things made by hand, in small numbers.',
+    storefront: 'drop',
+    shippingNote: 'Your total covers items only. Shipping and any applicable sales tax are not included; if they apply, we will email you the amount for your approval before your order ships.',
     legal: {
       businessName: 'Example Studio',
       supportEmail: 'hello@example.com',
@@ -234,7 +301,7 @@ export const SITES = {
       pickupHoldDays: 30,
       siteUrl: 'https://example-staging.your-account.workers.dev',
       updated: 'December 5, 2026',
-      termsUpdated: 'December 10, 2026',
+      termsUpdated: 'December 21, 2026',
     },
   },
   // Not a real site: the Worker "publish-demo" that shows every template with its sample business for
@@ -250,9 +317,10 @@ export const SITES = {
     // Requests for a website (lhd-contact "publish"). The template choices are the template names
     // (components/site-sections/templates.ts; __tests__/publish-site.test.ts keeps them in step).
     contactForm: 'publish',
+    contactServiceNote: true,
     contactFields: [
       { name: 'kind', label: 'What kind of site?', type: 'choice', required: true, options: ['A shop that sells online', 'Food and drink', 'A service or studio', 'An event', 'Something else'] },
-      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Candle maker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Beer hall', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Booster club', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
+      { name: 'template', label: 'Template you liked', type: 'choice', options: ['Ceramics', '3D printing studio', 'Pantry goods', 'Plant shop', 'Bike workshop', 'Woodworker', 'Candle maker', 'Bakery', 'Coffee roaster', 'Food truck', 'Wine bar', 'Beer hall', 'Florist', 'Barber', 'Photographer', 'Repairs and alterations', 'Basketball coaching', 'Tutoring', 'App or online tool', 'Night market', 'Workshop or class', 'Launch and waitlist', 'Music night', 'Booster club', 'Shop', 'Studio', 'Portfolio', 'Local business', 'Coming soon', 'Not sure yet'] },
       { name: 'budget', label: 'Budget for building it', type: 'choice', options: ['Not sure yet', 'Under $500', '$500 to $1,500', '$1,500 to $3,000', '$3,000 or more'] },
       { name: 'timeline', label: 'When do you need it?', type: 'choice', options: ['As soon as possible', 'Within a month', '1 to 3 months', 'Just exploring'] },
     ],
@@ -276,8 +344,28 @@ export const SITES = {
 
 export type SiteKey = keyof typeof SITES;
 
-export const DEFAULT_SITE: SiteKey = '3d4u';
+export const DEFAULT_SITE: SiteKey = '4u3d';
 
 export function isSiteKey(k: unknown): k is SiteKey {
   return typeof k === 'string' && Object.prototype.hasOwnProperty.call(SITES, k);
+}
+
+/** Each old key (SiteConfig.previousKeys) and the site it now names. */
+const PREVIOUS_KEYS: ReadonlyMap<string, SiteKey> = new Map(
+  (Object.keys(SITES) as SiteKey[]).flatMap((k) => ((SITES[k] as SiteConfig).previousKeys ?? []).map((old) => [old, k] as const)),
+);
+
+/** The site's current key for a key that may be an old one (previousKeys); anything else comes back as it is. */
+export function resolveSiteKey(k: string): string {
+  return PREVIOUS_KEYS.get(k) ?? k;
+}
+
+/**
+ * The key a site's hashes, derived secrets, signed messages and Stripe references use (SiteConfig.stableKey), for its
+ * current key or an old one. Also what a site puts on the wire to publiSH (`?site=`), so a Worker on older code still
+ * knows it. Any other key comes back as it is.
+ */
+export function stableSiteKey(k: string): string {
+  const cur = resolveSiteKey(k);
+  return isSiteKey(cur) ? ((SITES[cur] as SiteConfig).stableKey ?? cur) : k;
 }

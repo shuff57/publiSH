@@ -1,0 +1,20 @@
+/* Admin → Open my site (OpenMySite.tsx): one question, one filled button. */
+.page { display: grid; gap: 12px; justify-items: start; padding: 28px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.page p { margin: 0; max-width: 56ch; font-size: 18px; line-height: 1.5; color: var(--text); }
+.page h1:focus { outline: none; }
+.page h1:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 4px; }
+.tick { color: var(--accent-hover); }
+.page .error { color: var(--error); font-weight: 600; }
+.page .small { font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.main, .second { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 24px; border-radius: 12px; font: 650 18px var(--font-ui); }
+.main { border: 0; background: var(--accent); color: var(--bg); cursor: pointer; }
+.main:hover { background: var(--accent-hover); color: var(--bg); }
+.main:disabled { opacity: .75; cursor: progress; }
+.second { border: 1px solid var(--border-strong, var(--border)); background: var(--bg); color: var(--text-strong); font-weight: 550; }
+.second:hover { background: var(--bg-secondary); color: var(--text-strong); }
+.main:focus-visible, .second:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .page { padding: 20px; }
+  .actions { display: grid; width: 100%; }
+}

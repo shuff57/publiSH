@@ -3,8 +3,11 @@ import BuiltPage from '@/components/site-sections/BuiltPage';
 import { LEGAL } from '@/lib/legal';
 import { site } from '@/lib/site';
 import { shopWords } from '@/lib/shop-words';
+import { canonicalAlternates } from '@/lib/canonical';
 
-export const metadata = { title: 'Accessibility' };
+export async function generateMetadata() {
+  return { title: 'Accessibility', ...(await canonicalAlternates('/accessibility')) };
+}
 // Laid out in Admin → Pages; the policy text itself stays as written here.
 export const dynamic = 'force-dynamic';
 

@@ -10,15 +10,21 @@
   color: var(--text);
   background: var(--bg-secondary);
   border: 1px solid var(--border-strong);
+  border-radius: 16px;
 }
+.dialog[data-small] { width: min(520px, calc(100vw - 32px)); }
+.looking { margin: 12px 0 0; text-align: center; }
+/* What is being changed: the box covers it on the page. */
+.now { display: flex; align-items: center; gap: 14px; margin-top: 10px; font: 400 16px/1.4 var(--font-ui); color: var(--text); }
+.now img { flex: none; width: 96px; height: 72px; object-fit: cover; border-radius: 10px; }
 .dialog::backdrop { background: rgba(17, 19, 24, 0.6); }
 @media (max-width: 600px) { .dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); padding: 16px; } }
 
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.title { margin: 0; font: 500 18px var(--font-ui); color: var(--text-strong); text-wrap: balance; }
-.iconBtn { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); background: transparent; color: var(--text-muted); }
+.title { margin: 0; font: 650 21px/1.25 var(--font-ui); color: var(--text-strong); text-wrap: balance; }
+.iconBtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text-muted); }
 .iconBtn:hover { color: var(--text-strong); border-color: var(--border-strong); }
-.status { min-height: 1.2em; margin: 6px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.status { min-height: 1.2em; margin: 6px 0 0; font-size: 15px; color: var(--text-muted); }
 
 .grid {
   list-style: none;
@@ -31,6 +37,7 @@
 .item { display: grid; gap: 6px; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 240px; }
 
 .pick {
+  border-radius: 12px;
   position: relative;
   display: block;
   padding: 0;
@@ -59,7 +66,7 @@
   color: var(--bg);
 }
 
-.meta { display: grid; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.4; }
+.meta { display: grid; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.4; }
 .where { color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .when { color: var(--text-subtle); font-variant-numeric: tabular-nums; }
 .delete {
@@ -67,17 +74,17 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 8px 0 0;
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .delete:hover { color: var(--form-error-text); }
 .delete:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
 .confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.confirm > button { min-height: 34px; padding: 0 10px; font-size: 12px; }
+.confirm > button { min-height: 44px; padding: 0 10px; font-size: 14px; }
 
 .actions {
   position: sticky;
@@ -92,3 +99,62 @@
   border-top: 1px solid var(--border);
 }
 @media (max-width: 600px) { .actions { bottom: -16px; margin: 16px -16px -16px; padding: 12px 16px; } }
+/* Nothing to scroll past: the one way out is part of the box, under what it leaves. */
+.dialog[data-small] .actions { position: static; margin: 12px 0 0; padding: 0; border: 0; }
+.dialog[data-small] .actions > button { flex: 1; }
+.dialog[data-small] .status:empty { display: none; }
+
+/* Drop photos in without leaving the dialog. */
+.dropWrap { display: grid; gap: 8px; margin-top: 12px; }
+.drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 1.5px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  font: 500 14px var(--font-ui);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.drop[data-single] { min-height: 56px; border: 1px solid var(--accent); border-radius: 14px; background: var(--accent); color: var(--bg); font: 650 17px/1.25 var(--font-ui); }
+.drop[data-single]:hover:not(:disabled), .drop[data-single][data-over] { background: var(--accent-hover); }
+.dropHint { margin: 0; text-align: center; font: 400 16px/1.4 var(--font-ui); color: var(--text-muted); }
+/* With a mouse the button stands in the place to drop on, drawn as on the product form. */
+@media (pointer: fine) and (min-width: 601px) {
+  .dropWrap[data-single] { padding: 14px; border: 2px dashed var(--field-outline, var(--border-strong)); border-radius: 16px; }
+  .dropWrap[data-single][data-over] { border-color: var(--accent-hover); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+}
+/* How much of the photo has gone. */
+.sent { display: block; width: 100%; height: 8px; overflow: hidden; background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 4px; }
+.sent i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.2s linear; }
+@media (prefers-reduced-motion: reduce) { .sent i { transition: none; } }
+.again { margin: 14px 0 0; font: 650 17px/1.3 var(--font-ui); color: var(--text-strong); }
+.drop:not([data-single]):hover:not(:disabled), .drop:not([data-single])[data-over] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.drop:focus-visible { outline: 2px solid var(--text-strong); outline-offset: 2px; }
+.drop:disabled { opacity: 0.5; cursor: default; }
+.dropTouch { display: none; }
+/* A phone or tablet has nothing to drop from: the same box says what to press. */
+@media (pointer: coarse), (max-width: 600px) {
+  .dropFine, .dropHint { display: none; }
+  .dropTouch { display: inline; }
+}
+
+.drops { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.drops:empty { display: none; }
+.dropRow { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-muted); }
+.dropRow[data-state='done'] { color: var(--text-strong); }
+.dropRow[data-state='error'] { color: var(--form-error-text); }
+.dropName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropState { margin-left: auto; flex: none; text-align: right; }
+
+/* Grey tiles in the place of the photos while the list loads. */
+.grid[data-loading] .item { content-visibility: visible; }
+.skeleton { display: block; aspect-ratio: 1; background: var(--bg); border: 1px solid var(--border); animation: skeletonPulse 1.4s ease-in-out infinite; }
+.skeletonLine { display: block; height: 10px; width: 70%; background: var(--border); animation: skeletonPulse 1.4s ease-in-out infinite; }
+@keyframes skeletonPulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .skeleton, .skeletonLine { animation: none; } }

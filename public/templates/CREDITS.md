@@ -132,3 +132,28 @@ Every photo in `photos/` is CC0 (public domain dedication) from StockSnap.io, fo
 - `photos/ag-wheat.webp`: "Tractor Field", CC0, https://stocksnap.io/photo/tractor-field-OYF2RHMKWN
 - `photos/ag-ewe.webp`: "Sheep Animal", CC0, https://stocksnap.io/photo/sheep-animal-79C4YSKQIN
 - `photos/ag-pasture.webp`: "Cow Farm", CC0, https://stocksnap.io/photo/cow-farm-4XQCRQ5L67
+
+## Basketball coaching and tutoring
+
+- `photos/hoops-sunset.webp`: "Basketball Court", CC0, https://stocksnap.io/photo/basketball-court-BTIEX3RTYY
+- `photos/hoops-line.webp`: "Basketball Ball", CC0, https://stocksnap.io/photo/basketball-ball-M4TKS2J4JW
+- `photos/hoops-dribble.webp`: "Basketball Ball", CC0, https://stocksnap.io/photo/basketball-ball-ODYD68RHJN
+- `photos/hoops-reach.webp`: "Basketball Hand", CC0, https://stocksnap.io/photo/basketball-hand-OZGTYVIPTO
+- `photos/hoops-gym.webp`: "People Boy", CC0, https://stocksnap.io/photo/people-boy-CPFZBQDCK0
+- `photos/tutor-writing.webp`: "Writing Drawing", CC0, https://stocksnap.io/photo/writing-drawing-8Y0EDX4VP9
+- `photos/tutor-child.webp`: "People Kid", CC0, https://stocksnap.io/photo/people-kid-PXRK3Z59YR
+- `photos/tutor-book.webp`: "Book Reading", CC0, https://stocksnap.io/photo/book-reading-J8Y2RBV4WF
+- `photos/tutor-whiteboard.webp`: "Flowchart Whiteboard", CC0, https://stocksnap.io/photo/flowchart-whiteboard-CDC8HFPYWR
+
+## Original scene artwork
+
+- `scenes/hoops-community-court-tactics.svg`: the empty park court generated with ChatGPT ImageGen and traced into SVG with VTracer. The halftone tactics board and its animated marks are SVG drawn for publiSH.
+- `scenes/hoops-court.webp`: ChatGPT ImageGen artwork for an earlier version of Basketball coaching.
+- `scenes/tutor-desk.svg`: the colored-pencil tutoring desk traced into SVG with VTracer, with standalone pencil-hatch geometry. The original artwork is `scenes/tutor-desk.webp`.
+- `scenes/calculator-screen.svg`: the graphing calculator, drawn for publiSH as plain SVG pixels.
+
+## Art studies
+
+The illustrated art studies and the bakery, alterations, ceramics, candle maker and printer workbench scenes were traced into vector paths from ChatGPT ImageGen artwork using VTracer. The SVG effects and interactive hotspots are authored for publiSH. Gallery thumbnails use WebP.
+
+The chalkboard, whiteboard and corkboard study surfaces are drawn in SVG for publiSH. The movable vector prints `boards/palette-study.svg`, `boards/window-light.svg` and `boards/material-study.svg` trace the credited `paint-palette.webp`, `plants-window.webp` and `wood-shavings.webp` photos above.

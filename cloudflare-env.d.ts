@@ -5,4 +5,6 @@ interface CloudflareEnv {
   IMAGES: R2Bucket;
   /** Cloudflare Images binding (resizing in /api/images); see app/api/images/[...key]/route.ts. */
   IMG?: unknown;
+  /** publiSH's Worker only: the makers directory's free card photos (bucket publish-market); see lib/market-bucket.ts. */
+  MARKET?: R2Bucket;
 }

@@ -9,6 +9,8 @@ import type { PageDoc, Section } from '@/lib/builder/types';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
 import { pageChecks } from '@/components/site-sections/checks';
 import { openToSearch, robotsTxt, sitemapPaths, sitemapXml } from '@/lib/sitemap';
+import { AI_CRAWLERS } from '@/lib/ai-crawlers';
+import { showcaseRobots } from '@/lib/showcase';
 
 const page = (...sections: Section[]): PageDoc => ({ version: 1, sections });
 const ids = (doc: PageDoc, meta?: Parameters<typeof pageChecks>[1]) => pageChecks(doc, meta).map((c) => `${c.level}:${c.id.replace(/^[^:]+:/, '')}`);
@@ -80,6 +82,33 @@ describe('robots.txt and sitemap.xml', () => {
     const open = robotsTxt(true, 'https://x.example');
     expect(open).toContain('Disallow: /admin');
     expect(open).toContain('Sitemap: https://x.example/sitemap.xml');
+  });
+
+  // The AI promise (lib/ai-crawlers.ts): known AI crawlers are asked to stay away, search engines are not.
+  it('asks known AI training crawlers to stay away from an open site, and keeps search engines and AI search welcome', () => {
+    for (const ua of ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'meta-externalagent', 'Amazonbot', 'cohere-ai', 'cohere-training-data-crawler', 'AI2Bot', 'PanguBot', 'Diffbot', 'omgili', 'Timpibot']) {
+      expect(AI_CRAWLERS, ua).toContain(ua);
+    }
+    // Training only (owner, 2026-12-11): AI search and answer bots may still find and link to a shop.
+    for (const ua of ['PerplexityBot', 'OAI-SearchBot', 'Claude-SearchBot', 'Googlebot', 'Bingbot']) {
+      expect(AI_CRAWLERS as readonly string[], ua).not.toContain(ua);
+      expect(showcaseRobots(), ua).not.toContain(`User-agent: ${ua}\n`);
+    }
+    // A hosted site closes the whole site to them (by default: lib/ai-crawler-setting.ts); publiSH only its makers pages.
+    for (const [name, txt, closed] of [['site', robotsTxt(true, 'https://testcandles.example'), 'Disallow: /'], ['publiSH', showcaseRobots(), 'Disallow: /makers\nDisallow: /api/makers']] as const) {
+      const groups = txt.trim().split(/\n\s*\n/);
+      // Search engines: everything but the private pages (on a site), and the sitemap still last.
+      expect(groups[0], name).toMatch(/^User-agent: \*\nAllow: \/(\n|$)/);
+      expect(groups.at(-1), name).toMatch(/^Sitemap: https:\/\/\S+\/sitemap\.xml$/);
+      // One group per AI crawler.
+      for (const ua of AI_CRAWLERS) expect(groups, `${name} ${ua}`).toContain(`User-agent: ${ua}\n${closed}`);
+      expect(groups, name).toHaveLength(AI_CRAWLERS.length + 2);
+      // Search crawlers are never named, so they follow the * group.
+      expect(txt, name).not.toMatch(/User-agent: (Googlebot|Bingbot|Applebot)\n/);
+    }
+    expect(robotsTxt(true, 'https://testcandles.example')).toContain('Disallow: /admin');
+    // A closed site stays closed to every bot, AI crawlers included.
+    expect(robotsTxt(false, 'https://testcandles.example')).toBe('User-agent: *\nDisallow: /\n');
   });
 
   it('lists the fixed pages and published pages of the owner’s own, never drafts', async () => {

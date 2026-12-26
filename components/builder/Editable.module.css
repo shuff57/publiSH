@@ -2,18 +2,37 @@
 .editable {
   cursor: text;
   outline: 1px dashed transparent;
-  outline-offset: 4px;
+  /* Clear of letters that reach under the line, however big they are. */
+  outline-offset: calc(2px + 0.12em);
   transition: outline-color 0.15s ease;
   min-width: 2ch;
   /* Browsers let editable text break inside words; keep it wrapping as the real page does. */
   overflow-wrap: normal;
 }
 .editable:hover { outline-color: rgba(116, 72, 214, 0.55); }
-.editable:focus { outline: 2px solid #7448D6; outline-offset: 4px; }
+/* The step that asks for the words: which ones can be changed, until some are. */
+:global(html[data-point-at-words]) .editable:not(:focus, :empty, [data-empty]) { outline-color: rgba(116, 72, 214, 0.6); outline-offset: 5px; }
+/* A button is one thing: the line goes round all of it. */
+:global(html[data-point-at-words]) a .editable:not(:focus, :empty, [data-empty]) { outline-color: transparent; }
+:global(html[data-point-at-words]) a:has(> .editable:not(:focus, :empty, [data-empty])) { outline: 1px dashed rgba(116, 72, 214, 0.6); outline-offset: 5px; }
+.editable:focus { outline: 2px solid #7448D6; }
 .editable:empty::before,
 .editable[data-empty]::before {
   content: attr(data-placeholder);
-  color: rgba(163, 156, 144, 0.6);
+  color: color-mix(in srgb, currentColor 72%, transparent);
   font-style: italic;
 }
 .raw { white-space: pre-wrap; }
+
+/* "+ Add a question", under the last one (AddItem.tsx): the editor's own button, so it never looks like part of the page. */
+.addItem {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 16px; padding: 0 18px;
+  font: 600 16px/1.2 var(--font-ui, system-ui), sans-serif; letter-spacing: normal; text-transform: none;
+  color: #4d2a94; background: #fff; border: 2px dashed #7448D6; border-radius: 14px; cursor: pointer;
+  /* Its own size, also while the page is drawn smaller to fit. */
+  zoom: var(--editor-tool-scale, 1);
+}
+/* The colors or the logo are open: nothing of a part is asked for. */
+:global(html[data-plain]) .addItem { display: none; }
+.addItem:hover { background: #eee6fc; }
+.addItem:focus-visible { outline: 3px solid #7448D6; outline-offset: 2px; }

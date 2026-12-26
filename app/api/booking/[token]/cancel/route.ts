@@ -3,6 +3,7 @@ import { limitByIp } from '@/lib/rate-limit';
 import { bookingByToken, cancelBooking } from '@/lib/classes';
 import { cancelWithRefund } from '@/lib/class-payments';
 import { sendBookingCancelled } from '@/lib/email/send';
+import { canSendEmail } from '@/lib/email/transport';
 import { tellWaitlist } from '@/lib/class-notify';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const r = await cancelBooking(db, b.id);
   if (!r.ok) return back(`error=${encodeURIComponent(r.error)}`);
   const refund = await cancelWithRefund(db, r.booking, { wasPaid: r.wasPaid });
-  await sendBookingCancelled(r.booking, { byOwner: false, refunded: refund.refunded, refundFailed: refund.failed }).catch((err) => console.error('[classes] cancel email failed', err));
+  // The page says "We sent an email" only when one went.
+  const mail = await sendBookingCancelled(r.booking, { byOwner: false, refunded: refund.refunded, refundFailed: refund.failed }).catch((err) => console.error('[classes] cancel email failed', err));
   await tellWaitlist(db, r.booking);
-  return back('cancelled=1');
+  return back(mail?.success && canSendEmail() ? 'cancelled=1&mailed=1' : 'cancelled=1');
 }

@@ -24,7 +24,7 @@ describe('noShop', () => {
     expect(hasShop(cfg('testdiner'))).toBe(true);
     expect(hasOrderPolicies(cfg('testdiner'))).toBe(false); // orders by phone: a shop, but no checkout policies
     expect(hasOrderPolicies(cfg('testcandles'))).toBe(false);
-    expect(hasOrderPolicies(cfg('3d4u'))).toBe(true);
+    expect(hasOrderPolicies(cfg('4u3d'))).toBe(true);
   });
 
   it('reaches client components, so the header can drop the cart', () => {

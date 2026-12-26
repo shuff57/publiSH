@@ -15,7 +15,7 @@ const ownImage = (u: string) => IMAGE_URL.test(u) && !u.startsWith('https://');
 export async function profileFacts(db: D1Database): Promise<ProfileFacts | null> {
   const { profile: p, updatedAt } = await getProfile(db, ownImage);
   if (!updatedAt) return null;
-  return { tagline: p.tagline, phone: p.phone, address: p.address, hours: p.hours, logo: p.logo, photos: p.photos };
+  return { tagline: p.tagline, phone: p.phone, address: p.address, hours: p.hours, logo: p.logo, photos: p.photos, area: p.area };
 }
 
 /** The business, for the Home page. Never on publiSH's own site. */

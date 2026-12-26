@@ -1,3 +1,4 @@
+import { dropHoldStatement } from '../gift-redeem';
 /** Sum requested qty per productId so duplicate cart lines (e.g. two sizes of
  *  one product) are checked and decremented against stock as one demand. */
 export function aggregateQtyByProduct(
@@ -27,7 +28,9 @@ export interface StockDecrement {
 export function buildCheckoutRollback(
   db: D1Database,
   orderId: number,
-  decrements: ReadonlyArray<StockDecrement>
+  decrements: ReadonlyArray<StockDecrement>,
+  /** The order holds a gift card amount (lib/gift-redeem.ts): it goes too. Only then, so a database without gift cards never needs their table. */
+  giftHold = false
 ): D1PreparedStatement[] {
   const stmts: D1PreparedStatement[] = [];
   for (const d of decrements) {
@@ -49,6 +52,8 @@ export function buildCheckoutRollback(
     }
   }
   stmts.push(
+    // A gift card amount held for it: the order never existed, so neither did the hold.
+    ...(giftHold ? [dropHoldStatement(db, orderId)] : []),
     db.prepare('DELETE FROM order_items WHERE order_id = ?').bind(orderId),
     db.prepare('DELETE FROM orders WHERE id = ?').bind(orderId)
   );

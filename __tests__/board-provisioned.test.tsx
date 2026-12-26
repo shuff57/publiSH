@@ -8,6 +8,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
+import { makePreviewLoginKeys, openPassword } from '@/lib/preview-login';
+import { checkRequest, H, newPreviewPassword, signResponse, sitePasswordKey } from '@/lib/preview-password';
+import { seedPreviewOwnerSql } from '../scripts/preview-owner';
 import './helpers/test-sites';
 
 let sqlite: DatabaseSync;
@@ -57,7 +60,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 
 async function builtRequest(name = 'Hanna’s Bakery') {
@@ -104,16 +107,16 @@ describe('Built puts a provisioned site on the board', () => {
 });
 
 describe('which ledger keys are listed', () => {
-  it('lists a provisioned key once, at its workers.dev address, named from the ledger or the key', () => {
+  it('lists a provisioned key once, at its workers.dev address, named from the ledger or the key, opened through the handoff', () => {
     const rows = sites.provisionedRows(new Map([['zeta-co', { client: '' }], ['alpha-co', { client: 'Alpha Co' }]]));
     expect(rows).toEqual([
-      { key: 'alpha-co', name: 'Alpha Co', url: 'https://alpha-co-staging.your-account.workers.dev', open: 'link', staging: false, provisioned: true },
-      { key: 'zeta-co', name: 'zeta-co', url: 'https://zeta-co-staging.your-account.workers.dev', open: 'link', staging: false, provisioned: true },
+      { key: 'alpha-co', name: 'Alpha Co', url: 'https://alpha-co-staging.your-account.workers.dev', open: 'handoff', staging: false, provisioned: true },
+      { key: 'zeta-co', name: 'zeta-co', url: 'https://zeta-co-staging.your-account.workers.dev', open: 'handoff', staging: false, provisioned: true },
     ]);
   });
 
   it('never lists a built-in site, a reserved or unsafe key, or a -staging key', () => {
-    const bad = ['3d4u', 'testcandles', 'publish', 'showcase', 'Has Caps', 'a--b', 'x-staging', '', '../x'];
+    const bad = ['4u3d', 'testcandles', 'publish', 'showcase', 'Has Caps', 'a--b', 'x-staging', '', '../x'];
     expect(sites.provisionedRows(new Map(bad.map((k) => [k, { client: 'x' }])))).toEqual([]);
   });
 });
@@ -138,6 +141,38 @@ describe('routes accept a ledger-only site, and only that', () => {
     expect(ledger('nobody')).toBeUndefined();
   });
 
+  it('refuses a first launch until contact and the requested domain are resolved', async () => {
+    const site = 'hanna-s-bakery';
+    sqlite.prepare("INSERT INTO hosted_sites (site_key, status) VALUES (?, 'trial')").run(site);
+    const launch = (fields: Record<string, string> = {}) => trialRoute.POST(post('trial', { site, action: 'customer', ...fields })).then(where);
+    expect((await launch()).searchParams.get('error')).toBe('launch_unavailable');
+
+    const readiness = vi.fn(async (url: string) => {
+      expect(url).toBe('https://hanna-s-bakery-staging.your-account.workers.dev/api/publish/launch-readiness');
+      return Response.json({ contact: 'email', domainRequested: true });
+    });
+    vi.stubGlobal('fetch', readiness);
+    expect((await launch()).searchParams.get('error')).toBe('launch_contact_unconfirmed');
+    expect((await launch({ contact_tested: 'on' })).searchParams.get('error')).toBe('launch_domain_unconfirmed');
+    expect(ledger(site)?.status).toBe('trial');
+
+    const accepted = await launch({ contact_tested: 'on', hosted_approved: 'on' });
+    expect(accepted.searchParams.get('saved')).toBe(site);
+    expect(ledger(site)?.status).toBe('customer');
+  });
+
+  it('accepts a verified domain and still requires the contact method to exist', async () => {
+    const site = 'hanna-s-bakery';
+    sqlite.prepare("INSERT INTO hosted_sites (site_key, status) VALUES (?, 'trial')").run(site);
+    sqlite.prepare("INSERT INTO site_domains (site, hostname, status) VALUES (?, 'www.hanna.example', 'verified')").run(site);
+    const launch = () => trialRoute.POST(post('trial', { site, action: 'customer', contact_tested: 'on' })).then(where);
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ contact: null, domainRequested: true })));
+    expect((await launch()).searchParams.get('error')).toBe('launch_no_contact');
+    expect(ledger(site)?.status).toBe('trial');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ contact: 'form', domainRequested: true })));
+    expect((await launch()).searchParams.get('saved')).toBe(site);
+  });
+
   it('the billing route knows it (reaches the Stripe check) and refuses an unknown key', async () => {
     sqlite.exec("INSERT INTO hosted_sites (site_key) VALUES ('hanna-s-bakery')");
     const known = await billingRoute.POST(post('billing', { site: 'hanna-s-bakery', action: 'card_link' }));
@@ -146,10 +181,56 @@ describe('routes accept a ledger-only site, and only that', () => {
     expect(where(bad).searchParams.get('error')).toBe('billing_failed');
   });
 
-  it('the preview password refuses it: only a built-in site has a password key set up', async () => {
+  it('reports a missing signer for a provisioned preview and refuses an unknown key', async () => {
+    vi.stubEnv('PUBLISH_PREVIEW_PASSWORD_SECRET', '');
+    vi.stubEnv('PUBLISH_HANDOFF_SECRET', '');
     sqlite.exec("INSERT INTO hosted_sites (site_key) VALUES ('hanna-s-bakery')");
     const res = await passwordRoute.POST(post('preview-password', { site: 'hanna-s-bakery' }));
-    expect(where(res).searchParams.get('error')).toBe('password_failed');
+    expect(where(res).searchParams.get('error')).toBe('password_off');
+    expect(where(await passwordRoute.POST(post('preview-password', { site: 'nobody' }))).searchParams.get('error')).toBe('password_failed');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('asks only the provisioned preview’s Worker, uses the dedicated signer, and keeps the signed password sealed', async () => {
+    const site = 'hanna-s-bakery';
+    const master = 'staging-preview-master-'.repeat(2);
+    const password = newPreviewPassword();
+    const keys = await makePreviewLoginKeys();
+    const key = await sitePasswordKey(master, site);
+    vi.stubEnv('PUBLISH_PREVIEW_PASSWORD_SECRET', master);
+    vi.stubEnv('PUBLISH_HANDOFF_SECRET', 'different-legacy-handoff-key-'.repeat(2));
+    vi.stubEnv('PREVIEW_LOGIN_PUBLIC_KEY', keys.publicKey);
+    sqlite.exec(`INSERT INTO hosted_sites (site_key) VALUES ('${site}')`);
+    const client = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toBe('https://hanna-s-bakery-staging.your-account.workers.dev/api/publish/preview-password');
+      expect(init.redirect).toBe('manual');
+      const req = new Request(url, init);
+      expect(await checkRequest(req, key, site)).toMatchObject({ ok: true });
+      const body = JSON.stringify({ email: `${site}@preview.lefthanddev.com`, password });
+      return new Response(body, { headers: { [H.sig]: await signResponse(key, req.headers.get(H.nonce)!, body) } });
+    });
+    vi.stubGlobal('fetch', client);
+
+    const res = await passwordRoute.POST(post('preview-password', { site }));
+    expect(where(res).searchParams.get('saved')).toBe(site);
+    expect(res.headers.get('location')).not.toContain(password);
+    const sealed = String(ledger(site)?.preview_login);
+    expect(sealed).not.toContain(password);
+    expect(await openPassword(keys.privateKey, sealed)).toBe(password);
+
+    sqlite.exec(`UPDATE hosted_sites SET status = 'customer' WHERE site_key = '${site}'`);
+    expect(where(await passwordRoute.POST(post('preview-password', { site }))).searchParams.get('error')).toBe('password_not_preview');
+    expect(client).toHaveBeenCalledTimes(1);
+  });
+
+  it('reserves a new preview editor login and keeps its credentials when provisioning is retried', () => {
+    const site = 'hanna-s-bakery';
+    const account = () => sqlite.prepare('SELECT password_hash, salt FROM admin_users WHERE email = ?').all(`${site}@preview.lefthanddev.com`);
+    sqlite.exec(seedPreviewOwnerSql(site));
+    const first = account();
+    expect(first).toEqual([{ password_hash: expect.stringMatching(/^[a-f0-9]{64}$/), salt: expect.stringMatching(/^[a-f0-9]{32}$/) }]);
+    sqlite.exec(seedPreviewOwnerSql(site));
+    expect(account()).toEqual(first);
   });
 });
 
@@ -162,7 +243,7 @@ describe('Add a site made by hand', () => {
 
   it('refuses a built-in site, an unsafe key, a signed-out visitor, another origin', async () => {
     const before = count();
-    for (const site of ['3d4u', 'testcandles', 'Bad Key', 'a--b', 'x-staging', 'publish', '']) {
+    for (const site of ['4u3d', 'testcandles', 'Bad Key', 'a--b', 'x-staging', 'publish', '']) {
       const res = await addRoute.POST(post('site', { site }));
       expect(where(res).searchParams.get('error'), site).toBe('add_failed');
     }
@@ -174,7 +255,7 @@ describe('Add a site made by hand', () => {
   });
 
   it('is a 404 on any site but publiSH’s own', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await addRoute.POST(post('site', { site: 'tryout-a1' }))).status).toBe(404);
   });
 });
@@ -189,7 +270,7 @@ describe('the showcase gate', () => {
 });
 
 describe('the board page', () => {
-  it('shows a ledger-only site as a card with stage buttons and no preview-password form, and the Add form', async () => {
+  it('shows a provisioned site with stage and password controls, and the Add form', async () => {
     sqlite.exec("INSERT INTO hosted_sites (site_key, client) VALUES ('hanna-s-bakery', 'Hanna’s Bakery')");
     const html = await render();
     expect(html).toContain('id="site-hanna-s-bakery"');
@@ -198,7 +279,8 @@ describe('the board page', () => {
     const card = html.slice(html.indexOf('id="site-hanna-s-bakery"'));
     const mine = card.slice(0, card.indexOf('</section>') > 0 ? card.indexOf('</section>') : 6000);
     expect(mine).toContain('Start the free trial');
-    expect(mine).not.toContain('/api/publish/owner/preview-password');
+    expect(mine).toContain('/api/publish/owner/preview-password');
+    expect(mine).toContain('Make a password');
     expect(html).toContain('/api/publish/owner/site');
     expect(html).toContain('Add a site made by hand');
   });

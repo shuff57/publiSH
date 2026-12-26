@@ -16,7 +16,7 @@ vi.mock('@/lib/stripe', async (orig) => ({
 }));
 
 const { validatePiece } = await import('@/lib/catalog-validate');
-const { optionName } = await import('@/lib/catalog-types');
+const { optionName, storyAfter } = await import('@/lib/catalog-types');
 const { priceLine } = await import('@/lib/checkout/pricing');
 const { saveMenu, savePiece, getPieceById } = await import('@/lib/catalog');
 const { POST: checkout } = await import('@/app/api/checkout/session/route');
@@ -76,5 +76,18 @@ describe('prices', () => {
     }));
     expect(((await res.json()) as { data: { amountCents: number } }).data.amountCents).toBe(4400);
     expect(sqlite.prepare('SELECT unit_price, size FROM order_items').all()).toEqual([{ unit_price: 22, size: 'Lavender' }]);
+  });
+});
+
+describe('the story under the short line', () => {
+  it('goes on from the short line when it begins with that whole sentence, and is left alone otherwise', () => {
+    const line = 'Soy wax in a clear jar.';
+    expect(storyAfter(line, `${line} Burns for 40 hours.`)).toBe('Burns for 40 hours.');
+    expect(storyAfter('Soy wax in a clear jar', `${line} Burns for 40 hours.`)).toBe('Burns for 40 hours.');
+    expect(storyAfter(line, line)).toBe('');
+    expect(storyAfter('Soft cotton', 'Soft cotton, washed twice.')).toBe('Soft cotton, washed twice.');
+    expect(storyAfter('Soft cotton', 'Soft cotton washed twice.')).toBe('Soft cotton washed twice.');
+    expect(storyAfter('', ' A story. ')).toBe('A story.');
+    expect(storyAfter(line, 'Another story.')).toBe('Another story.');
   });
 });

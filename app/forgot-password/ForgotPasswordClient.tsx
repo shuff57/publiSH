@@ -41,7 +41,7 @@ export default function ForgotPasswordClient() {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-card-head">
-          <h1 className="auth-card-title">Reset Password</h1>
+          <h1 className="auth-card-title">Reset your password</h1>
         </div>
 
         {sent ? (

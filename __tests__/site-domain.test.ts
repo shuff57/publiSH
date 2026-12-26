@@ -12,7 +12,7 @@ vi.mock('../lib/shop-gate.ts', () => ({ gateResponse: async () => null }));
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(boardDb) }));
 
 const { routeHost, isSignInPath, setSiteDomain, siteDomainUrl, NO_DOMAIN } = await import('@/lib/site-domain');
-const { currentStage, resetStageMemo, storedDomain, STAGE_MEMO_MS } = await import('@/lib/site-stage');
+const { currentStage, resetStageMemo, storedDomain, STAGE_MEMO_MS, DOMAIN_STATUS_MAX_AGE_MS } = await import('@/lib/site-stage');
 const { siteStatus } = await import('@/lib/trial-state');
 const { setSiteKey, site } = await import('@/lib/site');
 const { LEGAL, withPolicyTokens } = await import('@/lib/legal');
@@ -74,6 +74,23 @@ describe('which host may do what', () => {
     expect(routeHost(req('https://other.example.org/'), HOME, inUse)?.status).toBe(421);
   });
 
+  it('its own version preview is served as it is (no redirect even with a domain in use); another Worker’s preview is not', () => {
+    const own = `${KEY}-staging`;
+    for (const info of [NO_DOMAIN, inUse]) {
+      for (const p of ['/', '/admin', '/api/publish/views']) expect(routeHost(req(`https://0a1b2c3d-${own}.someacct.workers.dev${p}`), HOME, info, own), p).toBeNull();
+    }
+    for (const host of [
+      `0a1b2c3d-other-staging.someacct.workers.dev`, // another Worker
+      `0a1b2c3d-x${own}.someacct.workers.dev`, // a longer name that ends the same
+      `zzzzzzzz-${own}.someacct.workers.dev`, // not a version id
+      `0a1b2c3-${own}.someacct.workers.dev`, // too short
+      `0a1b2c3d-${own}.someacct.workers.dev.example.com`, // not workers.dev
+      `${own}.someacct.workers.dev`, // the plain workers.dev address (previousHosts redirects it, in the Worker entry)
+    ]) expect(routeHost(req(`https://${host}/`), HOME, inUse, own)?.status, host).toBe(421);
+    // Without the Worker's name, no preview is served.
+    expect(routeHost(req(`https://0a1b2c3d-${own}.someacct.workers.dev/`), HOME, inUse)?.status).toBe(421);
+  });
+
   it('once in use, a page on the lefthanddev address goes to the domain with its path and query (302)', () => {
     const r = routeHost(req(`https://${HOME}/menu/drinks?x=1#top`), HOME, inUse);
     expect(r?.status).toBe(302);
@@ -85,6 +102,14 @@ describe('which host may do what', () => {
   it('never /api/* or the build’s files from the lefthanddev address', () => {
     for (const p of ['/api/stripe/webhook', '/api/publish/notes', '/api/publish/progress', '/api/health', '/api', '/_next/static/x.js'])
       expect(routeHost(req(`https://${HOME}${p}`, 'POST'), HOME, inUse), p).toBeNull();
+  });
+
+  it('the tab icons stay on the lefthanddev address too (its admin pages link them); only the exact paths', () => {
+    for (const p of ['/icon.svg', '/icon-dark.svg', '/favicon.ico', '/apple-touch-icon.png'])
+      expect(routeHost(req(`https://${HOME}${p}`), HOME, inUse), p).toBeNull();
+    for (const p of ['/icon.svg/', '/icon.svgx', '/x/icon.svg', '/icon-dark.svg.html', '/favicon.icon']) expect(routeHost(req(`https://${HOME}${p}`), HOME, inUse)?.status, p).toBe(302);
+    // On the domain they're served as before.
+    expect(routeHost(req(`https://${DOMAIN}/icon.svg`), HOME, inUse)).toBeNull();
   });
 
   it('sign-in stays on the lefthanddev address, from both hosts', () => {
@@ -126,20 +151,31 @@ describe('what publiSH says, and what is kept', () => {
     expect(s).toMatchObject({ domain: DOMAIN, waiting: null });
   });
 
-  it('the domain is kept for an outage: this Worker’s, then the database’s; a removal clears it', async () => {
+  it('expires redirects even if the shop cannot reach publiSH, and a removal clears the stored address', async () => {
     const sqlite = migrated();
     const env = { SITE: KEY, DB: d1(sqlite) };
     expect((await currentStage(env, 0, answer({ state: 'open', stage: 'live', domain: DOMAIN }))).domain).toEqual(inUse);
     expect(await storedDomain(d1(sqlite))).toBe(DOMAIN);
     // publiSH down, same Worker.
     expect((await currentStage(env, STAGE_MEMO_MS, fails)).domain).toEqual(inUse);
+    const expired = await currentStage(env, DOMAIN_STATUS_MAX_AGE_MS, fails);
+    expect(expired.domain).toEqual({ ...NO_DOMAIN, serving: DOMAIN, originHost: DOMAIN });
+    expect(routeHost(req(`https://${HOME}/products`), HOME, expired.domain)).toBeNull();
+    expect(routeHost(req(`https://${DOMAIN}/products`), HOME, expired.domain)).toBeNull();
     // publiSH down, a new Worker.
     resetStageMemo();
-    expect((await currentStage(env, 0, fails)).domain).toEqual(inUse);
+    expect((await currentStage(env, 0, fails)).domain).toEqual({ ...NO_DOMAIN, serving: DOMAIN, originHost: DOMAIN });
     // The owner removed it: gone at once, and from the database.
     resetStageMemo();
     expect((await currentStage(env, 0, answer({ state: 'open', stage: 'live' }))).domain).toEqual(NO_DOMAIN);
     expect(await storedDomain(d1(sqlite))).toBeNull();
+  });
+
+  it('a stale edge response cannot renew the shop redirect', async () => {
+    const env = { SITE: KEY, DB: d1(migrated()) };
+    const cached = answer({ state: 'open', stage: 'live', domain: DOMAIN, domainExpiresAt: 100_000 });
+    expect((await currentStage(env, 99_999, cached)).domain).toEqual(inUse);
+    expect((await currentStage(env, 100_000, cached)).domain).toEqual({ ...NO_DOMAIN, serving: DOMAIN, originHost: DOMAIN });
   });
 
   it('a waiting domain is not kept, and nothing breaks before migration 0081', async () => {
@@ -194,10 +230,12 @@ describe('the run-time address', () => {
 
 describe('the Worker entry', () => {
   let sqlite: DatabaseSync;
-  const app = vi.spyOn(stub, 'fetch') as unknown as { mock: { calls: unknown[][] }; mockClear: () => void };
+  const handler = vi.spyOn(stub, 'fetch');
+  const app = handler as unknown as { mock: { calls: unknown[][] }; mockClear: () => void };
   const envOf = () => app.mock.calls.at(-1)?.[1] as Record<string, string>;
-  const go = (url: string, method = 'GET') =>
-    worker.fetch(new Request(url, { method, headers: { accept: 'text/html' } }), { SITE: KEY, SITE_CONFIG: config, STAGE_FROM: 'publish', SHOP_ENV: 'staging', NEXT_PUBLIC_SITE_URL: `https://${HOME}`, DB: d1(sqlite), ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }, { waitUntil: () => {} });
+  const serve = (request: Request) =>
+    worker.fetch(request, { SITE: KEY, SITE_CONFIG: config, STAGE_FROM: 'publish', SHOP_ENV: 'staging', NEXT_PUBLIC_SITE_URL: `https://${HOME}`, DB: d1(sqlite), ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }, { waitUntil: () => {} });
+  const go = (url: string, method = 'GET') => serve(new Request(url, { method, headers: { accept: 'text/html' } }));
   const say = (body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(body)));
   beforeEach(() => {
     sqlite = migrated();
@@ -239,9 +277,44 @@ describe('the Worker entry', () => {
     expect((await go(`https://${DOMAIN}/`)).status).toBe(421);
   });
 
+  it('keeps the checkout origin after a timeout lets the redirect expire, until the board removes it', async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const checkout = (host: string, origin: string) => {
+      const request = new Request(`https://${host}/api/checkout/session`, { method: 'POST', headers: { origin } });
+      handler.mockImplementationOnce(async () => new Response(null, { status: isSameOrigin(request) ? 204 : 403 }));
+      return serve(request);
+    };
+    try {
+      say({ state: 'open', stage: 'live', domain: DOMAIN });
+      await go(`https://${DOMAIN}/menu`);
+      clock.mockReturnValue(now + DOMAIN_STATUS_MAX_AGE_MS);
+      vi.stubGlobal('fetch', fails);
+      expect((await go(`https://${HOME}/menu`)).status).toBe(200);
+      expect((await checkout(DOMAIN, `https://${DOMAIN}`)).status).toBe(204);
+      expect((await checkout(DOMAIN, 'https://other.example.org')).status).toBe(403);
+      resetStageMemo();
+      expect((await checkout(DOMAIN, `https://${DOMAIN}`)).status).toBe(204);
+      resetStageMemo();
+      say({ state: 'open' });
+      expect((await checkout(DOMAIN, `https://${DOMAIN}`)).status).toBe(204);
+      resetStageMemo();
+      say({ state: 'open', stage: 'live', serving: DOMAIN });
+      expect((await checkout(DOMAIN, `https://${DOMAIN}`)).status).toBe(204);
+      resetStageMemo();
+      say({ state: 'open', stage: 'live' });
+      expect((await checkout(HOME, `https://${DOMAIN}`)).status).toBe(403);
+      resetStageMemo();
+      say({ state: 'open', stage: 'live', serving: DOMAIN });
+      expect((await checkout(DOMAIN, `https://${DOMAIN}`)).status).toBe(403);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('a site whose stage isn’t the board’s never checks hosts', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not ask'); }));
-    const res = await worker.fetch(new Request('https://anything.example.org/menus'), { SITE: '3d4u', DB: d1(sqlite), ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }, { waitUntil: () => {} });
+    const res = await worker.fetch(new Request('https://anything.example.org/menus'), { SITE: '4u3d', DB: d1(sqlite), ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }, { waitUntil: () => {} });
     expect(res.status).toBe(200);
   });
 });
@@ -262,16 +335,16 @@ describe('publiSH’s side', () => {
     boardDb.exec("UPDATE site_domains SET status = 'verified'");
     expect(await status()).toEqual({ state: 'open', stage: 'preview', waiting: DOMAIN });
     boardDb.exec("UPDATE hosted_sites SET status = 'customer'");
-    expect(await status()).toEqual({ state: 'open', stage: 'live', domain: DOMAIN });
+    expect(await status()).toEqual({ state: 'open', stage: 'live', domain: DOMAIN, domainExpiresAt: expect.any(Number) });
     // It stays the address in every stage after that (the owner's decision 3).
     boardDb.exec("UPDATE hosted_sites SET status = 'trial'");
-    expect(await status()).toEqual({ state: 'open', stage: 'trial', domain: DOMAIN });
+    expect(await status()).toEqual({ state: 'open', stage: 'trial', domain: DOMAIN, domainExpiresAt: expect.any(Number) });
     // Its records stopped working (the daily check): the site goes back to its lefthanddev address until they're fixed.
     boardDb.exec("UPDATE site_domains SET status = 'pending'");
     expect(await status()).toEqual({ state: 'open', stage: 'trial' });
     expect(await lookup(DOMAIN)).toEqual({ site: null });
     boardDb.exec("UPDATE site_domains SET status = 'verified'");
-    expect(await status()).toEqual({ state: 'open', stage: 'trial', domain: DOMAIN });
+    expect(await status()).toEqual({ state: 'open', stage: 'trial', domain: DOMAIN, domainExpiresAt: expect.any(Number) });
   });
 
   it('the forwarder’s lookup names only a verified domain’s site', async () => {

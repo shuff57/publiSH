@@ -1,0 +1,150 @@
+.page {
+  padding-top: 32px;
+  padding-bottom: 80px;
+}
+
+.crumb {
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crumbLink,
+.crumbCurrent {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.crumbLink { color: var(--text-muted); }
+.crumbCurrent { color: var(--text); }
+
+.crumbSep {
+  color: var(--border);
+  font-size: 11px;
+}
+
+.layout {
+  display: flex;
+  gap: 56px;
+  align-items: flex-start;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.name {
+  font-size: clamp(26px, 3.5vw, 38px);
+  font-weight: 400;
+  margin-bottom: 10px;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.price {
+  font-size: 18px;
+  font-weight: 300;
+  color: var(--text);
+  margin-bottom: 28px;
+  letter-spacing: 0.04em;
+}
+
+.section { margin-bottom: 28px; }
+
+.sectionLabel { margin-bottom: 12px; }
+
+.factList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.fact {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.factDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.about {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.aboutLabel { margin-bottom: 10px; }
+
+.aboutText {
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.85;
+  color: var(--text-muted);
+}
+
+@media (max-width: 767px) {
+  .layout {
+    flex-direction: column;
+    gap: 32px;
+  }
+  .crumb { margin-bottom: 16px; }
+  .name { font-size: clamp(22px, 6vw, 32px); }
+  .price { font-size: 16px; margin-bottom: 20px; }
+  .info { padding-top: 0; }
+}
+
+
+.lines { white-space: pre-line; }
+
+.alertConfirmed {
+  margin-top: 20px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.finalSale {
+  display: inline-block;
+  margin: 0 0 16px;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.detailText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.policyBlurb {
+  margin: 28px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.policyBlurb a {
+  text-decoration: underline;
+}

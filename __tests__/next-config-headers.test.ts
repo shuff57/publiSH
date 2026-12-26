@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('@opennextjs/cloudflare', () => ({ initOpenNextCloudflareForDev: () => {} }));
 
 import nextConfig from '../next.config';
-import { securityHeaders } from '@/lib/security-headers';
+import { buildCsp, securityHeaders } from '@/lib/security-headers';
 
 const dev = process.env.NODE_ENV === 'development';
 
@@ -32,5 +32,19 @@ describe('next.config headers()', () => {
     const other = Object.fromEntries(securityHeaders(dev).map((x) => [x.key, x.value]));
     expect(other['X-Frame-Options']).toBe('DENY');
     expect(other['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+  });
+
+  it('gives /maker no wider img-src at build time (its "Made together" photos come from publiSH, added at run time by lib/maker-csp.ts)', async () => {
+    const rules = await nextConfig.headers!();
+    expect(rules.find((r) => r.source === '/maker')).toBeUndefined();
+    expect(buildCsp(dev)).not.toMatch(/img-src [^;]*https:(\s|;|$)/);
+  });
+
+  it('gives a review photo a policy that runs and loads nothing, after (so in place of) the site-wide one', async () => {
+    const rules = await nextConfig.headers!();
+    const at = rules.findIndex((r) => r.source === '/api/review-photos/:id');
+    const all = rules.findIndex((r) => r.source === '/:path((?!builder/|demo/).*)');
+    expect(at).toBeGreaterThan(all);
+    expect(rules[at]!.headers).toEqual([{ key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" }]);
   });
 });

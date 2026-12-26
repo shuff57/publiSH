@@ -4,8 +4,10 @@
 // site stays up: the check can fail, but it never takes a site down by mistake. Nothing is deleted.
 import type { SiteState } from './trials';
 import { cleanDomain } from './site-domain';
+import { stableSiteKey } from './sites';
 
 const DEFAULT_BASE = 'https://publish.lefthanddev.com';
+export const SITE_STATUS_CACHE_SECONDS = 60;
 
 /**
  * What publiSH says about this site: open, paused or down, and (for a site whose stage is chosen on the owner
@@ -17,7 +19,10 @@ export interface SiteStatus {
   stage: 'preview' | 'trial' | 'live' | null;
   /** The site's own domain in use, and one verified but not in use yet (lib/site-domain.ts). Null when none or not answered. */
   domain: string | null;
+  domainExpiresAt?: number;
   waiting: string | null;
+  serveWaiting?: boolean;
+  serving?: string;
   answered: boolean;
 }
 
@@ -25,21 +30,25 @@ export async function siteStatus(env: { TRIAL_STATUS_URL?: string }, key: string
   const none: SiteStatus = { state: 'open', stage: null, domain: null, waiting: null, answered: false };
   try {
     const base = (env.TRIAL_STATUS_URL || DEFAULT_BASE).replace(/\/$/, '');
-    const res = await fetchImpl(`${base}/api/publish/trial-status?site=${encodeURIComponent(key)}`, {
+    const res = await fetchImpl(`${base}/api/publish/trial-status?site=${encodeURIComponent(stableSiteKey(key))}`, {
       signal: AbortSignal.timeout(1500),
       // Cloudflare's edge cache, so a busy site doesn't ask on every page.
-      cf: { cacheTtl: 60, cacheEverything: true },
+      cf: { cacheTtl: SITE_STATUS_CACHE_SECONDS, cacheEverything: true },
     } as RequestInit);
     if (!res.ok) {
       // Failing open is deliberate, but silent it would hide a pause that never works: say so in the Worker's logs.
       console.error('[pause] publiSH did not answer the status check; leaving the site up', res.status);
       return none;
     }
-    const body = (await res.json()) as { state?: unknown; stage?: unknown; domain?: unknown; waiting?: unknown };
+    const body = (await res.json()) as { state?: unknown; stage?: unknown; domain?: unknown; domainExpiresAt?: unknown; waiting?: unknown; serveWaiting?: unknown; serving?: unknown };
     const state = body.state === 'paused' || body.state === 'down' ? body.state : 'open';
     const stage = body.stage === 'preview' || body.stage === 'trial' || body.stage === 'live' ? body.stage : null;
     // Only a clean client hostname is taken (never ours, never a URL), so an odd answer can't send visitors anywhere.
-    return { state, stage, domain: cleanDomain(body.domain), waiting: cleanDomain(body.waiting), answered: true };
+    const domain = cleanDomain(body.domain);
+    const waiting = cleanDomain(body.waiting);
+    const serving = cleanDomain(body.serving);
+    const expiry = typeof body.domainExpiresAt === 'number' && Number.isFinite(body.domainExpiresAt) ? { domainExpiresAt: body.domainExpiresAt } : {};
+    return { state, stage, domain, waiting, ...expiry, ...(serving ? { serving } : {}), ...(body.serveWaiting === true ? { serveWaiting: true } : {}), answered: true };
   } catch (err) {
     console.error('[pause] could not ask publiSH for the status; leaving the site up', (err as { name?: string })?.name ?? 'error');
     return none;

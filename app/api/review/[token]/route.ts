@@ -4,6 +4,8 @@ import { getReviewContext, saveEntry, validateEntry } from '@/lib/guest-book';
 import { sendReviewAlert } from '@/lib/email/send';
 import { limitByIp } from '@/lib/rate-limit';
 import { isSameOrigin } from '@/lib/same-origin';
+import { dropUnratedPhotos } from '@/lib/review-photos';
+import { imagesBucketOrNull } from '@/lib/r2';
 import type { ApiResponse } from '@/lib/types';
 
 const bad = (error: string, status = 400) => NextResponse.json<ApiResponse<never>>({ success: false, error }, { status });
@@ -28,6 +30,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const v = validateEntry(body);
   if (!v.ok) return bad(v.error);
   const { id, created } = await saveEntry(db, ctx, v.value);
+  // A piece no longer rated loses its photo, row and file (lib/review-photos.ts).
+  await dropUnratedPhotos(db, imagesBucketOrNull(), id);
   if (created) {
     await sendReviewAlert({ orderId: ctx.orderId, name: ctx.displayName, rating: v.value.rating, comment: v.value.comment }).catch((err) =>
       console.error('[review] maker alert failed', err)

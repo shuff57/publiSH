@@ -4,16 +4,16 @@
  * Run with: npx tsx scripts/seed.ts [--remote | --staging | --site <key>]   (default: local D1)
  *   --site <key>: another site's staging database (scripts/new-site.mjs), e.g. --site example
  * Requires ADMIN_EMAIL. ADMIN_PASSWORD is optional: admins sign in with LeftHandDev (Rauthy group
- * `<SITE>-admin`, e.g. `3d4u-admin`, plus this row). Give it for local dev, where the password sign-in works
+ * site's `adminGroup`, for 4U3D `3d4u-admin`, else `<SITE>-admin`, plus this row). Give it for local dev, where the password sign-in works
  * until PASSWORD_LOGIN=off (lib/auth/grace.ts); without it the row gets a random password nobody knows.
  *
- * Schema/product seeds are handled by `wrangler d1 migrations apply 3d4u --local`.
+ * Schema/product seeds are handled by `wrangler d1 migrations apply 3d4u --local` (4U3D's D1 keeps its name 3d4u).
  */
 
 import { execFileSync } from 'child_process';
 import { hashPassword } from '../lib/auth/password';
 import { insertAdminSql, randomPasswordCredentials } from './admin-seed';
-import { siteTarget } from './site-target';
+import { D1_PROD_NAME, D1_STAGING_NAME, siteTarget } from './site-target';
 
 async function main() {
   const email = process.env.ADMIN_EMAIL;
@@ -29,12 +29,12 @@ async function main() {
   const remote = process.argv.includes('--remote');
   const staging = process.argv.includes('--staging');
   const site = siteTarget(process.argv);
-  const target = site ?? (staging ? ['3d4u-staging', '--remote', '--env', 'staging'] : remote ? ['3d4u', '--remote'] : ['3d4u', '--local']);
+  const target = site ?? (staging ? [D1_STAGING_NAME, '--remote', '--env', 'staging'] : remote ? [D1_PROD_NAME, '--remote'] : [D1_PROD_NAME, '--local']);
   const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: 'YOUR_CLOUDFLARE_ACCOUNT_ID' };
 
   if (!remote && !staging && !site) {
     console.log('Applying migrations...');
-    execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', '3d4u', '--local'], {
+    execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', D1_PROD_NAME, '--local'], {
       stdio: 'inherit',
       cwd: process.cwd(),
     });

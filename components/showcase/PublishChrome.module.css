@@ -6,17 +6,84 @@
 .sh { color: var(--accent-hover); }
 .nav { display: flex; align-items: center; gap: 1.5rem; }
 .link { font: 500 0.95rem var(--font-ui); color: var(--text-muted); text-decoration: none; }
+/* A tap target at least 44px tall; the bar's own 64px minimum height already has room for it, so nothing moves. */
+.link { display: inline-flex; align-items: center; min-height: 44px; }
+/* The skip link lands here; it is never a visible stop. */
+.page:focus { outline: none; }
 .link:hover, .link[aria-current='page'] { color: var(--text-strong); }
 .link[aria-current='page'] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
-.cta { min-height: 40px; padding: 0 1.1rem; }
-.foot { border-top: 1px solid var(--border); padding: 1.5rem 0 5.5rem; color: var(--text-subtle); font: 400 0.9rem var(--font-ui); }
+.cta { min-height: 44px; padding: 0 1.1rem; }
+/* Start is the current page here. Keep its place in the phone header and give Send the emphasis. */
+.link.cta { display: inline-flex; padding-inline: 0; }
+.top:has(.link.cta) { background: var(--bg); }
+/* Try other looks (Home, Templates; components/showcase/TryIt.tsx TryItHeaderButton): in the header, not floating
+   over the page, so it never covers a photo, a card or a corner control and stays in view with the header. A quiet
+   outlined pill, so the purple Start your site stays the header's one filled button. */
+.try { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--text) 40%, transparent); border-radius: 999px; background: transparent; color: var(--text); font: 500 0.95rem var(--font-ui); cursor: pointer; }
+.try:hover, .try[aria-expanded='true'] { border-color: var(--text-strong); color: var(--text-strong); }
+.try:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tryShort { display: none; }
+.foot { border-top: 1px solid var(--border); padding: 1rem 0 2rem; color: var(--text-subtle); font: 400 0.9rem var(--font-ui); }
 .foot a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* Footer links: each a 44px-tall target, the same gap between them (the list sits half a gap out so its text lines up with the page edge). */
+.footNav ul { display: flex; flex-wrap: wrap; gap: 0 0.5rem; margin: 0 -0.5rem; padding: 0; list-style: none; }
+.footNav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0.5rem; }
+/* Under 1100px the header has no room for all its words (with Makers in the menu it would wrap to a second row):
+   the icon and the short word Try, the first word of the name the page's copy uses. "Try other looks" stays its
+   name and its tooltip. */
+@media (max-width: 1099px) {
+  .try { padding: 0 12px; }
+  .tryShort { display: inline; }
+  .tryLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Phones: two rows at most. Row one is the wordmark with Start your site beside it; row two is the links
+   (Templates, Pricing, Hosted sites, Log in). Home is the wordmark. The Start button stays, lifted out of
+   the nav's row so the two rows stay short (about 90px, not 130). */
 @media (max-width: 720px) {
+  .top .wrap { position: relative; min-height: 0; row-gap: 0; }
   .link { display: none; }
-  .link[href='/templates'], .link.login { display: inline; }
+  .nav { flex: 1 1 100%; flex-wrap: wrap; gap: 0 1rem; }
+  .link[href='/templates'], .link[href='/pricing'], .link[href='/hosted-sites'], .link.login { display: inline-flex; align-items: center; min-height: 44px; padding-block: 0; margin-block: 0; }
+  /* 10px above both rows, so the Start button no longer touches the top of the screen; the wordmark moves down with it. */
+  .top .wrap { padding-top: 10px; }
+  .cta { position: absolute; top: 10px; right: 0; min-height: 44px; padding: 0 0.9rem; }
+  /* Row one: the wordmark, then the Try button (icon and word, a little tighter) 6px after it, clear of Start your
+     site from 375px up (measured: at 375 the gap to it is 9px). */
+  .top .wrap { column-gap: 6px; }
+  .try { margin: 0 auto 0 0; padding: 0 10px; gap: 4px; }
+  .try svg { width: 16px; height: 16px; }
 }
 @media (max-width: 420px) {
-  .nav { gap: 1rem; }
+  .nav { gap: 0 0.75rem; }
 }
+/* Under 375px there is no room beside Start your site: the button takes its own row, under the links. */
+@media (max-width: 374px) {
+  .try { order: 1; }
+}
+/* The Start page's request form is lhd-contact's embed (contact.lefthanddev.com/embed.js), which draws its own
+   black square Send button and puts each "(optional)" on a line of its own. Here its button is the page's primary
+   button (the same filled look as .btn), and "(optional)" sits right after the label. */
+/* Each label is a wrapping row: its words, then the mark, then the box on a line of its own below them. The
+   embed builds label > [words][span.lhd-cf-hint "(optional)"][box], and "(required)" below is the label's
+   ::after, its last child: ordering the box last puts both marks in the same place, right after the label's words. */
+.page :global(.lhd-cf) > label { display: flex; flex-wrap: wrap; align-items: baseline; }
+.page :global(.lhd-cf) > label > :is(input, select, textarea) { order: 2; flex: 0 0 100%; display: block; margin-top: 0.35rem; min-height: 44px; }
+.page :global(.lhd-cf .lhd-cf-hint) { order: 1; margin-left: 0.3em; }
+/* The embed marks a field "(optional)" when it is not required. Say "(required)" the same plain way, in words
+   (the embed puts the required attribute on name, email, message and the kind of site). Browsers without :has() just show no mark. */
+.page :global(.lhd-cf) > label:has(:is(input, select, textarea):required)::after { content: '(required)'; order: 1; margin-left: 0.3em; font-weight: 400; opacity: 0.75; font-size: 0.9em; }
+.page :global(.lhd-cf) button { min-height: 44px; padding: 0 2rem; border-radius: var(--radius-btn); background: var(--btn-bg); color: var(--btn-text); font: 600 11px var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; }
+.page :global(.lhd-cf) button:hover:not([disabled]) { background: var(--btn-hover); }
 /* Small lines above headings take the accent here (on creators' sites they take the menu's colour). */
 .page { --season: var(--accent-hover); --season-text: var(--accent-hover); }
+/* Small print on these pages: eyebrow labels and text links stay letter-spaced capitals but are 12px, not 11px
+   (matched by their section class, so the shared section styles that creators' own sites use are left as they are). */
+.page :is([class*='sections_eyebrow'], [class*='sections_textLink']) { font-size: 12px; }
+.page [class*='sections_textLink'] { min-height: 44px; }
+/* Every button on these pages is at least 44px tall. */
+.page :global(.btn) { min-height: 44px; }
+/* One filled button per screen (UX council, 2026-12-20). On Pricing the plans' Start with Shop is the filled one,
+   so the opening section's buttons take the outlined look, words and links unchanged. Keyed on the section's id
+   (TryIt's wrapper), so creators' own sites, which share the hero section, keep their filled first button. */
+.page [data-try-sid='price-hero'] :global(.btn) { background: transparent; color: var(--text); border: 1px solid var(--text); padding: 13px 32px; box-shadow: none; }
+.page [data-try-sid='price-hero'] :global(.btn):hover { background: var(--text); color: var(--bg); transform: none; }

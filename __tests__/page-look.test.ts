@@ -43,14 +43,14 @@ describe('a page draft that carries a site look', () => {
   });
 
   it('saving the draft keeps the look but leaves the site style alone', async () => {
-    const res = await page.PUT(req('PUT', { doc: doc({ look }) }), ctx);
+    const res = await page.PUT(req('PUT', { doc: doc({ look }), revision: (await store.getPageState(d1(sqlite), 'home')).editRevision }), ctx);
     expect(res.status).toBe(200);
     expect((await store.getPageState(d1(sqlite), 'home')).draft?.look).toEqual(look);
     expect(await theme.getSiteTheme(d1(sqlite))).toBeNull();
   });
 
   it('publishing makes it the site style, and the published page keeps no look', async () => {
-    const res = await page.POST(req('POST', { doc: doc({ look }) }), ctx);
+    const res = await page.POST(req('POST', { doc: doc({ look }), revision: (await store.getPageState(d1(sqlite), 'home')).editRevision }), ctx);
     expect(res.status).toBe(200);
     theme.resetThemeCache();
     expect(await theme.getSiteTheme(d1(sqlite))).toEqual(look);
@@ -59,9 +59,39 @@ describe('a page draft that carries a site look', () => {
     expect(state.published?.sections[0].id).toBe('intro');
   });
 
+  it('can publish just Home and keep its new look in the draft and out of history', async () => {
+    const db = d1(sqlite);
+    await theme.saveSiteTheme(db, { palette: 'forest', accent: null, fonts: 'bold', buttons: 'soft' });
+    await page.PUT(req('PUT', { doc: doc({ look }), revision: (await store.getPageState(d1(sqlite), 'home')).editRevision }), ctx);
+    const res = await page.POST(req('POST', { doc: doc(), draftLook: look, revision: (await store.getPageState(d1(sqlite), 'home')).editRevision }), ctx);
+    expect(res.status).toBe(200);
+    theme.resetThemeCache();
+    expect((await theme.getSiteTheme(db))?.palette).toBe('forest');
+    const state = await store.getPageState(db, 'home');
+    expect(state.published?.sections[0].id).toBe('intro');
+    expect(state.published?.look).toBeUndefined();
+    expect(state.draft).toEqual({ ...state.published, look });
+    expect(state.versions).toHaveLength(1);
+    const [version] = sqlite.prepare('SELECT doc FROM site_page_versions WHERE page_key = ?').all('home');
+    expect(JSON.parse(String(version?.doc))).toEqual(state.published);
+    expect((await page.POST(req('POST', { doc: state.draft, revision: state.editRevision }), ctx)).status).toBe(200);
+    expect((await store.getPageState(db, 'home')).draft).toBeNull();
+    theme.resetThemeCache();
+    expect((await theme.getSiteTheme(db))?.palette).toBe('ivory');
+  });
+
+  it('rejects invalid or conflicting deferred looks before changing the page or style', async () => {
+    for (const payload of [{ doc: doc(), draftLook: { palette: 'invalid' } }, { doc: doc({ look }), draftLook: look }]) {
+      expect((await page.POST(req('POST', payload), ctx)).status).toBe(400);
+    }
+    const db = d1(sqlite);
+    expect((await store.getPageState(db, 'home')).published).toBeNull();
+    expect(await theme.getSiteTheme(db)).toBeNull();
+  });
+
   it('publishing a page without a look keeps the current style', async () => {
     await theme.saveSiteTheme(d1(sqlite), { palette: 'forest', accent: null, fonts: 'bold', buttons: 'soft' });
-    await page.POST(req('POST', { doc: doc() }), ctx);
+    await page.POST(req('POST', { doc: doc(), revision: (await store.getPageState(d1(sqlite), 'home')).editRevision }), ctx);
     theme.resetThemeCache();
     expect((await theme.getSiteTheme(d1(sqlite)))?.palette).toBe('forest');
   });

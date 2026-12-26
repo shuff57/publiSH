@@ -14,7 +14,7 @@ import { POST } from '@/app/api/admin/privacy-requests/[id]/delete-data/route';
 const rows = (sql: string, ...a: unknown[]) => sqlite.prepare(sql).all(...a);
 const db = () => d1(sqlite);
 const call = (id: number | string) =>
-  POST(new Request('http://localhost/x', { method: 'POST' }), { params: Promise.resolve({ id: String(id) }) });
+  POST(new Request('http://localhost/x', { headers: { origin: 'http://localhost' }, method: 'POST' }), { params: Promise.resolve({ id: String(id) }) });
 
 beforeEach(() => {
   sqlite = openMemoryDb();

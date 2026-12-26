@@ -2,59 +2,14 @@
 // rate_limits, migration 0033): one atomic upsert per request. Counting in D1 keeps it
 // testable and needs no extra Cloudflare binding. If the counter store itself errors we fail
 // open (log and allow) so a database hiccup never locks customers out of login or checkout
-// forms. Windows are short on purpose; the daily purge removes rows once their window is over (lib/retention.ts).
+// forms. The policies and their windows are in lib/rate-policies.ts; the daily purge removes rows once the longest
+// window is over (lib/retention.ts).
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
 import { rateLimitedMessage } from '@/lib/rate-limit-message';
+import { RATE_POLICIES, type RatePolicy, type RatePolicyName } from './rate-policies';
 
-export interface RatePolicy {
-  /** Requests allowed per window, per client. */
-  limit: number;
-  /** Window length in seconds. */
-  windowSec: number;
-}
-
-export const RATE_POLICIES = {
-  login: { limit: 20, windowSec: 15 * 60 },
-  // login counters count FAILED attempts only (see lib/auth/login-limit.ts)
-  loginEmail: { limit: 8, windowSec: 15 * 60 },
-  loginEmailAny: { limit: 40, windowSec: 15 * 60 },
-  register: { limit: 5, windowSec: 60 * 60 },
-  passwordRequest: { limit: 10, windowSec: 60 * 60 },
-  passwordReset: { limit: 10, windowSec: 60 * 60 },
-  contact: { limit: 10, windowSec: 60 * 60 },
-  notify: { limit: 10, windowSec: 60 * 60 },
-  notifyConfirm: { limit: 20, windowSec: 60 * 60 },
-  privacyRequest: { limit: 5, windowSec: 60 * 60 },
-  privacyConfirm: { limit: 20, windowSec: 60 * 60 },
-  newsletter: { limit: 5, windowSec: 60 * 60 },
-  newsletterLink: { limit: 20, windowSec: 60 * 60 },
-  booking: { limit: 10, windowSec: 60 * 60 },
-  bookingLink: { limit: 30, windowSec: 60 * 60 },
-  reviewReport: { limit: 20, windowSec: 60 * 60 },
-  checkout: { limit: 20, windowSec: 60 * 60 },
-  // Sales tax previews while the buyer fills in their address at checkout.
-  taxQuote: { limit: 60, windowSec: 60 * 60 },
-  // Discount codes typed at checkout: enough for typos, too few to guess codes.
-  discountCode: { limit: 20, windowSec: 60 * 60 },
-  reviewCreate: { limit: 10, windowSec: 60 * 60 },
-  reviewReply: { limit: 20, windowSec: 60 * 60 },
-  reviewVote: { limit: 60, windowSec: 60 * 60 },
-  accountDelete: { limit: 5, windowSec: 60 * 60 },
-  // Admin "change your password" (Settings): limits guesses at the current password.
-  adminPassword: { limit: 10, windowSec: 60 * 60 },
-  // every NextAuth POST (sign-out, provider start, callbacks) except the credentials guesses, which loginAllowed covers
-  authRoutes: { limit: 120, windowSec: 60 * 60 },
-  // Ask AI in publiSH's public editor sandbox (decided 2026-12-05): 3 a day per visitor, 300 a day in all.
-  sandboxAi: { limit: 3, windowSec: 24 * 60 * 60 },
-  sandboxAiAll: { limit: 300, windowSec: 24 * 60 * 60 },
-  // publiSH's one login page (app/api/publish/login): every attempt counts, per visitor.
-  publishLogin: { limit: 10, windowSec: 15 * 60 },
-  // publiSH's invite-only intake (app/api/publish/join): every call counts, the link check and the submit.
-  join: { limit: 20, windowSec: 60 * 60 },
-} as const satisfies Record<string, RatePolicy>;
-
-export type RatePolicyName = keyof typeof RATE_POLICIES;
+export { RATE_POLICIES, type RatePolicy, type RatePolicyName };
 
 /**
  * The client IP, or null when it cannot be trusted. In production only cf-connecting-ip counts:
@@ -111,6 +66,22 @@ export async function checkRateLimit(
   } catch (err) {
     console.error('[rate-limit] counter failed, allowing request', policy, err);
     return { allowed: true, retryAfterSec: 0 };
+  }
+}
+
+/**
+ * Gives back one hit checkRateLimit allowed, for work that then failed on our side, so a try that did nothing doesn't
+ * count. Only for the hit just allowed. Hits refused meanwhile are dropped with it: they counted for nothing either, and
+ * would otherwise keep the place it frees taken. Never throws.
+ */
+export async function returnRateLimitHit(db: D1Database, policy: RatePolicyName, subject: string): Promise<void> {
+  try {
+    await db
+      .prepare('UPDATE rate_limits SET count = MIN(count, ?) - 1 WHERE key = ? AND count > 0')
+      .bind(RATE_POLICIES[policy].limit, `${policy}:${subject}`)
+      .run();
+  } catch (err) {
+    console.error('[rate-limit] hit not given back', policy, err);
   }
 }
 

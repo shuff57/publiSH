@@ -1,0 +1,64 @@
+.bar {
+  background-color: var(--banner-bg);
+  overflow: hidden;
+  height: 34px;
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  font-family: var(--banner-font);
+  font-weight: var(--banner-weight);
+  color: var(--banner-text);
+}
+
+/* The words' own box, as wide as the bar, so the unseen button covers it all. */
+.ticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.pause:focus-visible {
+  outline: 2px solid var(--banner-text);
+  outline-offset: -4px;
+}
+
+/* Unseen until the button is reached by keyboard; always there for a screen reader. */
+.pauseLabel {
+  padding: 3px 10px;
+  background-color: var(--banner-text);
+  color: var(--banner-bg);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+}
+
+.pause:focus-visible .pauseLabel { opacity: 1; }
+
+/* Once the button is pressed (data-paused), only it decides. */
+.ticker:not([data-paused]):hover .track,
+.ticker:not([data-paused]):focus-within .track,
+.ticker[data-paused='true'] .track {
+  animation-play-state: paused;
+}
+
+/* Nothing moves, so there is nothing to pause. */
+@media (prefers-reduced-motion: reduce) {
+  .pause { display: none; }
+}

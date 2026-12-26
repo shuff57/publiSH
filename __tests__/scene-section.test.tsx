@@ -6,13 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { AREA_MIN, formatArea, NEW_AREA, overlap, parseArea } from '@/lib/builder/area';
 import { newSection } from '@/lib/builder/ops';
 import { validateDoc } from '@/lib/builder/validate';
-import type { PageDoc, Section } from '@/lib/builder/types';
+import type { LinkValue, PageDoc, Section } from '@/lib/builder/types';
 import { SECTION_DEFS } from '@/components/site-sections/defs';
 import { pageChecks } from '@/components/site-sections/checks';
 import { dragArea } from '@/components/site-sections/SceneEdit';
 import PageView from '@/components/site-sections/render';
 import { sampleShopData } from '@/components/site-sections/sample-shop';
+import { templateDoc } from '@/components/site-sections/templates';
 import { IMAGE_URL } from '@/lib/catalog-validate';
+import { CINEMATIC_ART, cinematicArtFor } from '@/components/site-sections/cinematic-scenes';
 
 const strict = { strict: true, isImageUrl: (u: string) => IMAGE_URL.test(u) };
 const loose = { ...strict, strict: false };
@@ -36,6 +38,21 @@ function farm(over: Record<string, unknown> = {}): Section {
   };
   return s;
 }
+
+it('uses the photographed workbench and its own motion in both 3D printing template galleries', () => {
+  for (const art of [false, true]) {
+    const doc = templateDoc('workbench', 'Example Studio', art);
+    const scene = doc.sections[0];
+    expect(scene.content.image).toBe(CINEMATIC_ART.workbench.image);
+    expect(scene.content.spots).toEqual(expect.arrayContaining([
+      { link: link('See what we make', '#workbench-pieces'), area: '69.5 79 22.5 18 50 53' },
+      { link: link('Write to us', '#workbench-request'), area: '54.5 75 13 20 52 46' },
+    ]));
+    expect(html(doc)).toContain(CINEMATIC_ART.workbench.motion);
+    expect(html(doc, true)).not.toContain(CINEMATIC_ART.workbench.motion);
+  }
+  expect(cinematicArtFor('/templates/scenes/printer-workbench.svg')).toBe('workbench');
+});
 
 describe('scene areas', () => {
   it('reads four or six numbers, with the pin in the centre by default', () => {
@@ -131,6 +148,35 @@ describe('scene section', () => {
   it('can show every spot name all the time', () => {
     expect(html(page(farm({ labels: 'always' })))).toMatch(/sceneAlways/);
     expect(html(page(farm()))).not.toMatch(/sceneAlways/);
+  });
+
+  it.each(['hoops', 'tutor', 'calculator'])('renders the %s opening with visible copy, navigation and matching illustration links', (key) => {
+    const doc = templateDoc(key, 'My service');
+    const v = validateDoc(doc, SECTION_DEFS, strict);
+    expect(v.ok, v.ok ? '' : v.error).toBe(true);
+    const out = html(doc);
+    expect(out).toMatch(/<h1 [^>]*>My service<\/h1>/);
+    expect(out).toContain('sceneLead');
+    expect(out).toContain('sceneActions');
+    expect(out).toContain('aria-label="Pause background motion"');
+    const spots = doc.sections[0].content.spots;
+    if (!Array.isArray(spots)) throw new Error('Expected an opening scene with spots');
+    for (const { link } of spots) {
+      const { href } = link as LinkValue;
+      expect(out.split(`href="${href}"`)).toHaveLength(3);
+      expect(out).toContain(`id="${href.slice(1)}"`);
+    }
+  });
+
+  it('keeps the floating play diagram visible as still artwork in the editor', () => {
+    const doc = templateDoc('hoops', 'Eastside Hoops');
+    const visitor = html(doc);
+    expect(visitor).toContain('data-tactics="true"');
+    expect(visitor).toContain('sceneTacticsCircle');
+    expect(visitor).not.toContain('data-still="true"');
+    const editor = html(doc, true);
+    expect(editor).toContain('data-tactics="true" data-still="true"');
+    expect(editor).not.toContain('Pause background motion');
   });
 
   it('asks for a picture description, and warns when spots cover each other', () => {

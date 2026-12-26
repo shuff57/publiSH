@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { LEGAL, TOTAL_NOTE } from '@/lib/legal';
+import { CART_TOTAL_NOTE, CHECKOUT_TOTAL_NOTE, LEGAL, cartPaymentLine } from '@/lib/legal';
 import { RETENTION_DAYS, ORDER_RECORD_YEARS } from '@/lib/retention';
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
@@ -51,8 +51,26 @@ describe('shipping, pickup and totals match the code', () => {
     expect(read('lib/email/send.ts')).toMatch(/ready_for_pickup/);
   });
   it('the total note is shown where totals are, and says what the total covers', () => {
-    expect(TOTAL_NOTE).toMatch(/pieces plus the shipping/i);
-    for (const f of ['app/cart/CartClient.tsx', 'app/checkout/CheckoutClient.tsx']) expect(read(f), f).toContain('TOTAL_NOTE');
+    expect(CART_TOTAL_NOTE).toMatch(/pieces, less any discount shown, plus the shipping shown.*codes and gift cards are taken off there/i);
+    expect(CHECKOUT_TOTAL_NOTE).toMatch(/pieces, less any discount shown, plus the shipping and any sales tax shown; a gift card is taken off after it/i);
+    // Each page its own note.
+    expect(read('app/cart/CartClient.tsx')).toContain('{CART_TOTAL_NOTE}');
+    expect(read('app/cart/CartClient.tsx')).not.toContain('CHECKOUT_TOTAL_NOTE');
+    expect(read('app/checkout/CheckoutClient.tsx')).toContain('{CHECKOUT_TOTAL_NOTE}');
+    expect(read('app/checkout/CheckoutClient.tsx')).not.toContain('CART_TOTAL_NOTE');
+  });
+  it('the cart does not promise a payment the checkout cannot take', () => {
+    expect(cartPaymentLine(true)).toBe('Secure payment by Stripe.');
+    const off = cartPaymentLine(false);
+    expect(off).toMatch(/Card payment isn’t open yet/);
+    expect(off).toMatch(/email us/i);
+    // No platform names or one-tap promises in either line.
+    expect(cartPaymentLine(true) + off).not.toMatch(/Link|one tap/);
+    // The cart page asks the same question as checkout (a payment key) and passes the answer on.
+    expect(read('app/cart/page.tsx')).toContain('stripeBrowserKeys');
+    expect(read('app/cart/page.tsx')).toContain('paymentsOpen={paymentsOpen}');
+    expect(read('app/cart/CartClient.tsx')).toContain('{cartPaymentLine(paymentsOpen)}');
+    expect(read('app/cart/CartClient.tsx')).not.toContain('returning Link customers');
   });
   it('status emails only come from the admin order routes, and /shipping lists when they are sent', () => {
     const callers = readdirSync(join(process.cwd(), 'app'), { recursive: true })
@@ -96,7 +114,8 @@ describe('privacy page matches the code', () => {
   it('names the services that actually receive data', () => {
     const page = read('components/policies/PrivacyBody.tsx');
     for (const s of ['Stripe', 'Link', 'Cloudflare', 'Left Hand Dev']) expect(page).toContain(s);
-    expect(page).not.toMatch(/Resend|back-in-stock|Minilytics|analytics\.example/i);
+    // Back-in-stock alerts are described for drop stores only (rendered and checked in restock-alerts.test.tsx).
+    expect(page).not.toMatch(/Resend|Minilytics|analytics\.example/i);
   });
   it('describes the Guest Book: what is public, quote consent, and deletion', () => {
     const page = read('components/policies/PrivacyBody.tsx');

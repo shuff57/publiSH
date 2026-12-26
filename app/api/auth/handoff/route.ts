@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
 import { HANDOFF_VISITOR_HEADER, adminByPassword, createHandoff, createPlatformOwnerHandoff, handoffSecret, hasHandoffSecret } from '@/lib/auth/handoff';
 import { releaseLoginAttempt, reserveLoginAttempt } from '@/lib/auth/login-limit';
-import { lhdAdminFor, lhdPlatformOwnerFor } from '@/lib/auth/lefthanddev';
+import { isLhdAuthEnabled, lhdAdminFor, lhdPlatformOwnerFor } from '@/lib/auth/lefthanddev';
 import { PASSWORD_LOGIN_ENDED, passwordLoginAllowed } from '@/lib/auth/grace';
-import { site } from '@/lib/site';
+import { site, takesHandoff } from '@/lib/site';
 
 // publiSH's one login page asks this site whether someone is one of its admins (lib/auth/handoff.ts).
 // Only publiSH can ask: without the shared secret this is a 404, as it is on a site without
@@ -24,9 +24,20 @@ import { site } from '@/lib/site';
 // Answer: { ok: true, path: '/login#handoff=<pass>', name } | { ok: false } (401: no match).
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
+/**
+ * GET: which ways this site can be signed in to, for publiSH's owner board (lib/sign-in-status.ts). The same gate as
+ * POST: without `publishLogin` and the shared secret this is a 404, so an answer itself proves the handoff works.
+ * Two booleans, nothing about anyone. Answer: { ok: true, signIn: { lhdOwn, password } }.
+ */
+export async function GET(req: Request) {
+  const secret = handoffSecret();
+  if (!takesHandoff() || !secret || !hasHandoffSecret(req, secret)) return json({ ok: false }, 404);
+  return json({ ok: true, signIn: { lhdOwn: isLhdAuthEnabled(), password: passwordLoginAllowed() } });
+}
+
 export async function POST(req: Request) {
   const secret = handoffSecret();
-  if (!site().publishLogin || !secret || !hasHandoffSecret(req, secret)) return json({ ok: false }, 404);
+  if (!takesHandoff() || !secret || !hasHandoffSecret(req, secret)) return json({ ok: false }, 404);
   let body: { email?: unknown; password?: unknown; lhd?: { email?: unknown; groups?: unknown } };
   try {
     body = await req.json();

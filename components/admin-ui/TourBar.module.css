@@ -1,0 +1,91 @@
+/* "Make it yours" step bar (TourBar.tsx): fixed above the full-screen editor, which starts below it. */
+.bar {
+  position: fixed; inset: 0 0 auto; z-index: 30;
+  display: flex; align-items: center; gap: 8px 20px;
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+  color: #fff; background: #4a2a86;
+}
+.text { flex: 1 1 320px; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 16px; }
+.title { font: 650 19px/1.3 var(--font-ui); outline: none; }
+.title small { margin-right: 10px; font: 500 15px var(--font-ui); color: #e4d8f8; }
+.dots { display: inline-flex; gap: 5px; margin-left: 10px; vertical-align: middle; }
+.dots i { width: 15px; height: 15px; display: grid; place-items: center; color: #4a2a86; border: 1.5px solid #e4d8f8; border-radius: 50%; }
+.dots i[data-done] { background: #e4d8f8; }
+/* Room for its ring, so it stays a mark of its own. */
+.dots i[data-here] { margin-inline: 4px; outline: 2px solid rgba(255, 255, 255, 0.55); outline-offset: 1px; }
+.hint { margin: 0; font: 400 17px/1.4 var(--font-ui); color: #fff; }
+.tick { display: inline-block; vertical-align: -4px; }
+.error { flex-basis: 100%; margin: 0; font-size: 16px; font-weight: 600; color: #ffd5cf; }
+.actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.next, .back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; font: 650 17px var(--font-ui); border-radius: 12px; cursor: pointer; }
+.next { color: #38205f; background: #fff; border: 1px solid #fff; }
+/* The caret is in their words: "Done typing" is the one filled button, and Next waits as an outline. */
+.wrap:has(:global([data-page-editor][data-typing]:not([data-panel='logo']))) .next { color: #fff; background: transparent; }
+.back { padding-inline: 12px; color: #fff; background: transparent; border: 1px solid transparent; }
+/* Only with a mouse: on a phone the shade of a press stays, and a pale Next looks switched off. */
+@media (hover: hover) {
+  .next:hover { background: #efe7fb; }
+  .wrap:has(:global([data-page-editor][data-typing]:not([data-panel='logo']))) .next:hover { background: rgba(255, 255, 255, 0.14); }
+  .back:hover, .close:hover { background: rgba(255, 255, 255, 0.14); }
+}
+/* One way on at a time: while the steps say "Next", the editor's own Publish waits (the last step is Publish, and Hide steps brings
+   it back) and Preview is plain words. */
+.wrap[data-guide='steps'] :global([data-designer] header:not([data-previewing]) [data-publish]) { display: none; }
+.wrap[data-guide='steps'] button:global([aria-label='Preview']):not([data-previewing] *):not(:disabled) { color: var(--text-strong); background: none; border-color: transparent; }
+@media (hover: hover) { .wrap[data-guide='steps'] button:global([aria-label='Preview']):not([data-previewing] *):not(:disabled):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); } }
+.close { flex: none; min-height: 48px; margin-left: 4px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 15px var(--font-ui); color: #fff; background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.short { display: none; }
+/* While the logo is open the line is about the logo, and says so once it is there. While they type, it says how to finish. */
+.ofLogo, .ofTyping, .wrap:has(:global([data-page-editor]:is([data-panel='logo'], [data-typing]))) .ofStep { display: none; }
+.wrap:has(:global([data-page-editor][data-typing]:not([data-panel='logo']))) .hint.ofTyping { display: block; }
+.wrap:has(:global([data-page-editor][data-panel='logo'])) .hint.ofLogo { display: block; }
+.ofLogo [data-added], .wrap:has(:global([data-logo-added])) .ofLogo > span:not([data-added]) { display: none; }
+.wrap:has(:global([data-logo-added])) .ofLogo [data-added] { display: inline; }
+
+/* The steps ask for one thing at a time, so the editor around them keeps only what they use: the way out, Undo, a look at the page,
+   Publish, and the panels for colors, the logo and a new part. In Preview, and on the last step, it can be seen at phone size too. The rest is there
+   for whoever hides the steps, and for everyone once the page is published. */
+.wrap[data-guide] :global([data-designer] :is([data-more], [data-rail='sections'], [data-rail='pages'])), .wrap[data-guide='steps'] :global([data-designer] header:not([data-previewing]) [data-sizes]) { display: none; }
+@media (max-width: 760px) {
+  /* All of these steps are about Home: the row says where the changes are, and the page keeps the room of a second one. */
+  .wrap[data-guide] :global([data-designer] header:not([data-previewing]) h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wrap[data-guide] :global([data-designer] [data-designer-status]:not([data-long])) { order: 0; flex: 1 1 90px; padding: 0 4px; font-size: 13px; line-height: 1.25; }
+}
+:is(.next, .back, .close):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-width: 760px) {
+  /* Phone: the step and its buttons on one row; what to do under both, with the way out of the steps at its end. */
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 8px 10px 4px 14px; }
+  .text { display: contents; }
+  .title { grid-column: 1; grid-row: 1; font-size: 16px; line-height: 1.25; }
+  .title small { display: flex; align-items: center; margin: 0 0 3px; font-size: 14px; white-space: nowrap; }
+  .actions { grid-column: 2; grid-row: 1; gap: 2px; }
+  .hint { grid-column: 1 / -1; grid-row: 2; align-self: center; padding: 4px 92px 4px 0; font-size: 16px; line-height: 1.35; }
+  .error { grid-column: 1 / -1; grid-row: 3; padding: 2px 0 6px; line-height: 1.35; }
+  .next { padding-inline: 11px; font-size: 15.5px; }
+  .next svg { display: none; }
+  .back { min-width: 44px; padding: 0 4px; font-size: 15.5px; }
+  .back svg { display: none; }
+  .dots { gap: 3px; margin-left: 5px; }
+  .dots i[data-here] { margin-inline: 3px; }
+  /* The same name as on a computer, in two lines. */
+  .toSite { display: block; }
+  .dots i { width: 12px; height: 12px; }
+  .short { display: inline; }
+  .wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .close { grid-column: 2; grid-row: 2; justify-self: end; align-self: center; min-height: 44px; margin: 0; padding: 0 2px; text-decoration: underline; text-underline-offset: 3px; }
+  .close svg { display: none; }
+  /* A sheet is open (the looks, the parts, the logo): it has its own title and words, and the bar is one row, so there is room for
+     it and the page. The ticks and Next stay. Only the usual editor ([data-designer]): in the others one of the tabs is always open. */
+  .wrap:has(:global([data-page-editor][data-designer][data-panel]:not([data-panel='none']))) :is(.hint, .hint.ofLogo, .hint.ofTyping, .close) { display: none; }
+}
+/* The advanced editor already starts at --editor-top; the guided one sets top: 0 inline, so this moves it down too
+   without touching the editor's own files. */
+.wrap :global([data-page-editor]) { top: var(--editor-top, 0px) !important; }
+/* Looking at the page as a visitor will: the steps wait. */
+.wrap:has([data-page-editor][data-previewing]) > .bar { display: none; }
+.wrap:has([data-page-editor][data-previewing]) :global([data-page-editor]) { top: 0 !important; }
+/* The last step is Publish: one button with that name, not two. Before it, the editor's own is there for anyone who is happy
+   already, and the preview always keeps it. */
+.wrap[data-guide=last] :global([data-designer] header:not([data-previewing]) [data-publish]) { display: none; }
+/* A narrow phone: the button's own word is enough, and the step's title stays on one line. */
+@media (max-width: 385px) { .where { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

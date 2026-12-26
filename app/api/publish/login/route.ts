@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getD1 } from '@/lib/db';
-import { askSites } from '@/lib/publish-login';
+import { askSites, publishLoginEnv } from '@/lib/publish-login';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { site } from '@/lib/site';
 import { PASSWORD_LOGIN_ENDED, passwordLoginAllowed } from '@/lib/auth/grace';
+import { choiceAllowed, loginSiteOrigins, readProvisioned } from '@/lib/publish-login-sites';
 
 // publiSH's one login page, the PASSWORD step (showcase Worker only; "Log in with LeftHandDev" is
 // ./start and ./callback): POST { email, password } → the sites those details sign in to, each with the
@@ -33,7 +34,13 @@ export async function POST(req: Request) {
     return json({ success: false, error: 'Too many tries. Wait 15 minutes and try again.' }, 429);
   }
   const answer = await askSites(email, password, ip);
-  if (answer.ok) return json({ success: true, data: { sites: answer.sites.map(({ name, url }) => ({ name, url })) } });
+  // Only links to the sites publiSH hands off to (lib/publish-login-sites.ts choiceAllowed), checked here.
+  if (answer.ok) {
+    const origins = loginSiteOrigins(publishLoginEnv(), await readProvisioned(getD1()));
+    const sites = answer.sites.map(({ name, url }) => ({ name, url })).filter((c) => choiceAllowed(c.url, origins));
+    if (sites.length) return json({ success: true, data: { sites } });
+    return json({ success: false, error: 'Signing in from here isn’t working right now. Sign in on your own site’s address instead.' }, 503);
+  }
   if (answer.throttled) return json({ success: false, error: 'Too many tries. Wait 15 minutes and try again.' }, 429);
   if (answer.unavailable) return json({ success: false, error: 'Signing in from here isn’t working right now. Sign in on your own site’s address instead.' }, 503);
   return json({ success: false, error: WRONG }, 401);

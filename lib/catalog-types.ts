@@ -61,11 +61,16 @@ export interface Piece {
   material: string;
   care: string;
   price: number;
+  /** A higher price it used to sell at, shown crossed out (lib/was-price.ts). */
+  wasPrice?: number | null;
   images: string[];
   finishes: Finish[];
   sizes: SizeOption[];
   /** The owner's names for the two choices (optionName). */
   optionNames: OptionNames;
+  /** The short line under Add to cart and the facts listed on the piece (a drop shop's look shows both). */
+  note?: string;
+  quickFacts?: string[];
   personalization: Personalization | null;
   stock: Stock;
   /** false = hidden draft, only visible in admin. */
@@ -149,3 +154,13 @@ export interface MakerPage {
   quote: string;
 }
 
+/** The story under "About it", without the short line when it begins with that whole sentence: the line is shown right above it. */
+export function storyAfter(short: string, story: string): string {
+  const [line, all] = [short.trim(), story.trim()];
+  if (!line || !all.startsWith(line)) return all;
+  const rest = all.slice(line.length);
+  const end = /^[.!?]*(?=\s|$)/.exec(rest);
+  // "Soft cotton" does not end a sentence in "Soft cotton, washed twice".
+  if (!end || !(end[0] || /[.!?]$/.test(line) || /^\s*$|^[ \t]*\n/.test(rest))) return all;
+  return rest.slice(end[0].length).trim();
+}

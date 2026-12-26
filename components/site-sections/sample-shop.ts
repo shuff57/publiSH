@@ -114,8 +114,8 @@ const SAMPLE_MENUS: Record<string, SampleMenu> = {
     note: 'A handful of things, made in small numbers.',
     accent: '#6E6A62',
     courses: [
-      { name: 'New in', items: [['Painted cup', 'Hand painted, never the same twice', 26, 'paint-cup'], ['Paint set', 'Six colours in a tin', 32, 'paint-jars']] },
-      { name: 'For the desk', items: [['Desk tray', 'Holds the small things', 22, 'desk-minimal'], ['Colour blocks', 'A set of five', 18, 'paint-blocks']] },
+      { name: 'New in', items: [['Painted cup', 'Hand painted, never the same twice', 26, 'paint-cup'], ['Paint set', 'Six colors in a tin', 32, 'paint-jars']] },
+      { name: 'For the desk', items: [['Desk tray', 'Holds the small things', 22, 'desk-minimal'], ['Color blocks', 'A set of five', 18, 'paint-blocks']] },
     ],
   },
 };

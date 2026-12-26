@@ -16,6 +16,8 @@
 // page says sign-in is not set up and shows no button.
 import { LHD_ISSUER } from '@/lib/auth/lefthanddev';
 import { constantTimeEqual } from '@/lib/auth/hex';
+import { siteContactScope } from '@/lib/publish-login-sites';
+import { STAGING_BOARD_ORIGIN } from '@/lib/staging-isolation';
 
 export const PUBLISH_LHD_COOKIE = '__Host-publish_lhd';
 export const PUBLISH_LHD_CALLBACK_PATH = '/api/publish/login/callback';
@@ -33,7 +35,7 @@ export interface PublishLhdConfig {
   clientSecret: string;
   /** Rauthy's issuer exactly as its discovery document and ID tokens state it. */
   issuer: string;
-  /** publiSH's own origin: where the callback lives. PUBLISH_LOGIN_ORIGIN overrides it for a test copy. */
+  /** publiSH's own origin: scoped copies require PUBLISH_STAGING_LOGIN_ORIGIN. */
   origin: string;
 }
 
@@ -43,7 +45,19 @@ export function publishLhdConfig(env: Env): PublishLhdConfig | null {
   const clientSecret = typeof env.PUBLISH_LHD_SECRET === 'string' ? env.PUBLISH_LHD_SECRET : '';
   if (!clientId || !clientSecret) return null;
   const issuer = (typeof env.AUTH_LHD_ISSUER === 'string' && env.AUTH_LHD_ISSUER) || LHD_ISSUER;
-  const origin = ((typeof env.PUBLISH_LOGIN_ORIGIN === 'string' && env.PUBLISH_LOGIN_ORIGIN) || DEFAULT_ORIGIN).replace(/\/$/, '');
+  let origin: string;
+  if (siteContactScope(env).active) {
+    const staging = env.PUBLISH_STAGING_LOGIN_ORIGIN;
+    const own = env.NEXT_PUBLIC_SITE_URL;
+    if (typeof staging !== 'string' || typeof own !== 'string') return null;
+    try {
+      const u = new URL(staging);
+      if (u.protocol !== 'https:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash || u.origin !== STAGING_BOARD_ORIGIN || u.origin !== new URL(own).origin) return null;
+      origin = u.origin;
+    } catch { return null; }
+  } else {
+    origin = ((typeof env.PUBLISH_LOGIN_ORIGIN === 'string' && env.PUBLISH_LOGIN_ORIGIN) || DEFAULT_ORIGIN).replace(/\/$/, '');
+  }
   return { clientId, clientSecret, issuer, origin };
 }
 

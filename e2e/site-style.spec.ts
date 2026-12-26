@@ -16,6 +16,15 @@ test.afterAll(() => {
   if (before) stagingSql(`INSERT INTO site_theme (id, data) VALUES (1, ${q(before.data)})`);
 });
 
+/** Publish from the page editor: its button, then the one question. */
+async function publish(page: Page) {
+  await page.locator('[data-publish]').click();
+  // A look goes to the whole site, and the question says so.
+  await expect(page.getByRole('dialog')).toContainText('Your new colors show on every page.');
+  await page.getByRole('dialog', { name: 'Publish your changes?' }).getByRole('button', { name: /^(Yes, publish|Publish anyway)$/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Published! Your site is up to date' })).toBeVisible({ timeout: 15_000 });
+}
+
 const bg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
 test('try a palette, publish it, visitors see it, then back to the original look', async ({ browser }) => {
@@ -23,31 +32,31 @@ test('try a palette, publish it, visitors see it, then back to the original look
   const admin = await browser.newContext({ storageState: ADMIN_STATE });
   const page = await admin.newPage();
   // Admin → Pages → Site style opens the editor's Style panel.
-  await page.goto('/admin/pages');
-  await expect(page.getByRole('link', { name: /Site style/ })).toHaveAttribute('href', '/admin/pages/home?panel=style');
+  await page.goto('/admin/pages?view=more');
+  await expect(page.getByRole('link', { name: /Site style/ })).toHaveAttribute('href', '/admin/pages/home?panel=looks');
   await page.goto('/admin/pages/maker?panel=style');
-  await expect(page.getByRole('heading', { level: 2, name: 'Site style' })).toBeVisible();
-  const status = page.locator('[role="status"][aria-live="polite"]');
+  await expect(page.getByRole('complementary').getByRole('heading', { level: 2, name: 'Colors and style' })).toBeVisible();
   const preview = page.frameLocator('iframe');
   await expect(preview.locator('main')).toBeVisible();
 
   // Ivory turns the preview light; the admin around it stays dark.
+  await page.getByRole('button', { name: 'More colors' }).click();
   await page.getByRole('radio', { name: /Ivory/ }).check();
   await expect.poll(() => preview.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(246, 241, 231)');
   expect(await bg(page)).not.toBe('rgb(246, 241, 231)');
 
   // Bronze is too light for buttons with light text on Ivory: refused, with a darker one offered.
-  await page.getByRole('checkbox', { name: 'Use my own accent colour' }).check();
-  await page.getByRole('textbox', { name: 'Accent colour code' }).fill('#A9744A');
+  await page.getByRole('checkbox', { name: 'Use my own accent color' }).check();
+  await page.getByRole('textbox', { name: 'Accent color code' }).fill('#A9744A');
   await expect(page.getByText(/Too hard to read on Ivory/)).toBeVisible();
   await page.getByRole('button', { name: /^Use #[0-9A-F]{6}$/ }).click();
   await expect(page.getByText('Buttons and links stay easy to read on Ivory.')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Buttons', exact: true }).click();
   await page.getByRole('radio', { name: /Pill/ }).check();
   // The new style is in the draft until Publish.
   await expect(page.getByText('This draft changes the site style.')).toBeVisible();
-  await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(status).toContainText('Published, with the new site style', { timeout: 15_000 });
+  await publish(page);
 
   // A visitor gets the new look (each Worker isolate re-reads it within 15 seconds).
   const visitor = await (await browser.newContext()).newPage();
@@ -68,9 +77,9 @@ test('try a palette, publish it, visitors see it, then back to the original look
   await page.waitForURL(/\/admin\/pages\/home\?panel=style$/);
   await page.goto('/admin/pages/maker?panel=style');
   await expect(page.getByRole('radio', { name: /Ivory/ })).toBeChecked();
+  await page.getByText('Advanced style options', { exact: true }).click();
   await page.getByRole('button', { name: 'Original look' }).click();
-  await page.getByRole('button', { name: 'Publish' }).click();
-  await expect(status).toContainText('Published, with the new site style', { timeout: 15_000 });
+  await publish(page);
   await expect
     .poll(async () => {
       await visitor.goto(`/maker?t=${Date.now()}`);

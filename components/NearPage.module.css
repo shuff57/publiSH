@@ -1,0 +1,8 @@
+.near { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; width: fit-content; max-width: calc(100% - 40px); margin-top: 40px; padding: 20px 28px; border-radius: var(--radius-box, 0); background: var(--bg-secondary); text-align: center; }
+.near p { margin: 0; font: 600 18px/1.4 var(--font-ui); color: var(--text-strong); }
+/* Under the page's heading, in the same column: the words, then the button. */
+section .near { flex-direction: column; margin: 0 0 28px; max-width: 100%; }
+section[class*='center'] .near { margin-inline: auto; }
+@media (max-width: 640px) { :global(html:not([data-own-css])) section .near { width: 100%; } :global(html:not([data-own-css])) section .near > :global(.btn) { width: 100%; } }
+/* The page's own buttons stay, quieter: the page someone was looking for is the one to press. */
+:global(html:not([data-own-css])) .near ~ * :global(.btn) { border: 1px solid var(--text); background: transparent; color: var(--text-strong); box-shadow: none; }

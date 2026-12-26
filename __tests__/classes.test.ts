@@ -30,8 +30,9 @@ const { deleteDataByEmail } = await import('@/lib/account-deletion');
 const { setSiteKey } = await import('@/lib/site');
 const { SITES } = await import('@/lib/sites');
 // A site with classes switched on, without naming a client: the first site, switched on for these tests.
-const first = SITES['3d4u'] as { classes?: boolean };
+const first = SITES['4u3d'] as { classes?: boolean };
 const bookRoute = await import('@/app/api/classes/book/route');
+const adminBookings = await import('@/app/api/admin/classes/[id]/bookings/route');
 
 const db = () => d1(sqlite);
 const TZ = 'America/Los_Angeles';
@@ -44,7 +45,7 @@ beforeEach(() => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   refunds.length = 0;
   refundFails = false;
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
   first.classes = true;
   delete process.env.PREVIEW;
 });
@@ -71,7 +72,7 @@ describe('times on the site’s clock', () => {
     expect(zt.toSql(zt.localToUtc('2027-07-09T10:00', TZ)!)).toBe('2027-07-09 17:00:00');
     expect(zt.utcToLocalInput('2027-07-09 17:00:00', TZ)).toBe('2027-07-09T10:00');
     expect(zt.localToUtc('2027-02-30T10:00', TZ)).toBeNull();
-    expect(zt.formatWhen('2027-01-09 18:00:00', TZ)).toBe('Saturday, January 9 at 10:00 AM');
+    expect(zt.formatWhen('2027-01-09 18:00:00', TZ)).toBe('Saturday, January 9 at 10 AM');
   });
 });
 
@@ -80,13 +81,23 @@ describe('booking a class', () => {
     const id = await makeClass('class', 3);
     const d = await addDate(id, '2027-01-09T10:00', '2027-01-09T12:00');
     expect(await cl.book(db(), { classId: id, dateId: d, seats: 2, ...who(1) }, { now: NOW })).toMatchObject({ ok: true, status: 'booked', amountCents: 9000 });
-    expect(await cl.book(db(), { classId: id, dateId: d, seats: 2, ...who(2) }, { now: NOW })).toMatchObject({ ok: false, status: 409, error: 'There are not 2 seats left.' });
+    expect(await cl.book(db(), { classId: id, dateId: d, seats: 2, ...who(2) }, { now: NOW })).toMatchObject({ ok: false, status: 409, error: 'There are not 2 places left.' });
     expect(await cl.book(db(), { classId: id, dateId: d, seats: 1, ...who(2) }, { now: NOW })).toMatchObject({ ok: true });
     expect(await cl.book(db(), { classId: id, dateId: d, seats: 1, ...who(3) }, { now: NOW })).toMatchObject({ ok: false, error: 'It is full.' });
     // The owner may go past the limit for a walk-in.
     expect(await cl.book(db(), { classId: id, dateId: d, seats: 1, ...who(3) }, { now: NOW, source: 'owner', force: true })).toMatchObject({ ok: true });
     const pub = await cl.getPublicClass(db(), 'candle-making', NOW);
     expect(pub?.dates[0].left).toBe(0);
+  });
+
+  it('cuts a long name without splitting an emoji', async () => {
+    const id = await makeClass('class', 3);
+    const d = await addDate(id, '2027-01-09T10:00', '2027-01-09T12:00');
+    const r = await cl.book(db(), { classId: id, dateId: d, seats: 1, name: `${'a'.repeat(99)}😀`, email: 'p1@example.com' }, { now: NOW });
+    expect(r).toMatchObject({ ok: true });
+    const name = (await cl.bookingById(db(), (r as { id: number }).id))!.name;
+    expect(name).toBe('a'.repeat(99));
+    expect(name.isWellFormed()).toBe(true);
   });
 
   it('an online booking holds its seats only for a while', async () => {
@@ -160,6 +171,28 @@ describe('cancelling', () => {
     if (!c.ok) throw new Error('c');
     expect(await cancelWithRefund(db(), c.booking, { wasPaid: true, byOwner: true })).toEqual({ refunded: 0, failed: true });
     expect(sqlite.prepare(`SELECT refund_failed FROM bookings WHERE id = ${c.booking.id}`).all()[0]).toEqual({ refund_failed: 1 });
+  });
+
+  it.each([false, true])('finishes a failed booking refund from admin (Stripe webhook already recorded it: %s)', async (recorded) => {
+    const id = await makeClass('class', 1, 'online');
+    const d = await addDate(id, '2027-01-09T10:00', '2027-01-09T12:00');
+    const r = await cl.book(db(), { classId: id, dateId: d, seats: 1, ...who(1) }, { now: NOW });
+    if (!r.ok) throw new Error('book');
+    sqlite.prepare(`UPDATE bookings SET status = 'cancelled', refund_failed = 1, payment_intent_id = 'pi_1', refunded_cents = ? WHERE id = ?`)
+      .run(recorded ? 4500 : 0, r.id);
+    const retry = (classId: number) => adminBookings.PATCH(
+      new Request(`http://localhost/api/admin/classes/${classId}/bookings`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify({ bookingId: r.id }),
+      }),
+      { params: Promise.resolve({ id: String(classId) }) },
+    );
+
+    expect((await retry(id + 1)).status).toBe(409);
+    expect((await retry(id)).status).toBe(200);
+    expect(sqlite.prepare('SELECT status, refunded_cents, refund_failed FROM bookings WHERE id = ?').all(r.id)[0])
+      .toEqual({ status: 'cancelled', refunded_cents: 4500, refund_failed: 0 });
+    expect((await retry(id)).status).toBe(409);
+    expect(refunds).toEqual(recorded ? [] : [{ paymentIntentId: 'pi_1', amountCents: 4500, idempotencyKey: `booking-cancel-${r.id}` }]);
   });
 
   it('cancelling a date cancels everyone on it', async () => {
@@ -242,5 +275,48 @@ describe('the rest of the site', () => {
     expect(ok.status).toBe(201);
     first.classes = undefined;
     expect((await bookRoute.POST(req())).status).toBe(404);
+  });
+});
+
+describe('the same day every week', () => {
+  const rows = () => sqlite.prepare('SELECT starts_at, ends_at FROM class_dates ORDER BY starts_at').all() as { starts_at: string; ends_at: string }[];
+  const weekly = (id: number, start: string, end: string, weeks: unknown) => cl.addWeeklyDates(db(), id, { start, end }, weeks, TZ, NOW);
+
+  it('keeps the same clock time across both clock changes', async () => {
+    const id = await makeClass();
+    expect(await weekly(id, '2027-03-06T10:00', '2027-03-06T12:00', 3)).toMatchObject({ ok: true, skipped: 0 });
+    expect(await weekly(id, '2027-10-30T10:00', '2027-10-30T12:00', 2)).toMatchObject({ ok: true, skipped: 0 });
+    expect(rows().map((r) => r.starts_at)).toEqual(['2027-03-06 18:00:00', '2027-03-13 18:00:00', '2027-03-20 17:00:00', '2027-10-30 17:00:00', '2027-11-06 17:00:00']);
+    expect(rows().map((r) => zt.utcToLocalInput(r.starts_at, TZ).slice(11))).toEqual(Array(5).fill('10:00'));
+    expect(rows().at(-1)!.ends_at).toBe('2027-11-06 19:00:00');
+  });
+
+  it('leaves a day it has already, and the people booked on it, as they are', async () => {
+    const id = await makeClass();
+    const d = await addDate(id, '2027-01-16T10:00', '2027-01-16T12:00');
+    expect(await cl.book(db(), { classId: id, dateId: d, seats: 1, ...who(1) }, { now: NOW })).toMatchObject({ ok: true });
+    const r = await weekly(id, '2027-01-09T10:00', '2027-01-09T12:00', 3);
+    expect(r).toMatchObject({ ok: true, skipped: 1 });
+    expect(rows()).toHaveLength(3);
+    expect(sqlite.prepare('SELECT date_id, status FROM bookings').all()).toEqual([{ date_id: d, status: 'booked' }]);
+    // Again adds nothing.
+    expect(await weekly(id, '2027-01-09T10:00', '2027-01-09T12:00', 3)).toMatchObject({ ok: true, added: [], skipped: 3 });
+  });
+
+  it('adds none when one of them cannot be: the hour the clocks skip, or a number of weeks out of range', async () => {
+    const id = await makeClass();
+    expect(await weekly(id, '2027-03-07T02:30', '2027-03-07T04:00', 3)).toMatchObject({ ok: false, field: 'starts' });
+    for (const n of [0, 53, 2.5, 'six']) expect(await weekly(id, '2027-01-09T10:00', '2027-01-09T12:00', n)).toMatchObject({ ok: false, field: 'weeks' });
+    expect(await weekly(id, '', '2027-01-09T12:00', 3)).toMatchObject({ ok: false, field: 'day' });
+    expect(await weekly(id, '2027-01-09T10:00', 'later', 3)).toMatchObject({ ok: false, field: 'day' });
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('does not add to a course somebody has booked', async () => {
+    const id = await makeClass('course');
+    await addDate(id, '2027-01-09T10:00', '2027-01-09T12:00');
+    expect(await cl.book(db(), { classId: id, seats: 1, ...who(1) }, { now: NOW })).toMatchObject({ ok: true });
+    expect(await weekly(id, '2027-01-16T10:00', '2027-01-16T12:00', 3)).toMatchObject({ ok: false });
+    expect(rows()).toHaveLength(1);
   });
 });

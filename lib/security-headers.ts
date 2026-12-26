@@ -18,7 +18,10 @@ const IMG_HOSTS = [
   'https://*.r2.cloudflarestorage.com',
 ];
 
-/** `frameable`: the page builder's preview (/builder/*), which the editor shows in a same-site iframe. */
+/**
+ * `frameable`: the page builder's preview (/builder/*), which the editor shows in a same-site iframe. (The /maker
+ * page's "Made together" photos come from publiSH, added at run time by lib/maker-csp.ts.)
+ */
 export function buildCsp(dev: boolean, frameable = false): string {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
@@ -47,7 +50,9 @@ export function buildCsp(dev: boolean, frameable = false): string {
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     // LeftHandDev sign-in (lib/auth/lefthanddev.ts) is a top-level redirect too; listed for the same reason.
-    'form-action': ["'self'", 'https://accounts.google.com', 'https://login.lefthanddev.com'],
+    // publiSH: a shop's Domain page posts there to start "Connect with Cloudflare" (lib/shop-domain-cloudflare-oauth.ts).
+    // On every page, since a move inside the admin keeps the policy of the page it started on.
+    'form-action': ["'self'", 'https://accounts.google.com', 'https://login.lefthanddev.com', 'https://publish.lefthanddev.com'],
     'frame-ancestors': [frameable ? "'self'" : "'none'"],
   };
   const parts = Object.entries(directives).map(([k, v]) => `${k} ${v.join(' ')}`);
@@ -65,3 +70,6 @@ export function securityHeaders(dev: boolean, frameable = false): { key: string;
     { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   ];
 }
+
+/** A review photo's policy (next.config.ts, app/api/review-photos/[id]): nothing runs and nothing loads. */
+export const REVIEW_PHOTO_CSP = "default-src 'none'; sandbox";

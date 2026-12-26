@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import PublishChrome from '@/components/showcase/PublishChrome';
+import { makersLink } from '@/lib/makers-menu';
 import { HOSTING_TERMS, termsPlaceholders, termsPublic } from '@/lib/hosting-terms';
 import { currentOwner, ownerEnv } from '@/lib/publish-owner';
 import { SHOWCASE_THEME } from '@/lib/showcase';
@@ -13,6 +14,7 @@ import { MakerTerms, ShopTerms } from '@/components/policies/TermsBody';
 import { getD1 } from '@/lib/db';
 import { editedPolicy } from '@/components/policies/EditedPolicy';
 import { getSitePolicy, previewKind } from '@/lib/privacy-policy';
+import { canonicalAlternates } from '@/lib/canonical';
 
 // Laid out in Admin → Pages; the policy text itself stays as written here.
 export const dynamic = 'force-dynamic';
@@ -20,8 +22,8 @@ export const dynamic = 'force-dynamic';
 // publiSH's own site (showcase) shows its HOSTING terms here (lib/hosting-terms.ts), not a shop's. Until the
 // owner has made every choice in them and switched them on, they are a 404 to everyone but the signed-in
 // owner, and never indexed.
-export function generateMetadata(): Metadata {
-  if (!site().showcase) return { title: 'Terms' };
+export async function generateMetadata(): Promise<Metadata> {
+  if (!site().showcase) return { title: 'Terms', ...(await canonicalAlternates('/terms')) };
   return { title: 'Hosting terms', robots: termsPublic(ownerEnv()) ? undefined : { index: false, follow: false } };
 }
 
@@ -60,7 +62,7 @@ async function HostingTermsPage() {
     <>
       {/* Built only from the fixed palette, font and shape lists (lib/site-theme.ts). */}
       <style dangerouslySetInnerHTML={{ __html: themeCss(SHOWCASE_THEME) }} />
-      <PublishChrome current="/terms">
+      <PublishChrome current="/terms" makers={await makersLink()}>
         <LegalPage title="Hosting terms" updated={HOSTING_TERMS.updated}>
           {!isPublic && (
             <p role="note">
@@ -71,7 +73,7 @@ async function HostingTermsPage() {
           {HOSTING_TERMS.sections.map((s, i) => (
             <section key={i}>
               {s.heading && <h2>{s.heading}</h2>}
-              {s.blocks.map((b, j) => ('p' in b ? <p key={j}>{b.p}</p> : (
+              {s.blocks.map((b, j) => ('p' in b ? <p key={j}>{b.p}</p> : 'h3' in b ? <h3 key={j}>{b.h3}</h3> : (
                 <ul key={j}>
                   {b.ul.map((item, k) => <li key={k}>{item}</li>)}
                 </ul>

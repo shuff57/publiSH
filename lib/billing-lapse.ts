@@ -1,7 +1,10 @@
+import { siteStatement } from './site-key-db';
 // The daily check on publiSH's Worker (custom-worker.js scheduled(), showcase only) that carries a customer
 // whose payment failed along the lapse clock (lib/billing.ts): paused once the 14 days' grace has run out,
-// taken down once the hold after that has run out. It writes the ledger and nothing else: the site itself
-// follows when it asks publiSH its status (lib/site-pause.ts), which only a site with BILLING = "live" does.
+// taken down once the hold after that has run out. A cancellation is not a failed payment (decided
+// 2026-12-13), so a cancelled site is left alone here and no take-down clock ever runs against it.
+// It writes the ledger and nothing else: the site itself follows when it asks publiSH its status
+// (lib/site-pause.ts), which only a site with BILLING = "live" does.
 // Nothing is ever deleted, and paying again brings the site back (the webhook, lib/billing-events.ts).
 //
 // Runs in the Worker entry, outside Next.js: relative imports only, and it reads just the few columns it
@@ -39,11 +42,12 @@ export async function runLapseCheck(db: Db, now: Date = new Date()): Promise<Lap
   const done: LapseRun = { paused: [], takenDown: [] };
   let rows: Row[];
   try {
-    // Only a customer with a subscription Stripe told us about, and only one in trouble. A table or column
+    // Only a customer with a subscription Stripe told us about, and only one whose payment failed. A cancelled
+    // site (billing = 'canceled') is not read at all: a cancellation is not an unpaid bill. A table or column
     // that is not there yet (migrations not applied) reads as "nothing to do".
     rows = (
       await db
-        .prepare("SELECT site_key, status, billing, past_due_since, paused_at, stripe_subscription_id FROM hosted_sites WHERE billing IN ('past_due', 'canceled') AND stripe_subscription_id != ''")
+        .prepare("SELECT site_key, status, billing, past_due_since, paused_at, stripe_subscription_id FROM hosted_sites WHERE billing = 'past_due' AND stripe_subscription_id != ''")
         .bind()
         .all<Row>()
     ).results;
@@ -55,15 +59,12 @@ export async function runLapseCheck(db: Db, now: Date = new Date()): Promise<Lap
     const patch = lapseChange({ status: r.status as never, billing: r.billing as never, pastDueSince: r.past_due_since, pausedAt: r.paused_at }, now);
     if (!patch.status) continue;
     try {
-      const res = await db
-        .prepare(
-          // paused_at is only written when the patch carries one (a pause); a take-down keeps the date the pause began.
-          // Every field the decision used is in the WHERE (IS, so NULL matches NULL): a payment that came in and
-          // failed again since the read has restarted the clock, and this pause was decided on the old one.
-          `UPDATE hosted_sites SET status = ?, paused_at = COALESCE(?, paused_at), updated_at = ?
-           WHERE site_key = ? AND status = ? AND billing = ? AND stripe_subscription_id = ? AND past_due_since IS ? AND paused_at IS ?`
-        )
-        .bind(patch.status, patch.pausedAt ?? null, now.toISOString(), r.site_key, r.status, r.billing, r.stripe_subscription_id, r.past_due_since, r.paused_at)
+      const res = await siteStatement(
+        db,
+        `UPDATE hosted_sites SET status = ?, paused_at = COALESCE(?, paused_at), updated_at = ?
+           WHERE site_key = ?site AND status = ? AND billing = ? AND stripe_subscription_id = ? AND past_due_since IS ? AND paused_at IS ?`,
+        patch.status, patch.pausedAt ?? null, now.toISOString(), r.site_key, r.status, r.billing, r.stripe_subscription_id, r.past_due_since, r.paused_at,
+      )
         .run();
       if (changes(res) > 0) (patch.status === 'paused' ? done.paused : done.takenDown).push(r.site_key);
     } catch (err) {

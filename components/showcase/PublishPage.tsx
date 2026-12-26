@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import TryIt from './TryIt';
+import TryIt, { TryItProvider } from './TryIt';
 import PublishChrome from './PublishChrome';
 import PlanTable from './PlanTable';
+import CheckoutThanks from './CheckoutThanks';
 import TemplatesGrid from './TemplatesGrid';
 import RunningOn from './RunningOn';
 import { PUBLISH_PAGES, designDoc, type PublishPageKey } from './publish-pages';
 import { sampleShopData } from '@/components/site-sections/sample-shop';
 import { TEMPLATES, TEMPLATE_CATEGORIES } from '@/components/site-sections/templates';
+import { TEMPLATE_STUDIES } from '@/components/site-sections/template-studies';
 import { DESIGNED } from '@/components/site-sections/templates-designed';
 import { SHOWCASE_THEME } from '@/lib/showcase';
 
@@ -30,31 +32,43 @@ export function publishMetadata(key: PublishPageKey): Metadata {
   };
 }
 
-export default function PublishPage({ pageKey, template }: { pageKey: PublishPageKey; template?: string }) {
+export default function PublishPage({ pageKey, template, art = false, makers, thanks = false }: { pageKey: PublishPageKey; template?: string; art?: boolean; makers: boolean; thanks?: boolean }) {
   const p = PUBLISH_PAGES[pageKey];
   const picked = template ? TEMPLATES.find((t) => t.key === template) : undefined;
   const core =
     pageKey === 'templates' ? (
       <TemplatesGrid
-        templates={TEMPLATES.map((t) => ({ key: t.key, label: t.label, sample: t.sample ?? t.label, description: t.description, category: t.category }))}
+        key={art ? 'art' : 'templates'}
+        art={art}
+        templates={TEMPLATES.flatMap((t) => {
+          const study = art ? TEMPLATE_STUDIES[t.key] : undefined;
+          if (art && !study) return [];
+          return [{ ...t, sample: t.sample ?? t.label, medium: study?.medium, image: study?.image }];
+        })}
         categories={TEMPLATE_CATEGORIES}
       />
     ) : pageKey === 'pricing' ? (
       <PlanTable />
     ) : undefined;
+  // The header's Try other looks button (PublishChrome, Home and Templates only: hasTryIt) and the panel (TryIt) share
+  // whether it is open. The other pages draw the panel with no button anywhere.
   return (
-    <PublishChrome current={p.path}>
-      <TryIt
-        pageKey={`publish:try:page:${p.key}`}
-        themeKey="publish:try:theme:site"
-        designs={p.designs.map((d) => ({ id: d.id, label: d.label, doc: designDoc(d) }))}
-        baseTheme={SHOWCASE_THEME}
-        shop={sampleShopData('', 'publiSH')}
-        title={p.title}
-        ctx={{ core, ...(picked ? { contactValues: { template: picked.label } } : {}) }}
-        looks={DESIGNED.map((d) => ({ key: d.key, label: d.sample, look: d.look }))}
-      />
-      {pageKey === 'home' && <RunningOn />}
-    </PublishChrome>
+    <TryItProvider>
+      <PublishChrome current={p.path} makers={makers}>
+        {/* Back from Checkout (lib/billing-stripe.ts success_url): above the page it returns to, so it is the first thing read. */}
+        {thanks && <CheckoutThanks />}
+        <TryIt
+          pageKey={`publish:try:page:${p.key}`}
+          themeKey="publish:try:theme:site"
+          designs={p.designs.map((d) => ({ id: d.id, label: d.label, doc: designDoc(d) }))}
+          baseTheme={SHOWCASE_THEME}
+          shop={sampleShopData('', 'publiSH')}
+          title={p.title}
+          ctx={{ core, ...(picked ? { contactValues: { template: picked.label } } : {}) }}
+          looks={DESIGNED.map((d) => ({ key: d.key, label: d.sample, look: d.look }))}
+        />
+        {pageKey === 'home' && <RunningOn />}
+      </PublishChrome>
+    </TryItProvider>
   );
 }

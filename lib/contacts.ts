@@ -7,6 +7,7 @@
 // normalized address. Account deletion and the daily cleanup remove them (lib/account-deletion.ts,
 // lib/retention.ts). Layout and fields loosely follow Atomic CRM (MIT, marmelab/atomic-crm).
 import { NOT_PAID_SQL_LIST } from '@/lib/types';
+import { fragmentEmails, groupFragment, tagFragment, type GroupKey } from './contact-groups';
 
 export const CONTACT_STATUSES = ['new', 'talking', 'customer', 'closed'] as const;
 export type ContactStatus = (typeof CONTACT_STATUSES)[number];
@@ -17,9 +18,8 @@ export const NOTE_MAX = 2000;
 const DELETED = 'deleted-%@deleted.invalid';
 const SCRUBBED = 'deleted@deleted.invalid';
 
-export function normEmail(email: string): string {
-  return String(email ?? '').trim().toLowerCase();
-}
+import { normEmail } from './norm-email';
+export { normEmail };
 
 /** Up to two letters for a person's round badge. */
 export function initials(name: string, email: string): string {
@@ -52,6 +52,8 @@ export interface Person {
   status: ContactStatus;
   /** The owner picked the status; otherwise it is worked out (paid orders make a Customer). */
   statusSet: boolean;
+  /** When the owner last picked it. */
+  statusAt: string | null;
   firstAt: string;
   lastAt: string;
   orders: number;
@@ -67,7 +69,7 @@ export interface Person {
   bookings: number;
 }
 
-type Acc = Omit<Person, 'key' | 'status' | 'statusSet'> & { nameAt: string };
+type Acc = Omit<Person, 'key' | 'status' | 'statusSet' | 'statusAt'> & { nameAt: string };
 
 function blank(email: string): Acc {
   return { email, name: '', nameAt: '', firstAt: '', lastAt: '', orders: 0, spent: 0, messages: 0, unread: 0, reviews: 0, restocks: 0, notes: 0, newsletter: false, bookings: 0 };
@@ -84,8 +86,11 @@ function touch(a: Acc, at: string | null | undefined, name?: string | null) {
   }
 }
 
-/** Everyone, newest activity first. `q` matches name or email; `status` filters by status. */
-export async function listPeople(db: D1Database, opts: { q?: string; status?: string } = {}): Promise<Person[]> {
+/**
+ * Everyone, newest activity first. `q` matches name or email; `status` filters by status; `group` and `tag` keep only the
+ * people in that ready-made group or with that tag (lib/contact-groups.ts: the same sets a campaign's audience uses).
+ */
+export async function listPeople(db: D1Database, opts: { q?: string; status?: string; group?: GroupKey; tag?: number; now?: Date } = {}): Promise<Person[]> {
   const people = new Map<string, Acc>();
   const get = (email: string) => {
     const e = normEmail(email);
@@ -120,7 +125,7 @@ export async function listPeople(db: D1Database, opts: { q?: string; status?: st
       `SELECT email, name, created_at, read_at FROM contact_messages WHERE email <> '${SCRUBBED}'`
     ),
     all<{ email: string; status: ContactStatus; updated_at: string }>(`SELECT email, status, updated_at FROM contact_people`),
-    all<{ email: string; n: number; last: string }>(`SELECT email, COUNT(*) AS n, MAX(created_at) AS last FROM contact_notes GROUP BY email`),
+    all<{ email: string; n: number; last: string }>(`SELECT email, COUNT(*) AS n, MAX(created_at) AS last FROM contact_notes WHERE substr(body, 1, 1) <> char(2) GROUP BY email`),
     // The email list (migration 0058); a database without it has nobody on it.
     all<{ email: string; confirmed_at: string }>(`SELECT email, confirmed_at FROM newsletter_subscribers WHERE confirmed_at IS NOT NULL`).catch(() => []),
     // Class bookings (migration 0061); a database without them has none.
@@ -167,21 +172,27 @@ export async function listPeople(db: D1Database, opts: { q?: string; status?: st
     touch(a, l.confirmed_at);
   }
   // Notes and a status alone don't make a person: they only decorate someone the site knows.
-  const set = new Map(statuses.map((s) => [normEmail(s.email), s.status]));
+  const set = new Map(statuses.map((s) => [normEmail(s.email), s]));
   for (const n of notes) {
     const a = people.get(normEmail(n.email));
     if (a) a.notes = n.n;
   }
 
   const q = normEmail(opts.q ?? '');
+  const only = opts.group
+    ? await fragmentEmails(db, groupFragment(opts.group, opts.now))
+    : opts.tag !== undefined
+      ? await fragmentEmails(db, tagFragment(opts.tag)).catch(() => new Set<string>())
+      : null;
   const list = [...people.values()].map((acc) => {
     const { nameAt, ...a } = acc;
     void nameAt;
     const chosen = set.get(a.email);
-    const status: ContactStatus = chosen ?? (a.orders > 0 ? 'customer' : 'new');
-    return { ...a, key: contactKey(a.email), status, statusSet: !!chosen } satisfies Person;
+    const status: ContactStatus = chosen?.status ?? (a.orders > 0 ? 'customer' : 'new');
+    return { ...a, key: contactKey(a.email), status, statusSet: !!chosen, statusAt: chosen?.updated_at ?? null } satisfies Person;
   });
   return list
+    .filter((p) => !only || only.has(p.email))
     .filter((p) => !q || p.email.includes(q) || p.name.toLowerCase().includes(q))
     .filter((p) => !opts.status || opts.status === 'all' || p.status === opts.status || (opts.status === 'unread' && p.unread > 0) || (opts.status === 'newsletter' && p.newsletter))
     .sort((x, y) => (y.lastAt > x.lastAt ? 1 : y.lastAt < x.lastAt ? -1 : x.email.localeCompare(y.email)));
@@ -247,7 +258,7 @@ export async function getPerson(db: D1Database, rawEmail: string): Promise<Perso
         WHERE lower(trim(s.email)) = ? AND s.confirmed_at IS NOT NULL ORDER BY at DESC LIMIT 200`,
       email
     ),
-    all<{ id: number; body: string; created_at: string }>(`SELECT id, body, created_at FROM contact_notes WHERE email = ? ORDER BY created_at DESC, id DESC`, email),
+    all<{ id: number; body: string; created_at: string }>(`SELECT id, body, created_at FROM contact_notes WHERE email = ? AND substr(body, 1, 1) <> char(2) ORDER BY created_at DESC, id DESC`, email),
     all<{ confirmed_at: string; page: string | null }>(`SELECT confirmed_at, page FROM newsletter_subscribers WHERE email = ? AND confirmed_at IS NOT NULL`, email).catch(() => []),
     all<{ created_at: string; class_id: number; name: string; seats: number; status: string }>(
       `SELECT b.created_at, b.class_id, c.name, b.seats, b.status FROM bookings b JOIN classes c ON c.id = b.class_id
@@ -284,7 +295,9 @@ export async function setStatus(db: D1Database, email: string, status: ContactSt
 export async function addNote(db: D1Database, email: string, body: string): Promise<number> {
   const row = await db
     .prepare('INSERT INTO contact_notes (email, body) VALUES (?, ?) RETURNING id')
-    .bind(normEmail(email), body)
+    // A leading control character marks a sent reply (lib/contact-replies.ts), so a note can never start with one.
+    // eslint-disable-next-line no-control-regex
+    .bind(normEmail(email), body.replace(/^[\u0000-\u0008]+/, ''))
     .first<{ id: number }>();
   return row?.id ?? 0;
 }
@@ -334,7 +347,8 @@ export function readCopy(body: unknown): CopiedMessage | null {
   const page = oneLine(b.page);
   if (!/^[A-Za-z0-9-]{8,100}$/.test(id)) return null;
   if (!name || name.length > COPY_LIMITS.name) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > COPY_LIMITS.email) return null;
+  // One address, nothing that could make it a list or a display name in a mail header.
+  if (!/^[^\s@,;<>"()]+@[^\s@,;<>"()]+\.[^\s@,;<>"()]{2,}$/.test(email) || email.length > COPY_LIMITS.email) return null;
   if (!message || message.length > COPY_LIMITS.message) return null;
   if (page.length > COPY_LIMITS.page) return null;
   const rawAnswers = Array.isArray(b.answers) ? b.answers : [];

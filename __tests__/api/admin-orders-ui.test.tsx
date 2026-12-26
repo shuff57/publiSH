@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
 
 import FulfilmentForm from '@/app/(admin)/admin/orders/[id]/FulfilmentForm';
 import RefundForm from '@/app/(admin)/admin/orders/[id]/RefundForm';
+import AdminOrdersPage from '@/app/(admin)/admin/orders/page';
 import AdminOrderPage from '@/app/(admin)/admin/orders/[id]/page';
 import PrivacyRequestsPage from '@/app/(admin)/admin/privacy-requests/page';
 import { listOrders, updateOrderFulfilment } from '@/lib/admin-orders';
@@ -50,17 +51,58 @@ beforeEach(() => {
 
 describe('listOrders filter', () => {
   const ids = async (f: string) => (await listOrders(d1(sqlite), f)).map((o) => o.id);
-  it('open = pending/processing/shipped/out for delivery, oldest first, never unpaid checkouts', async () => {
-    expect(await ids('open')).toEqual([3, 6, 1]);
+  it('open = orders that need the owner first (oldest first), then ones ready or on their way, never unpaid checkouts', async () => {
+    // 6 (new) and 1 (being made) wait on the owner; 3 (shipped) is already on its way, though it is the older order.
+    expect(await ids('open')).toEqual([6, 1, 3]);
   });
-  it('all lists every paid-or-closed order but never pending_payment', async () => {
-    expect(await ids('all')).toEqual([3, 6, 1, 4, 5, 7]);
+  it('a pickup order that is ready is still open work', async () => {
+    sqlite.exec(`INSERT INTO orders (id, customer_id, status, total_amount, created_at, stripe_payment_intent_id) VALUES (8, 1, 'ready_for_pickup', 9, '2026-01-07 00:00:00', 'pi_8')`);
+    // It waits on the buyer, so it is listed after the orders that need the owner, with the other ones on their way.
+    expect(await ids('open')).toEqual([6, 1, 3, 8]);
+    sqlite.exec(`DELETE FROM orders WHERE id = 8`);
+  });
+  it('all lists every paid-or-closed order, newest first, but never pending_payment', async () => {
+    expect(await ids('all')).toEqual([7, 5, 4, 1, 6, 3]);
+  });
+  it('finished statuses list newest first, work still to do lists oldest first', async () => {
+    sqlite.exec(`INSERT INTO orders (id, customer_id, status, total_amount, created_at, stripe_payment_intent_id) VALUES (9, 1, 'delivered', 9, '2026-01-09 00:00:00', 'pi_9')`);
+    expect(await ids('delivered')).toEqual([9, 5]);
+    expect(await ids('processing')).toEqual([1]);
+    sqlite.exec(`DELETE FROM orders WHERE id = 9`);
   });
   it('a status filters to that status; pending_payment and unknown values do not leak unpaid orders', async () => {
     expect(await ids('refunded')).toEqual([4]);
     expect(await ids('delivered')).toEqual([5]);
     expect(await ids('pending_payment')).not.toContain(2);
     expect(await ids('bogus; DROP')).not.toContain(2);
+  });
+  it('keeps the hosted dashboard filters and order links when using the shared list', async () => {
+    const output = html(await AdminOrdersPage({ searchParams: Promise.resolve({ filter: 'open' }) }));
+    expect(output).toContain('href="/admin/orders?filter=all"');
+    expect(output.indexOf('href="/admin/orders/3"')).toBeGreaterThan(-1);
+    // What needs the owner (order 1) is listed before what is already on its way (order 3), under their own headings.
+    expect(output.indexOf('href="/admin/orders/1"')).toBeLessThan(output.indexOf('href="/admin/orders/3"'));
+    expect(output.indexOf('Needs you')).toBeGreaterThan(-1);
+    expect(output.indexOf('Needs you')).toBeLessThan(output.indexOf('Ready or on its way'));
+    // Plain status names, and the rarely used filters wait under one fold.
+    expect(output).toContain('Getting ready');
+    expect(output).toContain('More statuses');
+    expect(output).not.toContain('href="/admin/orders/2"');
+  });
+  it('opens Update from the row for an older pickup order that is getting ready', async () => {
+    sqlite.exec(`UPDATE orders SET shipping_address = 'Local pickup' WHERE id = 1`);
+    const output = html(await AdminOrdersPage({ searchParams: Promise.resolve({ filter: 'open' }) }));
+    expect(output).toContain('href="/admin/orders/1?task=update"');
+    expect(output).toContain('Update pickup');
+
+    const detail = html(await AdminOrderPage({
+      params: Promise.resolve({ id: '1' }),
+      searchParams: Promise.resolve({ task: 'update' }),
+    }));
+    expect(detail).toMatch(/aria-pressed="true"[^>]*>Update<\/button>/);
+    expect(detail).toContain('value="ready_for_pickup"');
+    expect(detail).not.toContain('value="shipped"');
+    expect(detail).not.toContain('id="o-carrier"');
   });
 });
 
@@ -71,12 +113,13 @@ describe('FulfilmentForm', () => {
     expect(out).toContain('value="shipped"');
     expect(out).not.toContain('value="cancelled"');
     expect(out).not.toContain('value="refunded"');
-    expect(out).not.toContain('disabled=""');
+    expect(out).not.toMatch(/<input[^>]*disabled=/);
+    expect(out).toMatch(/<button[^>]*type="submit"[^>]*disabled=""[^>]*>Save status/);
   });
   it('locks a refunded order (the server refuses changes too)', () => {
     const out = html(<FulfilmentForm {...props} status="refunded" />);
     expect(out).toContain('value="refunded"');
-    expect(out).toContain('disabled=""');
+    expect(out).toMatch(/<input[^>]*type="radio"[^>]*disabled=/);
   });
 });
 
@@ -98,6 +141,38 @@ describe('order detail page', () => {
     expect(out).toContain('Fulfilment');
     expect(out).toContain('Refund');
     expect(out).toContain('ann@x.com');
+  });
+
+  it('writes the order in plain words: status, dates and the emails sent', async () => {
+    sqlite.exec(`UPDATE orders SET paid_at = '2026-01-03 09:05:00' WHERE id = 1`);
+    sqlite.exec(`INSERT INTO email_log (order_id, to_email, kind, success, error, created_at) VALUES
+      (1, 'ann@x.com', 'order_confirmation', 1, NULL, '2026-01-03 09:05:30'),
+      (1, 'shop@x.com', 'admin_alert', 1, NULL, '2026-01-03 09:05:31'),
+      (1, 'ann@x.com', 'status_update', 0, 'bounced', '2026-01-04 17:45:00')`);
+    const out = html(await AdminOrderPage({ params: Promise.resolve({ id: '1' }) }));
+    expect(out).toContain('Getting ready');
+    expect(out).toContain('Placed Jan 3, 2026');
+    expect(out).toContain('Paid Jan 3, 2026');
+    expect(out).not.toMatch(/2026-01-0\d \d\d:\d\d/);
+    expect(out).toContain('Order confirmation to the buyer');
+    expect(out).toContain('New-order alert to you');
+    expect(out).toMatch(/Status update to the buyer[^<]*(<[^>]*>)*\s*failed \(bounced\)/);
+    expect(out).toContain('Jan 4, 2026, 5:45 pm UTC');
+    expect(out).not.toContain('order_confirmation');
+    expect(out).not.toContain('status_update');
+  });
+
+  it('shows the refund control as a button, not as a select box', () => {
+    const css = readFileSync(path.join(process.cwd(), 'app/(admin)/admin/orders/[id]/order.module.css'), 'utf8');
+    expect(css).not.toContain('▾');
+    expect(css).not.toContain('▴');
+    expect(css).toMatch(/\.refund summary \{[^}]*border: 1px solid/);
+  });
+
+  it('keeps the refund form behind one plain control until a refund exists', async () => {
+    const out = html(await AdminOrderPage({ params: Promise.resolve({ id: '1' }) }));
+    expect(out).toMatch(/<details[^>]*>\s*<summary>Refund this order/);
+    expect(out).not.toMatch(/<details[^>]* open/);
   });
   it('shows no controls for an unpaid checkout, and 404s for a missing order', async () => {
     const out = html(await AdminOrderPage({ params: Promise.resolve({ id: '2' }) }));
@@ -160,15 +235,15 @@ describe('privacy requests listing and page', () => {
     const out = html(await PrivacyRequestsPage());
     expect(out).toContain('old@x.com');
     expect(out).toContain('OVERDUE');
-    expect(out).toContain('Open (2)');
-    expect(out).toContain('Done (1)');
+    expect(out).toContain('To answer (2)');
+    expect(out).toContain('Answered (1)');
   });
   it('labels web-form requests and offers the delete button only on open delete requests', async () => {
     sqlite.exec(`INSERT INTO privacy_requests (id, email, request_type, received_at, status, source)
       VALUES (4, 'web@x.com', 'delete', '2026-02-01', 'open', 'web')`);
     const out = html(await PrivacyRequestsPage());
     expect(out).toContain('web@x.com');
-    expect(out).toContain('web form, email confirmed');
+    expect(out).toContain('from your site, email confirmed');
     // open delete requests: #2 (logged by hand) and #4 (web); the open export #1 has none
     expect(out.match(/Delete this person(&#x27;|&rsquo;|\u2019|’)s data/g)).toHaveLength(2);
   });

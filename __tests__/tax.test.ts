@@ -59,7 +59,10 @@ describe('Stripe Tax calls', () => {
   it('prices lines and shipping separately, tax exclusive, at the given address', async () => {
     fetchMock.mockResolvedValueOnce(stripeReply({ id: 'taxcalc_1', tax_amount_exclusive: 1850 }));
     const q = await calculateTax([{ amountCents: 20000, reference: 'piece-1' }], 800, chico);
-    expect(q).toEqual({ taxCents: 1850, calculationId: 'taxcalc_1' });
+    expect(q).toEqual({ taxCents: 1850, calculationId: 'taxcalc_1', shippingTaxCents: 0 });
+    // The shipping's own tax, when Stripe reports it (the first-order refund gives back the pieces' tax only).
+    fetchMock.mockResolvedValueOnce(stripeReply({ id: 'taxcalc_2', tax_amount_exclusive: 1930, shipping_cost: { amount: 1000, amount_tax: 80 } }));
+    expect(await calculateTax([{ amountCents: 20000, reference: 'piece-1' }], 1000, { line1: '1 Main St', line2: null, city: 'Chico', state: 'CA', postal_code: '95926', country: 'US' })).toEqual({ taxCents: 1930, calculationId: 'taxcalc_2', shippingTaxCents: 80 });
     const [{ url, body }] = sent();
     expect(url).toBe('https://api.stripe.com/v1/tax/calculations');
     expect(body.get('line_items[0][amount]')).toBe('20000');
@@ -104,7 +107,8 @@ describe('checkout with sales tax', () => {
   it('off (the default): no Stripe Tax call and no tax on the order', async () => {
     const res = await order('ship');
     expect(res.status).toBe(200);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // No Stripe Tax call (the payment's own Stripe account is read once: lib/stripe.ts stripeAccount).
+    expect(fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => !u.endsWith('/v1/account'))).toEqual([]);
     expect(rows('SELECT total_amount, tax_amount, tax_calculation_id FROM orders')).toEqual([{ total_amount: 200, tax_amount: 0, tax_calculation_id: null }]);
   });
 

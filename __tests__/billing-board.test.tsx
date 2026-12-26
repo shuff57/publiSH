@@ -97,14 +97,14 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
 });
 
 describe('who may press the billing buttons', () => {
   const ask = { site: 'testcandles', action: 'setup_invoice', amount: '250', email: 'client@example.com' };
 
   it('nobody on a site that is not publiSH, from another origin, or signed out', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await billingRoute.POST(post(ask))).status).toBe(404);
     setSiteKey('showcase');
     expect((await billingRoute.POST(post(ask, { origin: 'https://evil.example' }))).status).toBe(403);
@@ -229,7 +229,7 @@ describe('making a link', () => {
     const res = await billingRoute.POST(post({ site: 'testcandles', action: 'subscribe_link', plan: 'shop', interval: 'year' }));
     expect(where(res).searchParams.get('link')).toBe(CHECKOUT);
     expect(stripeCalls.map((c) => c.path)).toEqual(['/checkout/sessions']);
-    expect(stripeCalls[0].form).toMatchObject({ customer: 'cus_new', 'line_items[0][price_data][unit_amount]': '39000', 'subscription_data[metadata][plan]': 'shop' });
+    expect(stripeCalls[0].form).toMatchObject({ customer: 'cus_new', 'line_items[0][price_data][unit_amount]': '19000', 'subscription_data[metadata][plan]': 'shop' });
   });
 
   it('a card link needs the customer to exist, and then comes back with the portal address', async () => {
@@ -392,6 +392,20 @@ describe('what the board shows', () => {
     expect(html).toContain('Payment reminder to send');
     expect(html).toContain(`update your card here: ${PORTAL}`);
     expect(await render()).toContain('[card link]');
+  });
+
+  it('offers a new subscription link on a cancelled site, and does not count the ended one as the subscription step', async () => {
+    sqlite.exec("UPDATE hosted_sites SET status = 'paused', plan = 'shop', setup_paid = 1, billing = 'canceled', paused_at = '2027-01-01T12:00:00Z', stripe_customer_id = 'cus_1', stripe_subscription_id = 'sub_1' WHERE site_key = 'testcandles'");
+    const html = await render();
+    expect(html).toContain('Cancelled, nothing deleted');
+    // The route allows a link here (it refuses only a paid-up or past-due subscription), so the form must be there.
+    expect(html).toContain('id="sub-testcandles"');
+    expect(html).not.toMatch(/✓\s*(<!-- -->)?Subscription/);
+    // A paid-up customer with a subscription on record still gets no second link, and does count the step.
+    sqlite.exec("UPDATE hosted_sites SET status = 'customer', billing = 'active' WHERE site_key = 'testcandles'");
+    const paidUp = await render();
+    expect(paidUp).not.toContain('id="sub-testcandles"');
+    expect(paidUp).toMatch(/✓\s*(<!-- -->)?Subscription/);
   });
 
   it('offers Pause on a customer whose grace has run out, and not on one who is paid up', async () => {

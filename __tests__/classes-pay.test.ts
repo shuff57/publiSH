@@ -16,6 +16,7 @@ vi.mock('@/lib/stripe', async (orig) => ({
   ...(await orig<typeof import('@/lib/stripe')>()),
   getStripeEnv: () => ({ secretKey: 'sk_test_x', publishableKey: 'pk_test_x', webhookSecret: 'whsec_x' }),
   hasStripeKeys: () => true,
+  stripeAccount: async () => 'acct_classes:test',
   verifyWebhookSignature: async () => ({ valid: true }),
   createPaymentIntent: async (p: Record<string, unknown>) => {
     calls.push({ kind: 'pi', arg: p });
@@ -45,7 +46,7 @@ const { saveTaxSettings } = await import('@/lib/tax');
 const webhook = await import('@/app/api/stripe/webhook/route');
 const { setSiteKey } = await import('@/lib/site');
 const { SITES } = await import('@/lib/sites');
-const first = SITES['3d4u'] as { classes?: boolean };
+const first = SITES['4u3d'] as { classes?: boolean };
 
 const db = () => d1(sqlite);
 const TZ = 'America/Los_Angeles';
@@ -58,7 +59,7 @@ beforeEach(() => {
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql')).sort()) sqlite.exec(readFileSync(path.join(dir, f), 'utf8'));
   calls.length = 0;
   piStatus = 'succeeded';
-  setSiteKey('3d4u');
+  setSiteKey('4u3d');
   first.classes = true;
 });
 afterEach(() => {
@@ -87,6 +88,8 @@ describe('paying online', () => {
     expect(s).toEqual({ ok: true, clientSecret: 'cs_x', taxCents: 405, totalCents: 9405 });
     expect(calls.find((x) => x.kind === 'tax')?.arg.lines).toEqual([{ amountCents: 9000, reference: `class-${c.id}`, taxCode: 'txcd_20060044' }]);
     expect(calls.find((x) => x.kind === 'pi')?.arg).toMatchObject({ amountCents: 9405, metadata: { bookingId: String(r.id) } });
+    // The Stripe account and mode the payment was made in (a later 404 is trusted only under the same one).
+    await expect(db().prepare('SELECT stripe_account FROM bookings WHERE id = ?').bind(r.id).first()).resolves.toEqual({ stripe_account: 'acct_classes:test' });
 
     const res = await webhook.POST(event('payment_intent.succeeded', { id: 'pi_2', metadata: { bookingId: String(r.id) } }));
     expect(await res.json()).toEqual({ received: true });
@@ -158,7 +161,7 @@ describe('the waiting list', () => {
     if (!r.ok) throw new Error(r.error);
     const d = await cl.addDate(db(), r.id, { start: '2027-01-09T10:00', end: '2027-01-09T12:00' }, TZ, NOW);
     if (!d.ok) throw new Error(d.error);
-    expect(await cl.joinWaitlist(db(), { classId: r.id, dateId: d.id, seats: 1, ...who(9) }, NOW)).toMatchObject({ ok: false, error: 'There are seats free: book them instead.' });
+    expect(await cl.joinWaitlist(db(), { classId: r.id, dateId: d.id, seats: 1, ...who(9) }, NOW)).toMatchObject({ ok: false, error: 'There is room now. Book it instead.' });
     const a = await cl.book(db(), { classId: r.id, dateId: d.id, seats: 2, ...who(1) }, { now: NOW });
     if (!a.ok) throw new Error('book');
     expect((await cl.joinWaitlist(db(), { classId: r.id, dateId: d.id, seats: 2, ...who(2) }, NOW)).ok).toBe(true);

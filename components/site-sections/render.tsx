@@ -1,34 +1,58 @@
 // How each 4U3D section looks. Used by the real pages (server-rendered) and by the editor's preview
 // (client), so nothing here may load data: shop data comes in as props (lib/site-pages.ts).
 import { Fragment } from 'react';
-import Link from 'next/link';
+import Link from '@/components/SiteLink';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { hoursWords, telHref } from '@/lib/visit';
 import ContactEmbed from '@/components/ContactEmbed';
 import MenuCard from '@/components/menu/MenuCard';
 import Photo from '@/components/Photo';
 import ScrollReveal from '@/components/ScrollReveal';
 import Stars from '@/components/Stars';
+import AddItem from '@/components/builder/AddItem';
 import Editable from '@/components/builder/Editable';
-import { RATIO_CSS } from '@/lib/builder/layout';
+import { RATIO_CSS, pickedSize } from '@/lib/builder/layout';
 import { focusKey, focusPosition, type LinkValue, type ListItem, type PageDoc, type Section } from '@/lib/builder/types';
 import { stockShort } from '@/lib/catalog-format';
 import type { Piece } from '@/lib/catalog-types';
 import { menuPrice } from '@/lib/format';
+import Price from '@/components/Price';
+import { wasPriceFor } from '@/lib/was-price';
 import { embedUrl, parseVideo } from '@/lib/video';
 import { parsePin } from '@/lib/map';
+import FilterChips from './FilterChips';
+import { parseInline, safeHref } from '@/lib/builder/rich-text';
+import { inlineNodes } from '@/components/builder/RichBody';
+import { codeWords, feedKey, fill, fillHref, get, markParts, matches, nameOk, own, soleField, type FeedItem } from '@/lib/feed';
 import { NEW_AREA, parseArea, type Area } from '@/lib/builder/area';
+import { shopSection } from '@/lib/shop-section';
+import { blockProps, frameProps, movedSideways, type BlockProps } from '@/lib/builder/adjust';
+import KeepInside from './KeepInside';
+import HeroVideo from './HeroVideo';
+import { CINEMATIC_ART, cinematicArtFor } from './cinematic-scenes';
+import SceneAtmosphere from './SceneAtmosphere';
+import { studyVisualFor } from './study-motion';
 import SceneEdit from './SceneEdit';
+import MovableBoard from './MovableBoard';
+import FreeCanvas from './FreeCanvas';
+import { sectionBoard } from './board-compositions';
 import type { ShopData } from '@/lib/site-pages';
-import { HEADING_FIELD, OWNS_H1 } from './defs';
+import { HEADING_FIELD, OWNS_H1, SECTION_DEFS } from './defs';
+import { sectionHeadingIds } from '@/lib/builder/ops';
 import type { PageCtx } from './context';
 import { BespokeIntro, Core, MenusIndex, PastMenuCard, PieceMain, PieceMore, PieceReviews, type PartProps } from './render-pages';
 import VideoPlayer from './VideoPlayer';
 import NewsletterForm from './NewsletterForm';
+import { dropRenderer, legalPage } from '@/components/storefront/drop/sections';
+import ShareButtons from '@/components/ShareButtons';
 import MapView from './MapViewLazy';
 import s from './sections.module.css';
+import { snippetSlots } from '@/lib/snippet-id';
+import { MAX_SNIPPET_USES } from '@/lib/builder/validate';
 
 interface Props {
   sec: Section;
+  titleId?: string;
   shop: ShopData;
   /** 1 for the page's main heading, 2 otherwise. */
   level: 1 | 2;
@@ -36,6 +60,10 @@ interface Props {
   editing: boolean;
   /** The page's own data: the piece, the past menu, the fixed part (see context.ts). */
   ctx: PageCtx;
+  /** Where on the page a snippet may show (lib/snippet-id.ts snippetSlots): "<section id>" or "<section id>:<item>". */
+  slots: ReadonlyMap<string, string>;
+  /** This section is where "/#menu" lands (lib/shop-section.ts), and has no such id of its own. */
+  shopHere?: boolean;
 }
 
 const str = (sec: Section, key: string) => (typeof sec.content[key] === 'string' ? (sec.content[key] as string) : '');
@@ -44,6 +72,9 @@ const list = (sec: Section, key: string) => (Array.isArray(sec.content[key]) ? (
 /** A photo field's focus point as CSS object-position (lib/builder/types.ts focusKey). */
 const focusOf = (o: Record<string, unknown>, key = 'image') => focusPosition(o[focusKey(key)]);
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
+/** A movable block's attributes (lib/builder/adjust.ts): none on a public page until it is moved or resized. */
+const at = blockProps;
+const withStyle = (block: BlockProps, style: React.CSSProperties) => ({ ...block, style: { ...style, ...block.style } });
 
 // ── Frame: spacing, background and width, shared by every section ────────────────────────────
 
@@ -61,38 +92,48 @@ const PAD_BY_TYPE: Record<string, Record<string, [number, number]>> = {
   pastMenus: { L: [112, 120] },
 };
 
-function Frame({ sec, children, id, label, contained = true }: { sec: Section; children: React.ReactNode; id?: string; label?: string; contained?: boolean }) {
+function Frame({ sec, children, id, label, contained = true, shopHere = false }: { sec: Section; children: React.ReactNode; id?: string; label?: string; contained?: boolean; shopHere?: boolean }) {
   const { spacing = 'M', tone = 'plain', width = 'wide', align } = sec.layout;
   const [pt, pb] = PAD_BY_TYPE[sec.type]?.[spacing] ?? PAD[spacing] ?? PAD.M;
+  const adjusted = frameProps(sec);
+  const size = pickedSize(sec);
+  const inside = contained ? <div className={cx('site-container', s[`w-${width}`])}>{children}</div> : children;
+  const body = shopHere ? <><span id="menu" />{inside}</> : inside;
   return (
     <section
-      id={id}
+      // A section with an id of its own (#menu, #newsletter) keeps it; any other can have a link name (Section.anchor).
+      id={id ?? sec.anchor}
       aria-label={label}
-      className={cx(s.section, s[`tone-${tone}`], align === 'center' && s.center)}
-      style={{ ['--pt' as string]: `${pt}px`, ['--pb' as string]: `${pb}px` }}
+      className={cx(s.section, s[`tone-${tone}`], align === 'center' && s.center, size && s[`ts-${size}`])}
+      // Stable hooks for a site's custom CSS (lib/custom-css.ts): the section's kind and its own id.
+      data-section={sec.type}
+      data-sid={sec.id}
+      data-adjusted={adjusted['data-adjusted']}
+      style={{ ['--pt' as string]: `${pt}px`, ['--pb' as string]: `${pb}px`, ...adjusted.style }}
     >
-      {contained ? <div className={cx('site-container', s[`w-${width}`])}>{children}</div> : children}
+      {/* One child unless needed: a second slot would change the ids React makes inside. */}
+      {movedSideways(sec) ? <>{body}<KeepInside /></> : body}
     </section>
   );
 }
 
-function Heading({ level, sec, path = 'title', className, id }: { level: 1 | 2; sec: Section; path?: string; className?: string; id?: string }) {
-  return <Editable sid={sec.id} path={path} value={str(sec, path)} as={level === 1 ? 'h1' : 'h2'} className={className} id={id} placeholder="Heading" />;
+function Heading({ level, sec, path = 'title', className, id, block }: { level: 1 | 2; sec: Section; path?: string; className?: string; id?: string; block?: BlockProps }) {
+  return <Editable sid={sec.id} path={path} value={str(sec, path)} as={level === 1 ? 'h1' : 'h2'} className={className} id={id} placeholder="Heading" block={block} />;
 }
 
-function Buttons({ sec, keys, className }: { sec: Section; keys: [string, string]; className?: string }) {
+function Buttons({ sec, keys, className, editing }: { sec: Section; keys: [string, string]; className?: string; editing: boolean }) {
   const [a, b] = keys.map((k) => lnk(sec, k));
   const shown = [a, b].filter((l) => l.label && l.href);
   if (!shown.length) return null;
   return (
     <div className={cx(s.buttons, className)}>
       {a.label && a.href && (
-        <Link href={a.href} className="btn">
+        <Link href={a.href} className="btn" {...at(sec, keys[0], editing)}>
           <Editable sid={sec.id} path={`${keys[0]}.label`} value={a.label} />
         </Link>
       )}
       {b.label && b.href && (
-        <Link href={b.href} className={a.label && a.href ? 'btn-outline' : 'btn'}>
+        <Link href={b.href} className={a.label && a.href ? 'btn-outline' : 'btn'} {...at(sec, keys[1], editing)}>
           <Editable sid={sec.id} path={`${keys[1]}.label`} value={b.label} />
         </Link>
       )}
@@ -100,10 +141,10 @@ function Buttons({ sec, keys, className }: { sec: Section; keys: [string, string
   );
 }
 
-function TextLink({ sec, path, value }: { sec: Section; path: string; value: LinkValue }) {
+function TextLink({ sec, path, value, block }: { sec: Section; path: string; value: LinkValue; block?: BlockProps }) {
   if (!value.label || !value.href) return null;
   return (
-    <Link href={value.href} className={s.textLink}>
+    <Link href={value.href} className={s.textLink} {...block}>
       <Editable sid={sec.id} path={`${path}.label`} value={value.label} /> <ArrowRight size={16} weight="light" aria-hidden="true" />
     </Link>
   );
@@ -121,19 +162,14 @@ function Empty({ sec, editing, children }: { sec: Section; editing: boolean; chi
 
 // ── Content sections ─────────────────────────────────────────────────────────────────────────
 
-/** A hero's moving photo: a same-site .mp4/.webm only (never another site's file), muted and looping. */
-export const HERO_VIDEO = /^\/(?!\/)[\w./%-]+\.(mp4|webm)$/i;
-
-function HeroVideo({ src, poster, className, focus }: { src: string; poster: string; className?: string; focus?: string }) {
-  if (!HERO_VIDEO.test(src)) return null;
-  // Decoration over the photo, which carries the description: hidden from screen readers.
-  return <video className={cx(s.heroVideo, className)} style={focus ? { objectPosition: focus } : undefined} src={src} poster={poster || undefined} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />;
-}
+export { HERO_VIDEO } from './HeroVideo';
 
 function Hero({ sec, level, editing }: Props) {
   const { imageSide = 'right', height = 'L', photo = 'beside' } = sec.layout;
   const image = str(sec, 'image');
   const video = str(sec, 'video');
+  const focus = focusOf(sec.content);
+  const study = studyVisualFor(image);
   const eyebrow = str(sec, 'eyebrow');
   const text = str(sec, 'text');
   if (image && photo === 'behind') {
@@ -142,13 +178,14 @@ function Hero({ sec, level, editing }: Props) {
     return (
       <Frame sec={sec} contained={false}>
         <div className={cx(s.heroBehind, s[`hb-${height}`])}>
-          <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" focus={focusOf(sec.content)} className={s.heroBehindPhoto} />
-          {video && <HeroVideo src={video} poster={image} className={s.heroBehindPhoto} focus={focusOf(sec.content)} />}
+          <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" focus={focus} className={s.heroBehindPhoto} />
+          {video && <HeroVideo src={video} poster={image} className={s.heroBehindPhoto} focus={focus} />}
+          {study && !editing && !video && <SceneAtmosphere art={study} focus={focus ?? '50% 50%'} />}
           <div className={cx('site-container', s.heroBehindCopy)}>
-            {(eyebrow || editing) && <Editable sid={sec.id} path="eyebrow" value={eyebrow} as="p" className={s.eyebrow} placeholder="Small line above" />}
-            <Heading level={level} sec={sec} className={s.heroTitle} />
-            {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.heroSub} placeholder="A line or two" />}
-            <Buttons sec={sec} keys={['primary', 'secondary']} />
+            {(eyebrow || editing) && <Editable sid={sec.id} path="eyebrow" value={eyebrow} as="p" className={s.eyebrow} placeholder="Small line above" block={at(sec, 'eyebrow', editing)} />}
+            <Heading level={level} sec={sec} className={s.heroTitle} block={at(sec, 'title', editing)} />
+            {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.heroSub} placeholder="A line or two" block={at(sec, 'text', editing)} />}
+            <Buttons sec={sec} keys={['primary', 'secondary']} editing={editing} />
           </div>
         </div>
       </Frame>
@@ -158,15 +195,16 @@ function Hero({ sec, level, editing }: Props) {
     <Frame sec={sec}>
       <div className={cx(s.heroGrid, image ? s[`h-${height}`] : s.heroSolo, imageSide === 'left' && s.flip)}>
         <div className={s.heroCopy}>
-          {(eyebrow || editing) && <Editable sid={sec.id} path="eyebrow" value={eyebrow} as="p" className={s.eyebrow} placeholder="Small line above" />}
-          <Heading level={level} sec={sec} className={s.heroTitle} />
-          {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.heroSub} placeholder="A line or two" />}
-          <Buttons sec={sec} keys={['primary', 'secondary']} />
+          {(eyebrow || editing) && <Editable sid={sec.id} path="eyebrow" value={eyebrow} as="p" className={s.eyebrow} placeholder="Small line above" block={at(sec, 'eyebrow', editing)} />}
+          <Heading level={level} sec={sec} className={s.heroTitle} block={at(sec, 'title', editing)} />
+          {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.heroSub} placeholder="A line or two" block={at(sec, 'text', editing)} />}
+          <Buttons sec={sec} keys={['primary', 'secondary']} editing={editing} />
         </div>
         {image && (
-          <div className={s.heroImage}>
-            <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="(max-width: 860px) 100vw, 58vw" focus={focusOf(sec.content)} />
-            {video && <HeroVideo src={video} poster={image} focus={focusOf(sec.content)} />}
+          <div className={s.heroImage} {...at(sec, 'image', editing, 'photo')}>
+            <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="(max-width: 860px) 100vw, 58vw" focus={focus} />
+            {video && <HeroVideo src={video} poster={image} focus={focus} />}
+            {study && !editing && !video && <SceneAtmosphere art={study} focus={focus ?? '50% 50%'} />}
           </div>
         )}
       </div>
@@ -183,6 +221,7 @@ const SCENE_AR: Record<string, number> = { '16:9': 16 / 9, '3:2': 3 / 2, '4:3': 
 
 function Scene({ sec, level, editing }: Props) {
   const title = str(sec, 'title');
+  const text = str(sec, 'text');
   const image = str(sec, 'image');
   const video = str(sec, 'video');
   if (!image && !editing) return null;
@@ -190,56 +229,94 @@ function Scene({ sec, level, editing }: Props) {
     .map((sp, i) => ({ n: i + 1, link: (sp.link as LinkValue | undefined) ?? { label: '', href: '' }, area: parseArea(sp.area) }))
     .filter((sp) => sp.area && sp.link.label && sp.link.href);
   const always = sec.content.labels === 'always';
+  const overlay = sec.content.heading === 'overlay';
+  const cinematic = overlay ? cinematicArtFor(image) : undefined;
+  const workbenchPhoto = image === CINEMATIC_ART.workbench.image;
+  const study = overlay ? studyVisualFor(image) : undefined;
+  const art = cinematic ?? study;
+  const tactics = art === 'hoops';
   const shape = SCENE_SHAPE[str(sec, 'shape')] ? str(sec, 'shape') : '16:9';
-  return (
-    <Frame sec={sec}>
-      {/* "Not shown" keeps the heading for screen readers and search engines (and in the editor, to type it). */}
+  const heading = (
+    <>
       {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.sceneHead, sec.content.heading === 'hidden' && !editing && 'sr-only')} />}
-      <div className={cx(s.scene, always && s.sceneAlways)}>
-        <div className={s.sceneStage} style={{ aspectRatio: SCENE_SHAPE[shape], ['--ar' as string]: SCENE_AR[shape] }}>
-          {image ? (
-            <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" />
-          ) : (
-            <p className={s.empty}>Add the picture in the panel on the right.</p>
-          )}
-          {image && video && <HeroVideo src={video} poster={image} />}
-          {editing && (
-            <SceneEdit
-              sid={sec.id}
-              spots={list(sec, 'spots').map((sp, index) => ({
-                index,
-                label: ((sp.link as LinkValue | undefined)?.label ?? '').trim(),
-                // A spot just added in the panel has no place yet: it starts in the middle, as it will be saved.
-                area: parseArea(sp.area) ?? (parseArea(NEW_AREA) as Area),
-              }))}
-            />
-          )}
-          {!editing && spots.map(({ n, link, area }) => {
-            const a = area as NonNullable<typeof area>;
-            return (
-              <Link
-                key={n}
-                href={link.href}
-                className={cx(s.spot, a.y < 14 && s.spotBelow)}
-                style={{ ['--x' as string]: `${a.x}%`, ['--y' as string]: `${a.y}%`, ['--w' as string]: `${a.w}%`, ['--h' as string]: `${a.h}%`, ['--px' as string]: `${a.px}%`, ['--py' as string]: `${a.py}%` }}
-              >
-                <span className={s.spotPin} aria-hidden="true">{n}</span>
-                <span className={s.spotLabel}>{link.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-        {/* The same links as a plain list, for phones (where nothing hovers) and anyone who would rather read. */}
-        <ol className={s.sceneList} aria-hidden="true">
-          {spots.map(({ n, link }) => (
-            <li key={n}>
-              <Link href={link.href} tabIndex={-1}>
-                <span className={s.sceneNum} aria-hidden="true">{n}</span>
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ol>
+      {(text || (overlay && editing)) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.sceneLead} placeholder="A line about this scene" />}
+    </>
+  );
+  const navigation = (
+    <ol className={overlay ? s.sceneActions : s.sceneList} aria-hidden={overlay ? undefined : true}>
+      {spots.map(({ n, link }, index) => (
+        <li key={n}>
+          <Link href={link.href} tabIndex={overlay ? undefined : -1}>
+            {!overlay && <span className={s.sceneNum} aria-hidden="true">{n}</span>}
+            {link.label}
+            {overlay && index === 0 && <ArrowRight size={17} weight="light" aria-hidden="true" />}
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+  // The picture and what lies on it: the links for visitors, or the editor's boxes.
+  const stage = (layer: React.ReactNode) => (
+    <div className={s.sceneStage} style={{ aspectRatio: SCENE_SHAPE[shape], ['--ar' as string]: SCENE_AR[shape] }}>
+      {image ? (
+        <Photo src={image} alt={str(sec, 'imageAlt')} priority={level === 1} sizes="100vw" className={workbenchPhoto ? s.sceneWorkbenchPhoto : undefined} />
+      ) : (
+        <p className={s.empty}>Add the picture in the panel on the right.</p>
+      )}
+      {image && video && <HeroVideo src={video} poster={image} />}
+      {workbenchPhoto && !video && !editing && shape === '16:9' && (
+        <span
+          className={s.sceneWorkbenchMotion}
+          style={{ backgroundImage: `url("${CINEMATIC_ART.workbench.motion}")` }}
+          aria-hidden="true"
+        />
+      )}
+      {art && !workbenchPhoto && (tactics || (!video && !editing && shape === '16:9')) && <SceneAtmosphere art={art} still={editing || !!video} />}
+      {layer}
+      {!editing && spots.map(({ n, link, area }) => {
+        const a = area as NonNullable<typeof area>;
+        const pinX = a.x + (a.w * a.px) / 100;
+        return (
+          <Link
+            key={n}
+            href={link.href}
+            className={cx(s.spot, a.y < 14 && s.spotBelow, overlay && pinX > 83 && s.spotRight)}
+            tabIndex={overlay ? -1 : undefined}
+            aria-hidden={overlay || undefined}
+            style={{ ['--x' as string]: `${a.x}%`, ['--y' as string]: `${a.y}%`, ['--w' as string]: `${a.w}%`, ['--h' as string]: `${a.h}%`, ['--px' as string]: `${a.px}%`, ['--py' as string]: `${a.py}%` }}
+          >
+            <span className={s.spotPin} aria-hidden="true">{n}</span>
+            <span className={s.spotLabel}>{link.label}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+  return (
+    <Frame sec={sec} contained={!overlay}>
+      {!overlay && heading}
+      <div
+        className={cx(s.scene, always && s.sceneAlways, overlay && s.sceneBackdrop, editing && s.sceneEditing)}
+        data-scene-poster={tactics || undefined}
+        data-scene-illustration={study || undefined}
+        data-scene-screen={cinematic === 'calculator' || undefined}
+        style={cinematic ? { ['--scene-shadow' as string]: CINEMATIC_ART[cinematic].shadow } : undefined}
+      >
+        {overlay && <div className={s.sceneCopy}>{heading}{!editing && navigation}</div>}
+        {editing ? (
+          <SceneEdit
+            sid={sec.id}
+            stage={stage}
+            spots={list(sec, 'spots').map((sp, index) => ({
+              index,
+              label: ((sp.link as LinkValue | undefined)?.label ?? '').trim(),
+              // A spot just added in the panel has no place yet: it starts in the middle, as it will be saved.
+              area: parseArea(sp.area) ?? (parseArea(NEW_AREA) as Area),
+            }))}
+          />
+        ) : stage(false)}
+        {/* The editor has its own list of these under the picture (SceneEdit). */}
+        {!overlay && !editing && navigation}
       </div>
     </Frame>
   );
@@ -250,15 +327,15 @@ function Text({ sec, level, editing }: Props) {
   return (
     <Frame sec={sec}>
       <div className={cx(s.text, s[`size-${sec.layout.textSize ?? 'M'}`])}>
-        {(title || editing) && <Heading level={level} sec={sec} className={s.sectionTitle} />}
-        <Editable sid={sec.id} path="body" value={str(sec, 'body')} mode="rich" as="div" pClassName={s.body} placeholder="Write here" />
-        <TextLink sec={sec} path="link" value={lnk(sec, 'link')} />
+        {(title || editing) && <Heading level={level} sec={sec} className={s.sectionTitle} block={at(sec, 'title', editing)} />}
+        <Editable sid={sec.id} path="body" value={str(sec, 'body')} mode="rich" as="div" pClassName={s.body} placeholder="Write here" block={at(sec, 'body', editing)} />
+        <TextLink sec={sec} path="link" value={lnk(sec, 'link')} block={at(sec, 'link', editing)} />
       </div>
     </Frame>
   );
 }
 
-function ImageText({ sec, level, editing }: Props) {
+function ImageText({ sec, level, editing, titleId }: Props) {
   const { imageSide = 'left', ratio = 'portrait', valign = 'center' } = sec.layout;
   const image = str(sec, 'image');
   const lede = str(sec, 'lede');
@@ -269,14 +346,14 @@ function ImageText({ sec, level, editing }: Props) {
       <div className={cx(s.split, valign === 'top' && s.splitTop, imageSide === 'right' && s.flip, !image && !editing && s.splitSolo)}>
         {(image || editing) && (
           <ScrollReveal from={imageSide === 'right' ? 'right' : 'left'} className={s.splitImage}>
-            <Photo src={image} alt={str(sec, 'imageAlt')} ratio={RATIO_CSS[ratio]} priority={big} sizes="(max-width: 860px) 100vw, 42vw" focus={focusOf(sec.content)} />
+            <Photo src={image} alt={str(sec, 'imageAlt')} ratio={RATIO_CSS[ratio]} priority={big} sizes="(max-width: 860px) 100vw, 42vw" focus={focusOf(sec.content)} block={at(sec, 'image', editing, 'photo')} />
           </ScrollReveal>
         )}
         <ScrollReveal className={s.splitCopy}>
-          <Heading level={level} sec={sec} className={big ? s.pageTitle : s.splitTitle} />
-          {(lede || editing) && <Editable sid={sec.id} path="lede" value={lede} as="p" mode="multi" className={s.lede} placeholder="Opening line (optional)" />}
-          {(body || editing) && <Editable sid={sec.id} path="body" value={body} mode="rich" as="div" className={s.splitBody} pClassName={s.body} placeholder="Text" />}
-          <TextLink sec={sec} path="link" value={lnk(sec, 'link')} />
+          <Heading level={level} sec={sec} className={big ? s.pageTitle : s.splitTitle} id={titleId} block={at(sec, 'title', editing)} />
+          {(lede || editing) && <Editable sid={sec.id} path="lede" value={lede} as="p" mode="multi" className={s.lede} placeholder="Opening line (optional)" block={at(sec, 'lede', editing)} />}
+          {(body || editing) && <Editable sid={sec.id} path="body" value={body} mode="rich" as="div" className={s.splitBody} pClassName={s.body} placeholder="Text" block={at(sec, 'body', editing)} />}
+          <TextLink sec={sec} path="link" value={lnk(sec, 'link')} block={at(sec, 'link', editing)} />
         </ScrollReveal>
       </div>
     </Frame>
@@ -285,7 +362,7 @@ function ImageText({ sec, level, editing }: Props) {
 
 function Features(props: Props) {
   if (props.sec.layout.style === 'logos') return <Logos {...props} />;
-  const { sec, level, editing } = props;
+  const { sec, level, editing, titleId } = props;
   const { columns = '3', rhythm = 'even' } = sec.layout;
   const people = sec.layout.style === 'people';
   // People get round photos, so their shape is always square.
@@ -294,16 +371,15 @@ function Features(props: Props) {
   const title = str(sec, 'title');
   const n = Number(columns);
   const List = sec.content.numbered ? 'ol' : 'ul';
-  const titleId = `${sec.id}-title`;
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} block={at(sec, 'title', editing)} />}
       <List className={cx(s.features, rhythm === 'stepped' && s.stepped, people && s.people)} data-cols={columns} aria-labelledby={title ? titleId : undefined}>
         {items.map((it, i) => {
           const image = typeof it.image === 'string' ? it.image : '';
           const text = typeof it.text === 'string' ? it.text : '';
           return (
-            <li key={i} data-item={`items.${i}`} style={{ ['--k' as string]: i % n }}>
+            <li key={i} data-item={`items.${i}`} {...withStyle(at(sec, `items.${i}`, editing), { ['--k' as string]: i % n })}>
               <ScrollReveal delay={(i % n) * 80}>
                 {image ? (
                   <Photo src={image} alt="" ratio={RATIO_CSS[ratio]} sizes={people ? '240px' : `(max-width: 860px) 100vw, ${Math.round(100 / n)}vw`} focus={focusOf(it)} className={people ? s.personPhoto : undefined} />
@@ -323,13 +399,12 @@ function Features(props: Props) {
 }
 
 /** Columns in the Logos style: each column's photo is a logo, its title the logo's name. */
-function Logos({ sec, level, editing }: Props) {
+function Logos({ sec, level, editing, titleId }: Props) {
   const items = list(sec, 'items');
   const title = str(sec, 'title');
-  const titleId = `${sec.id}-title`;
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.logosTitle)} id={titleId} />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.logosTitle)} id={titleId} block={at(sec, 'title', editing)} />}
       <ul className={s.logos} data-cols={sec.layout.columns ?? '4'} aria-labelledby={title ? titleId : undefined}>
         {items.map((it, i) => {
           const image = typeof it.image === 'string' ? it.image : '';
@@ -343,7 +418,7 @@ function Logos({ sec, level, editing }: Props) {
             <Editable sid={sec.id} path={`items.${i}.title`} value={name} className={s.logoName} placeholder="Name" />
           );
           return (
-            <li key={i} data-item={`items.${i}`}>
+            <li key={i} data-item={`items.${i}`} {...at(sec, `items.${i}`, editing)}>
               {href && !editing ? (
                 <Link href={href} className={s.logoLink}>
                   {mark}
@@ -365,7 +440,7 @@ function Reviews({ sec, level, editing }: Props) {
   const titleId = `${sec.id}-title`;
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} block={at(sec, 'title', editing)} />}
       <ul className={s.quotes} data-cols={sec.layout.columns ?? '3'} aria-labelledby={title ? titleId : undefined}>
         {items.map((it, i) => {
           const text = String(it.text ?? '');
@@ -374,7 +449,7 @@ function Reviews({ sec, level, editing }: Props) {
           const stars = Number(it.stars) || 0;
           if (!text && !editing) return null;
           return (
-            <li key={i} data-item={`items.${i}`}>
+            <li key={i} data-item={`items.${i}`} {...at(sec, `items.${i}`, editing)}>
               <ScrollReveal delay={(i % 3) * 80}>
                 <figure className={s.guestQuote}>
                   {stars > 0 && <Stars value={stars} />}
@@ -399,12 +474,13 @@ function Reviews({ sec, level, editing }: Props) {
           );
         })}
       </ul>
-      <TextLink sec={sec} path="link" value={lnk(sec, 'link')} />
+      {editing && <AddItem sid={sec.id} count={items.length}>Add a review</AddItem>}
+      <TextLink sec={sec} path="link" value={lnk(sec, 'link')} block={at(sec, 'link', editing)} />
     </Frame>
   );
 }
 
-function PriceList({ sec, level, editing }: Props) {
+function PriceList({ sec, level, editing, titleId }: Props) {
   const title = str(sec, 'title');
   const intro = str(sec, 'intro');
   const note = str(sec, 'note');
@@ -417,8 +493,8 @@ function PriceList({ sec, level, editing }: Props) {
   });
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.priceTitle)} />}
-      {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.priceIntro} placeholder="Text under the heading (optional)" />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.priceTitle)} id={titleId} block={at(sec, 'title', editing)} />}
+      {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.priceIntro} placeholder="Text under the heading (optional)" block={at(sec, 'intro', editing)} />}
       <div className={s.priceGroups} data-cols={sec.layout.columns ?? '1'}>
         {groups.map((g) => (
           <div key={g.at} className={s.priceGroup}>
@@ -428,7 +504,7 @@ function PriceList({ sec, level, editing }: Props) {
                 const text = String(it.text ?? '');
                 const price = String(it.price ?? '');
                 return (
-                  <li key={i} data-item={`items.${i}`} className={s.priceItem}>
+                  <li key={i} data-item={`items.${i}`} className={s.priceItem} {...at(sec, `items.${i}`, editing)}>
                     <p className={s.priceLine}>
                       <Editable sid={sec.id} path={`items.${i}.name`} value={String(it.name ?? '')} className={s.priceName} placeholder="Name" />
                       <span className={s.priceDots} aria-hidden="true" />
@@ -442,7 +518,8 @@ function PriceList({ sec, level, editing }: Props) {
           </div>
         ))}
       </div>
-      {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.priceNote} placeholder="Note under the list (optional)" />}
+      {editing && <AddItem sid={sec.id} count={list(sec, 'items').length}>Add a price</AddItem>}
+      {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.priceNote} placeholder="Note under the list (optional)" block={at(sec, 'note', editing)} />}
     </Frame>
   );
 }
@@ -465,12 +542,6 @@ function Newsletter({ sec, level, editing }: Props) {
   );
 }
 
-/** A phone number as a tel: link, when it has enough digits to call. */
-function telHref(phone: string): string | null {
-  const digits = phone.replace(/[^\d+]/g, '');
-  return digits.replace(/\D/g, '').length >= 7 ? `tel:${digits}` : null;
-}
-
 function Hours({ sec, level, editing }: Props) {
   const title = str(sec, 'title');
   const note = str(sec, 'note');
@@ -485,33 +556,40 @@ function Hours({ sec, level, editing }: Props) {
     <Frame sec={sec}>
       <div className={cx(s.hoursGrid, !!pin && s.hoursWithMap, flip && s.hoursFlip)}>
         <div className={s.hoursText}>
-          {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.hoursTitle)} />}
+          {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.hoursTitle)} block={at(sec, 'title', editing)} />}
           {hours.length > 0 && (
             <dl className={s.hoursList}>
               {hours.map((h, i) => (
-                <div key={i} data-item={`hours.${i}`} className={s.hoursRow}>
+                <div key={i} data-item={`hours.${i}`} className={s.hoursRow} {...at(sec, `hours.${i}`, editing)}>
                   <dt>
                     <Editable sid={sec.id} path={`hours.${i}.days`} value={String(h.days ?? '')} placeholder="Days" />
                   </dt>
                   <dd>
-                    <Editable sid={sec.id} path={`hours.${i}.time`} value={String(h.time ?? '')} placeholder="Hours" />
+                    {editing || hoursWords(String(h.time ?? '')) === String(h.time ?? '') ? (
+                      <Editable sid={sec.id} path={`hours.${i}.time`} value={String(h.time ?? '')} placeholder="Hours" />
+                    ) : (
+                      <>
+                        <span className="plain-only">{hoursWords(String(h.time))}</span>
+                        <span className="own-css-only" data-part="hours.time">{String(h.time)}</span>
+                      </>
+                    )}
                   </dd>
                 </div>
               ))}
             </dl>
           )}
-          {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.hoursNote} placeholder="Note under the hours (optional)" />}
-          {(address || editing) && <Editable sid={sec.id} path="address" value={address} as="p" mode="multi" className={s.hoursAddress} placeholder="Address" />}
+          {(note || editing) && <Editable sid={sec.id} path="note" value={note} as="p" mode="multi" className={s.hoursNote} placeholder="Note under the hours (optional)" block={at(sec, 'note', editing)} />}
+          {(address || editing) && <Editable sid={sec.id} path="address" value={address} as="p" mode="multi" className={s.hoursAddress} placeholder="Address" block={at(sec, 'address', editing)} />}
           {phone && tel && !editing ? (
-            <p className={s.hoursPhone}>
+            <p className={s.hoursPhone} {...at(sec, 'phone', editing)}>
               <a href={tel}>{phone}</a>
             </p>
           ) : (
-            (phone || editing) && <Editable sid={sec.id} path="phone" value={phone} as="p" className={s.hoursPhone} placeholder="Phone" />
+            (phone || editing) && <Editable sid={sec.id} path="phone" value={phone} as="p" className={s.hoursPhone} placeholder="Phone" block={at(sec, 'phone', editing)} />
           )}
         </div>
         {pin ? (
-          <div className={s.hoursMap}>
+          <div className={s.hoursMap} {...at(sec, 'pin', editing)}>
             <MapView sid={sec.id} pin={pin} title={title || 'Map'} ratio={RATIO_CSS[sec.layout.ratio ?? 'square']} editing={editing} />
           </div>
         ) : null}
@@ -520,7 +598,7 @@ function Hours({ sec, level, editing }: Props) {
   );
 }
 
-function Gallery({ sec, level, editing }: Props) {
+function Gallery({ sec, level, editing, titleId }: Props) {
   const { columns = '3', ratio = 'portrait' } = sec.layout;
   // Keep each photo's place in the full list: editing and moving refer to it.
   const photos = list(sec, 'photos')
@@ -530,13 +608,13 @@ function Gallery({ sec, level, editing }: Props) {
   if (!photos.length && !editing) return null;
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} block={at(sec, 'title', editing)} />}
       {photos.length === 0 ? (
         <p className={s.empty}>Add photos in the panel on the right.</p>
       ) : (
         <ul className={s.gallery} data-cols={columns}>
           {photos.map(({ p, i }) => (
-            <li key={i} data-item={`photos.${i}`}>
+            <li key={i} data-item={`photos.${i}`} {...at(sec, `photos.${i}`, editing)}>
               <figure className={s.galleryItem}>
                 <Photo src={p.image as string} alt={String(p.alt ?? '')} ratio={RATIO_CSS[ratio]} sizes={`(max-width: 860px) 50vw, ${Math.round(100 / Number(columns))}vw`} focus={focusOf(p)} />
                 {(p.caption || editing) && (
@@ -581,19 +659,19 @@ function Quote({ sec, editing }: Props) {
       <ScrollReveal>
         {(text || editing) && (
           <figure className={cx(s.quote, s[`quote-${sec.layout.textSize ?? 'L'}`], left && s.quoteLeft)}>
-            <blockquote>
+            <blockquote {...at(sec, 'text', editing)}>
               <p>
                 &ldquo;<Editable sid={sec.id} path="text" value={text} mode="multi" placeholder="Quote" />&rdquo;
               </p>
             </blockquote>
             {(cite || editing) && (
-              <figcaption>
+              <figcaption {...at(sec, 'cite', editing)}>
                 <Editable sid={sec.id} path="cite" value={cite} placeholder="Who said it (optional)" />
               </figcaption>
             )}
           </figure>
         )}
-        <Buttons sec={sec} keys={['primary', 'secondary']} className={cx(s.quoteButtons, !text && s.quoteButtonsOnly, left && s.buttonsLeft)} />
+        <Buttons sec={sec} keys={['primary', 'secondary']} className={cx(s.quoteButtons, !text && s.quoteButtonsOnly, left && s.buttonsLeft)} editing={editing} />
       </ScrollReveal>
     </Frame>
   );
@@ -603,29 +681,31 @@ function Faq({ sec, level, editing }: Props) {
   const title = str(sec, 'title');
   return (
     <Frame sec={sec}>
-      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} />}
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} block={at(sec, 'title', editing)} />}
       <div className={s.faq}>
         {list(sec, 'items').map((it, i) => (
-          <details key={i} className={s.faqItem} open={editing || undefined} data-item={`items.${i}`}>
+          <details key={i} className={s.faqItem} open={editing || undefined} data-item={`items.${i}`} {...at(sec, `items.${i}`, editing)}>
             <summary>
               <Editable sid={sec.id} path={`items.${i}.q`} value={String(it.q ?? '')} placeholder="Question" />
             </summary>
-            <Editable sid={sec.id} path={`items.${i}.a`} value={String(it.a ?? '')} mode="rich" as="div" className={s.faqAnswer} pClassName={s.bodySmall} placeholder="Answer" />
+            <Editable sid={sec.id} path={`items.${i}.a`} value={String(it.a ?? '')} mode="rich" as="div" className={s.faqAnswer} pClassName={s.bodySmall} placeholder="Write the answer here" />
           </details>
         ))}
+        {editing && <AddItem sid={sec.id} count={list(sec, 'items').length}>Add a question</AddItem>}
       </div>
     </Frame>
   );
 }
 
-function Cta({ sec, level, editing }: Props) {
+function Cta({ sec, level, editing, ctx }: Props) {
   const text = str(sec, 'text');
   return (
     <Frame sec={sec}>
       <div className={s.cta}>
-        <Heading level={level} sec={sec} className={s.sectionTitle} />
-        {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.ctaText} placeholder="Text (optional)" />}
-        <Buttons sec={sec} keys={['primary', 'secondary']} className={sec.layout.align === 'left' ? s.buttonsLeft : s.buttonsCenter} />
+        <Heading level={level} sec={sec} className={s.sectionTitle} block={at(sec, 'title', editing)} />
+        {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.ctaText} placeholder="Text (optional)" block={at(sec, 'text', editing)} />}
+        {level === 1 && ctx.near}
+        <Buttons sec={sec} keys={['primary', 'secondary']} className={sec.layout.align === 'left' ? s.buttonsLeft : s.buttonsCenter} editing={editing} />
       </div>
     </Frame>
   );
@@ -634,10 +714,12 @@ function Cta({ sec, level, editing }: Props) {
 function Contact({ sec, level, editing, ctx }: Props) {
   const title = str(sec, 'title');
   const text = str(sec, 'text');
+  const subLine = str(sec, 'sub');
   return (
     <Frame sec={sec}>
       {(title || editing) && <Heading level={level} sec={sec} className={s.sectionTitle} />}
       {(text || editing) && <Editable sid={sec.id} path="text" value={text} as="p" mode="multi" className={s.ctaText} placeholder="Text (optional)" />}
+      {(subLine || editing) && <Editable sid={sec.id} path="sub" value={subLine} as="p" mode="multi" className={cx(s.ctaText, s.ctaSub)} placeholder="A smaller line (optional)" />}
       <div className={s.contactForm}>
         <ContactEmbed values={ctx.contactValues} />
       </div>
@@ -654,7 +736,7 @@ function ButtonRow({ sec, editing }: Props) {
     <Frame sec={sec}>
       <div className={cx(s.buttons, s[`place-${place}`])}>
         {shown.map(({ it, i, l }) => (
-          <Link key={i} href={l.href || '#'} className={it.style === 'outline' ? 'btn-outline' : 'btn'} data-item={`items.${i}`}>
+          <Link key={i} href={l.href || '#'} className={it.style === 'outline' ? 'btn-outline' : 'btn'} data-item={`items.${i}`} {...at(sec, `items.${i}`, editing)}>
             <Editable sid={sec.id} path={`items.${i}.link.label`} value={l.label} placeholder="Button words" />
           </Link>
         ))}
@@ -673,13 +755,220 @@ function LinkList({ sec, editing }: Props) {
     <Frame sec={sec}>
       <ul className={s.linkList}>
         {shown.map(({ i, l }) => (
-          <li key={i} data-item={`items.${i}`}>
+          <li key={i} data-item={`items.${i}`} {...at(sec, `items.${i}`, editing)}>
             <Link href={l.href || '#'} className={cx('btn', s.linkListBtn)}>
               <Editable sid={sec.id} path={`items.${i}.link.label`} value={l.label} placeholder="Button words" />
             </Link>
           </li>
         ))}
       </ul>
+    </Frame>
+  );
+}
+
+/** A Feed list's names: h2, plain words (p), or h3 for anything else (the default, and lists saved before the setting). */
+const nameTag = (v: string): 'h2' | 'h3' | 'p' => (v === 'h2' || v === 'p' ? v : 'h3');
+
+/**
+ * A list read from a JSON feed (lib/feed.ts). Every value is text; every address made from one passes safeHref.
+ * Hooks for custom CSS: feed-item ([data-id]), feed-name, mark, feed-text, feed-note, feed-badge, feed-line and
+ * feed-buttons; a line or badge made from one field carries data-field and data-value (its code).
+ */
+function FeedList({ sec, shop, level, editing }: Props) {
+  const url = str(sec, 'url').trim();
+  const feed = own(shop.feeds, feedKey(url, str(sec, 'list').trim()));
+  const items = feed?.items ?? [];
+  const title = str(sec, 'title');
+  const cards = str(sec, 'look') === 'cards';
+  const words = codeWords(sec.content.words);
+  const nameField = str(sec, 'name').trim() || 'name';
+  if (!nameOk(nameField)) return null;
+  // Names as (defs.ts): h3 unless set, so a list saved before the setting reads as it did.
+  const NameTag = nameTag(str(sec, 'nameAs'));
+  const mark = str(sec, 'mark');
+  const lines = list(sec, 'lines').map((l) => (typeof l.template === 'string' ? l.template : '')).filter(Boolean);
+  const buttons = list(sec, 'buttons').map((b) => ({ label: String(b.label ?? ''), href: String(b.href ?? ''), text: b.style === 'text', when: String(b.when ?? ''), aria: typeof b.aria === 'string' ? b.aria : '' }));
+  if (!items.length) {
+    if (!editing) return null;
+    return (
+      <Empty sec={sec} editing>
+        {!url ? 'Add the address of a JSON file in the panel on the right.' : feed?.error ? `The list can’t be shown: ${feed.error}` : 'The list shows here once the preview reloads.'}
+      </Empty>
+    );
+  }
+  const { columns = '2' } = sec.layout;
+  const coded = (template: string, item: FeedItem) => {
+    const field = soleField(template);
+    return field ? { 'data-field': field, 'data-value': get(item, field) } : {};
+  };
+  return (
+    <Frame sec={sec}>
+      {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} />}
+      <ul className={cx(s.feedList, cards && s.feedCards)} style={{ ['--cols' as string]: columns }} data-look={cards ? 'cards' : 'list'}>
+        {items.map((item, i) => {
+          const name = get(item, nameField);
+          const nameHref = fillHref(str(sec, 'nameLink'), item);
+          const nameEl = markParts(name, mark).map((p, j) => (p.marked ? <span key={j} data-part="mark" className={s.feedMark}>{p.text}</span> : <Fragment key={j}>{p.text}</Fragment>));
+          const text = fill(str(sec, 'text'), item, words);
+          const note = fill(str(sec, 'note'), item, words);
+          const badge = cards ? fill(str(sec, 'badge'), item, words) : '';
+          const shown = buttons.filter((b) => b.label && matches(b.when, item)).map((b) => ({ ...b, label: fill(b.label, item, words), href: fillHref(b.href, item), aria: b.aria ? fill(b.aria, item, words) : '' })).filter((b) => b.href);
+          return (
+            <li key={get(item, 'id') || i} className={s.feedItem} data-part="feed-item" data-id={get(item, 'id') || undefined}>
+              <div className={s.feedHead}>
+                <NameTag className={s.feedName} data-part="feed-name">
+                  {nameHref ? <Link href={nameHref}>{nameEl}</Link> : nameEl}
+                </NameTag>
+                {badge && <span className={s.feedBadge} data-part="feed-badge" {...coded(str(sec, 'badge'), item)}>{badge}</span>}
+              </div>
+              {text && <p className={s.feedText} data-part="feed-text">{text}</p>}
+              {note && <p className={s.feedNote} data-part="feed-note">{note}</p>}
+              {cards &&
+                lines.map((t, j) => {
+                  const line = fill(t, item, words);
+                  return line ? <p key={j} className={s.feedLine} data-part="feed-line" {...coded(t, item)}>{line}</p> : null;
+                })}
+              {shown.length > 0 && (
+                <p className={s.feedButtons} data-part="feed-buttons">
+                  {shown.map((b, j) => (
+                    <Link key={j} href={b.href!} className={b.text ? s.feedTextLink : 'btn'} aria-label={b.aria || undefined}>
+                      {b.label}
+                    </Link>
+                  ))}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Frame>
+  );
+}
+
+/** A group key the page can filter by: letters, digits and hyphens. */
+const groupKey = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9-]{1,30}$/.test(v.trim()) ? v.trim() : '');
+
+/**
+ * Numbered items, as rows under group headings or as cards with a picture, numbered from `start`. Every item (and
+ * each group of rows) carries data-filter-group, so filter chips on the page show one group at a time across every
+ * numbered list. Hooks for custom CSS: num-aside, num-item, num-n, num-name, mark, num-text, num-small, num-links,
+ * num-figure, stamp, num-caption, num-group, num-group-title, chips.
+ */
+function NumberedList({ sec, shop, level, editing, slots }: Props) {
+  const title = str(sec, 'title');
+  const aside = str(sec, 'aside');
+  const intro = str(sec, 'intro');
+  const cards = str(sec, 'look') === 'cards';
+  const start = Math.max(0, Math.min(9999, Number.parseInt(str(sec, 'start'), 10) || 1));
+  const mark = str(sec, 'mark');
+  const arrows = sec.content.arrows === true;
+  const groups = list(sec, 'groups').map((g) => ({ key: groupKey(g.key), label: String(g.label ?? '') })).filter((g) => g.key);
+  const items = list(sec, 'items').map((it, i) => ({ it, i, n: start + i, group: groupKey(it.group) }));
+  if (!items.length && !editing) return null;
+  const nameOf = (it: ListItem, i: number) => {
+    const name = String(it.name ?? '');
+    const l = (it.link as LinkValue | undefined) ?? { label: '', href: '' };
+    const href = l.href ? safeHref(l.href) : null;
+    const words = editing ? (
+      <Editable sid={sec.id} path={`items.${i}.name`} value={name} placeholder="Name" />
+    ) : (
+      markParts(name, mark).map((p, j) => (p.marked ? <span key={j} data-part="mark" className={s.feedMark}>{p.text}</span> : <Fragment key={j}>{p.text}</Fragment>))
+    );
+    const away = arrows && !!href && /^https:/i.test(href);
+    return (
+      <h3 className={s.numName} data-part="num-name">
+        {href ? (
+          <Link href={href}>
+            {words}
+            {away && <span className={s.numArrow} aria-hidden="true"> ↗</span>}
+          </Link>
+        ) : (
+          words
+        )}
+      </h3>
+    );
+  };
+  const linksOf = (it: ListItem) => {
+    const shown = [it.primary, it.secondary].map((l) => (l as LinkValue | undefined) ?? { label: '', href: '' }).map((l) => ({ label: l.label, href: l.href ? safeHref(l.href) : null })).filter((l) => l.label && l.href);
+    return shown.length ? (
+      <p className={s.numLinks} data-part="num-links">
+        {shown.map((l, j) => (
+          <Link key={j} href={l.href!} className={j === 0 ? s.numGo : undefined}>
+            {l.label}
+          </Link>
+        ))}
+      </p>
+    ) : null;
+  };
+  const item = ({ it, i, n, group }: (typeof items)[number]) => {
+    const text = String(it.text ?? '');
+    const small = String(it.small ?? '');
+    const image = typeof it.image === 'string' ? it.image : '';
+    const stamp = String(it.stamp ?? '');
+    const caption = String(it.caption ?? '');
+    // A piece publiSH made for the site (lib/html-snippets.ts) in place of the picture: already cleaned on the server,
+    // read by own key only, like the HTML block. A name the page has no snippet for falls back to the picture. Cards
+    // only: rows draw no figure.
+    // Within the page's snippet budget only (PageView slots); past it the card shows its picture.
+    const snipId = slots.get(`${sec.id}:${i}`) ?? '';
+    const snippet = snipId ? own(shop.snippets, snipId) : undefined;
+    const html = typeof snippet === 'string' && snippet ? snippet : '';
+    return (
+      <li key={i} data-item={`items.${i}`} className={cards ? s.numCard : s.numRow} data-part="num-item" data-filter-group={group || undefined}>
+        {cards && (html || image || stamp || caption) && (
+          <figure className={s.numFigure} data-part="num-figure">
+            {html ? <div data-part="num-snippet" dangerouslySetInnerHTML={{ __html: html }} /> : image && <Photo src={image} alt={String(it.imageAlt ?? '')} ratio="16 / 10" sizes="(max-width: 860px) 100vw, 50vw" focus={focusOf(it)} />}
+            {(stamp || caption) && (
+              <figcaption className={s.numStrip}>
+                {stamp && <span className={s.numStamp} data-part="stamp">{stamp}</span>}
+                {caption && <span data-part="num-caption">{caption}</span>}
+              </figcaption>
+            )}
+          </figure>
+        )}
+        <div className={s.numHead}>
+          <span className={s.numN} data-part="num-n">{n}.</span>
+          {nameOf(it, i)}
+        </div>
+        {(text || editing) && <Editable sid={sec.id} path={`items.${i}.text`} value={text} mode="rich" as="div" className={s.numText} pClassName={s.numP} placeholder="Words" />}
+        {small && <p className={s.numSmall} data-part="num-small">{inlineNodes(parseInline(small))}</p>}
+        {linksOf(it)}
+      </li>
+    );
+  };
+  // Rows: the items with no group first, then each group under its heading (in the order of Groups).
+  const loose = items.filter((x) => !x.group || !groups.some((g) => g.key === x.group));
+  return (
+    <Frame sec={sec}>
+      <div className={s.numTop}>
+        <div>
+          <div className={s.numTitleRow}>
+            {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} />}
+            {aside && <span className={s.numAside} data-part="num-aside" aria-hidden="true">{aside}</span>}
+          </div>
+          {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.numIntro} placeholder="An opening line" />}
+        </div>
+        {sec.content.chips === true && groups.length > 0 && <FilterChips all={str(sec, 'allLabel') || 'All'} groups={groups} own={items.length} />}
+      </div>
+      {cards ? (
+        <ol className={s.numCards} style={{ ['--cols' as string]: sec.layout.columns ?? '2' }} start={start}>
+          {items.map(item)}
+        </ol>
+      ) : (
+        <>
+          {loose.length > 0 && <ol className={s.numRows} start={loose[0].n}>{loose.map(item)}</ol>}
+          {groups.map((g) => {
+            const mine = items.filter((x) => x.group === g.key);
+            if (!mine.length) return null;
+            return (
+              <div key={g.key} className={s.numGroup} data-part="num-group" data-filter-group={g.key}>
+                <h3 className={s.numGroupTitle} data-part="num-group-title">{g.label}</h3>
+                <ol className={s.numRows} start={mine[0].n}>{mine.map(item)}</ol>
+              </div>
+            );
+          })}
+        </>
+      )}
     </Frame>
   );
 }
@@ -693,14 +982,14 @@ function OnePhoto({ sec, editing }: Props) {
     <Frame sec={sec}>
       <figure className={s.onePhoto}>
         {image ? (
-          <Photo src={image} alt={str(sec, 'imageAlt')} ratio={RATIO_CSS[ratio]} sizes={width === 'narrow' ? '(max-width: 860px) 100vw, 720px' : '100vw'} focus={focusOf(sec.content)} />
+          <Photo src={image} alt={str(sec, 'imageAlt')} ratio={RATIO_CSS[ratio]} sizes={width === 'narrow' ? '(max-width: 860px) 100vw, 720px' : '100vw'} focus={focusOf(sec.content)} block={at(sec, 'image', editing, 'photo')} />
         ) : (
           <div className={s.photoBlank} style={{ aspectRatio: RATIO_CSS[ratio] }}>
             <p className={s.empty}>Add a photo in the panel on the right.</p>
           </div>
         )}
         {(caption || editing) && (
-          <figcaption>
+          <figcaption {...at(sec, 'caption', editing)}>
             <Editable sid={sec.id} path="caption" value={caption} mode="multi" placeholder="Caption (optional)" />
           </figcaption>
         )}
@@ -744,8 +1033,49 @@ function Divider({ sec }: Props) {
   );
 }
 
+/** Share buttons for this page (lib/share-buttons.ts): only while they are on in Settings, so the route set ctx.share. */
+function Share({ sec, ctx, editing }: Props) {
+  if (!ctx.share) return <Empty sec={sec} editing={editing}>{ctx.shareNote ?? 'Share buttons show here once they are on in Settings → Share buttons.'}</Empty>;
+  const label = str(sec, 'label');
+  return (
+    <Frame sec={sec}>
+      <ShareButtons
+        target={ctx.share.target}
+        name={label || 'Share'}
+        label={label || editing ? <Editable sid={sec.id} path="label" value={label} placeholder="Share" /> : undefined}
+        preview={editing || ctx.share.preview}
+      />
+    </Frame>
+  );
+}
+
 function Spacer({ sec }: Props) {
   return <Frame sec={sec}>{sec.content.line ? <hr className={s.rule} /> : <div aria-hidden="true" />}</Frame>;
+}
+
+/**
+ * A snippet publiSH wrote for the site (lib/html-snippets.ts). The markup arrives already cleaned on the server
+ * (snippetsForPage, every time the page is drawn) and is read from shop.snippets by own key only; nothing here
+ * cleans or builds HTML, so the sanitizer never reaches the browser. Hook for custom CSS: data-part="html".
+ */
+function HtmlBlock({ sec, shop, editing, slots }: Props) {
+  const id = str(sec, 'snippet').trim();
+  const html = own(shop.snippets, id);
+  if (id && !slots.has(sec.id) && typeof html === 'string' && html) {
+    return <Empty sec={sec} editing={editing}>{`This page already shows ${MAX_SNIPPET_USES} HTML snippets, so this one shows nothing.`}</Empty>;
+  }
+  if (typeof html !== 'string' || !html) {
+    return (
+      <Empty sec={sec} editing={editing}>
+        {!id ? 'Name a snippet in the panel on the right.' : `No snippet called “${id}” is loaded. Check the short name; a snippet saved since the preview opened shows once it reloads.`}
+      </Empty>
+    );
+  }
+  return (
+    <Frame sec={sec}>
+      <div data-part="html" dangerouslySetInnerHTML={{ __html: html }} />
+    </Frame>
+  );
 }
 
 // ── Shop sections ────────────────────────────────────────────────────────────────────────────
@@ -786,11 +1116,11 @@ function MenuHero({ sec, shop, level }: Props) {
             <Editable sid={sec.id} path="button" value={str(sec, 'button') || 'See the menu'} />
           </a>
         </div>
-        <Link href={`/piece/${signature.slug}`} className={s.heroImage} aria-label={`${signature.name}, ${menuPrice(signature.price)}`}>
+        <Link href={`/piece/${signature.slug}`} className={s.heroImage} aria-label={`${signature.name}, ${menuPrice(signature.price)}${wasPriceFor(signature) ? `, was ${menuPrice(wasPriceFor(signature)!)}` : ''}`}>
           <Photo src={signature.images[0]} alt="" priority={level === 1} sizes="(max-width: 860px) 100vw, 58vw" zoom />
           <span className={s.heroCaption}>
             <span>{signature.name}</span>
-            <span>{menuPrice(signature.price)}</span>
+            <span><Price piece={signature} format={menuPrice} /></span>
           </span>
         </Link>
       </div>
@@ -832,13 +1162,13 @@ export function galleryCells(signature: Piece, pieces: Piece[]): { piece: Piece;
   return cells;
 }
 
-function PieceGallery({ sec, shop, level, editing }: Props) {
+function PieceGallery({ sec, shop, level, editing, shopHere }: Props) {
   if (!shop.view) return <Empty sec={sec} editing={editing}>The pieces gallery shows here once a menu is current.</Empty>;
   const { courses, pieces } = shop.view;
   const signature = courses[courses.length - 1]?.pieces[0] ?? pieces[0];
   const titleId = `${sec.id}-title`;
   return (
-    <Frame sec={sec}>
+    <Frame sec={sec} shopHere={shopHere}>
       <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.galleryTitle)} id={titleId} />
       <ul className={s.pieceGrid} aria-labelledby={titleId}>
         {galleryCells(signature, pieces).map(({ piece, span, feature }, i) => {
@@ -853,7 +1183,7 @@ function PieceGallery({ sec, shop, level, editing }: Props) {
                   </div>
                   <div className={s.tileText}>
                     <span className={s.tileName}>{piece.name}</span>
-                    <span className={s.tilePrice}>{menuPrice(piece.price)}</span>
+                    <span className={s.tilePrice}><Price piece={piece} format={menuPrice} /></span>
                   </div>
                   {limited && <span className={s.tileStock}>{limited}</span>}
                 </Link>
@@ -870,7 +1200,7 @@ function PieceGallery({ sec, shop, level, editing }: Props) {
  * An ordinary shop grid (any goods business): the current collection's products as cards, one row
  * per category with a jump list above. `id="products"` is what "/#products" links point at.
  */
-function Products({ sec, shop, level, editing }: Props) {
+function Products({ sec, shop, level, editing, shopHere }: Props) {
   if (!shop.view) return <Empty sec={sec} editing={editing}>Products show here once a collection is current.</Empty>;
   const { columns = '3', ratio = 'square' } = sec.layout;
   const n = Number(columns);
@@ -880,13 +1210,16 @@ function Products({ sec, shop, level, editing }: Props) {
   const groups = shop.view.courses.filter((c) => c.pieces.length);
   const many = groups.length > 1;
   return (
-    <Frame sec={sec} id="products">
+    <Frame sec={sec} id="products" shopHere={shopHere}>
       {(title || editing) && <Heading level={level} sec={sec} className={cx(s.sectionTitle, s.featuresTitle)} id={titleId} />}
       {(intro || editing) && <Editable sid={sec.id} path="intro" value={intro} as="p" mode="multi" className={s.productsIntro} placeholder="Text under the heading (optional)" />}
       {many && (
         <nav aria-label="Categories" className={s.productChips}>
+          {/* They lead down the page, they don't sort it. */}
+          <span className={cx(s.productJump, 'plain-only')} aria-hidden="true">Jump to</span>
+          {/* The first group is right under this: a press on it would seem to do nothing. */}
           {groups.map((c, i) => (
-            <a key={c.name} href={`#${sec.id}-c${i}`} className={s.productChip}>
+            <a key={c.name} href={`#${sec.id}-c${i}`} className={cx(s.productChip, i === 0 && 'own-css-only')}>
               {c.name}
             </a>
           ))}
@@ -903,7 +1236,7 @@ function Products({ sec, shop, level, editing }: Props) {
                   <Photo src={p.images[0]} alt="" ratio={RATIO_CSS[ratio]} sizes={`(max-width: 860px) 50vw, ${Math.round(100 / n)}vw`} zoom />
                   <span className={s.productName}>{p.name}</span>
                   {p.short && <span className={s.productShort}>{p.short}</span>}
-                  <span className={s.productPrice}>{menuPrice(p.price)}</span>
+                  <span className={s.productPrice}><Price piece={p} format={menuPrice} />{!shop.sample && <span className={cx(s.productGo, 'plain-only')} aria-hidden="true">See it</span>}</span>
                   {stock && <span className={s.tileStock}>{stock}</span>}
                 </>
               );
@@ -1033,14 +1366,42 @@ function PastMenus({ sec, shop, level, editing }: Props) {
   );
 }
 
+function BoardSection({ sec, level, editing }: Props) {
+  const image = str(sec, 'image');
+  const study = studyVisualFor(image);
+  const backdrop = image && (
+    <>
+      <Photo src={image} alt="" priority={level === 1} sizes="100vw" />
+      {study && !editing && <SceneAtmosphere art={study} />}
+    </>
+  );
+  return (
+    <Frame sec={sec}>
+      <MovableBoard composition={sectionBoard(sec.content)} level={level} editing={editing} sectionId={sec.id} backdrop={backdrop} />
+    </Frame>
+  );
+}
+
+function CanvasSection({ sec, level, editing }: Props) {
+  return (
+    <Frame sec={sec}>
+      <FreeCanvas sec={sec} level={level} editing={editing} />
+    </Frame>
+  );
+}
+
 export const RENDERERS: Record<string, (p: Props) => React.ReactNode> = {
   hero: Hero,
+  movableBoard: BoardSection,
+  canvas: CanvasSection,
   text: Text,
   imageText: ImageText,
   features: Features,
   gallery: Gallery,
   buttons: ButtonRow,
   linkList: LinkList,
+  feedList: FeedList,
+  numberedList: NumberedList,
   photo: OnePhoto,
   divider: Divider,
   map: MapSection,
@@ -1055,6 +1416,8 @@ export const RENDERERS: Record<string, (p: Props) => React.ReactNode> = {
   cta: Cta,
   contact: Contact,
   spacer: Spacer,
+  share: Share,
+  htmlBlock: HtmlBlock,
   menuHero: MenuHero,
   menuCard: MenuCardSection,
   pieceGallery: PieceGallery,
@@ -1080,6 +1443,8 @@ export function mainHeadingId(doc: PageDoc): string | null {
     if (sec.hidden) continue;
     const f = HEADING_FIELD[sec.type];
     if (f && str(sec, f)) return sec.id;
+    // A free canvas holds its headings in its pieces.
+    if (sec.type === 'canvas' && list(sec, 'pieces').some((p) => p.kind === 'heading' && p.text)) return sec.id;
   }
   return null;
 }
@@ -1104,16 +1469,21 @@ export default function PageView({
   wrap?: (sec: Section, node: React.ReactNode) => React.ReactNode;
 }) {
   const h1 = mainHeadingId(doc);
+  const headingIds = sectionHeadingIds(doc.sections, SECTION_DEFS);
+  // The page's snippet budget, spent in page order on the page as drawn (shared sections included).
+  const slots = snippetSlots(doc);
+  const shopId = shopSection(doc);
   const accent = ctx.piece?.menu.accent ?? ctx.pastMenu?.view.menu.accent ?? shop.view?.menu.accent;
   return (
-    <div style={accent ? { ['--season' as string]: accent } : undefined}>
+    <div className={shop.storefront === 'drop' && ctx.copyright ? legalPage(doc.sections) : undefined} style={accent ? { ['--season' as string]: accent } : undefined}>
       {!h1 && <h1 className="sr-only">{title}</h1>}
       {doc.sections
         .filter((sec) => !sec.hidden)
         .map((sec) => {
-          const R = RENDERERS[sec.type];
+          // A drop shop draws some kinds its own way (components/storefront/drop/sections.tsx).
+          const R = (shop.storefront === 'drop' && dropRenderer(sec, ctx)) || RENDERERS[sec.type];
           if (!R) return null;
-          const node = <R sec={sec} shop={shop} level={sec.id === h1 ? 1 : 2} editing={editing} ctx={ctx} />;
+          const node = <R sec={sec} titleId={headingIds.get(sec.id)} shop={shop} level={sec.id === h1 ? 1 : 2} editing={editing} ctx={ctx} slots={slots} shopHere={sec.id === shopId} />;
           return wrap ? wrap(sec, node) : <Fragment key={sec.id}>{node}</Fragment>;
         })}
     </div>

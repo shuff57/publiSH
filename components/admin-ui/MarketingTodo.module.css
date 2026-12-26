@@ -1,0 +1,29 @@
+/* Admin → Report, "This month": the client's own marketing to-do. The Get started checklist's look. */
+.box { padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-secondary); display: grid; gap: 14px; }
+.h2 { margin: 0 0 6px; font: 650 20px/1.25 var(--font-ui); color: var(--text-strong); }
+.lead { margin: 0; font-size: 14px; color: var(--text-muted); }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.item[data-done] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.mark { padding-top: 1px; color: var(--text-muted); }
+.item[data-done] .mark { color: var(--accent); }
+.mark input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.text { display: grid; gap: 2px; min-width: 0; }
+.label { font-size: 15px; font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.why { font-size: 14px; color: var(--text-muted); }
+.state { font-size: 14px; color: var(--text); }
+.tag { font-size: 14px; color: var(--text-muted); }
+.open { font-size: 14px; color: inherit; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
+.weeks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.week { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; min-height: 44px; }
+.week input { width: 22px; height: 22px; accent-color: var(--accent); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; min-height: 44px; }
+.switch input { width: 22px; height: 22px; accent-color: var(--accent); }
+.note { margin: 0; font-size: 14px; color: var(--text-muted); }
+.status { margin: 0; font-size: 14px; color: var(--text-muted); }
+.status[data-tone='error'] { color: var(--error-text, #b42318); }
+@media (max-width: 760px) {
+  .item { grid-template-columns: 22px minmax(0, 1fr); }
+  .open { grid-column: 2; }
+}

@@ -48,12 +48,12 @@ export default function ResetPasswordClient({ token }: { token: string }) {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-card-head">
-          <h1 className="auth-card-title">New Password</h1>
+          <h1 className="auth-card-title">Choose a new password</h1>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="form-row--tight">
-            <label htmlFor="password" className="form-label">New Password</label>
+            <label htmlFor="password" className="form-label">New password</label>
             <input
               id="password"
               type="password"

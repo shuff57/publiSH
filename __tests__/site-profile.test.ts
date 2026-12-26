@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { d1, openMemoryDb, type DatabaseSync } from './helpers/sqlite-d1';
-import './helpers/test-sites';
+import { TEST_SITES } from './helpers/test-sites';
 
 let sqlite: DatabaseSync;
 vi.mock('@/lib/db', async (orig) => ({ ...(await orig<typeof import('@/lib/db')>()), getD1: () => d1(sqlite) }));
@@ -17,9 +17,11 @@ const { setSiteKey } = await import('@/lib/site');
 const { newSection } = await import('@/lib/builder/ops');
 const { validateDoc } = await import('@/lib/builder/validate');
 const { SECTION_DEFS } = await import('@/components/site-sections/defs');
+const { importedPageReview } = await import('@/components/site-sections/checks');
 const { templateDoc } = await import('@/components/site-sections/templates');
 const route = await import('@/app/api/admin/profile/route');
 const done = await import('@/app/api/admin/profile/done/route');
+const mail = await import('@/lib/email/send');
 
 const isImage = (u: string) => u.startsWith('/api/images/') || u.startsWith('/templates/');
 const db = () => d1(sqlite);
@@ -80,6 +82,26 @@ describe('Fill this page', () => {
     expect(again.doc.sections).toEqual(first.doc.sections);
   });
 
+  it('points to remaining studio starter copy and imported photo descriptions, then keeps descriptions on a refill', () => {
+    const starter = templateDoc('studio', 'Ridgeview Clay');
+    const profile = answers();
+    const { doc } = sp.fillPage(starter, profile, SECTION_DEFS);
+    const about = doc.sections.find((section) => section.id === 'studio-about')!;
+    const gallery = doc.sections.find((section) => section.type === 'gallery')!;
+    expect(importedPageReview(doc, starter)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: about.id, copy: true }),
+      expect.objectContaining({ id: gallery.id, photos: [expect.objectContaining({ text: expect.stringContaining('3 photos') })] }),
+    ]));
+    const photos = gallery.content.photos;
+    if (!Array.isArray(photos)) throw new Error('Gallery did not have photos');
+    photos.forEach((photo, i) => { photo.alt = `Detailed photo ${i + 1}`; });
+    about.content.lede = 'Repairs by appointment.';
+    const refill = sp.fillPage(doc, profile, SECTION_DEFS);
+    const nextGallery = refill.doc.sections.find((section) => section.id === gallery.id);
+    expect(nextGallery?.content.photos).toEqual(photos);
+    expect(importedPageReview(refill.doc, starter).some((issue) => issue.id === gallery.id || (issue.id === about.id && issue.copy))).toBe(false);
+  });
+
   it('never blanks words or a photo already there, and adds nothing without answers', () => {
     const hero = newSection(SECTION_DEFS.hero);
     hero.content.image = '/templates/photos/bagels.webp';
@@ -88,6 +110,14 @@ describe('Fill this page', () => {
     expect(r.doc.sections).toHaveLength(1);
     expect(r.doc.sections[0].content).toMatchObject({ title: 'A new heading', text: 'New line', image: '/templates/photos/bagels.webp' });
     expect(sp.fillPage(doc, sp.EMPTY_PROFILE, SECTION_DEFS).doc).toEqual(doc);
+  });
+
+  it('fills the name and introduction of an opening scene, keeping its art and hotspots', () => {
+    const doc = templateDoc('tutor', 'Brightpath Tutoring');
+    const [scene] = doc.sections;
+    const profile = sp.cleanProfile({ name: 'Ridgeview Tutoring', tagline: 'Maths at your pace' }, isImage);
+    const { doc: filled } = sp.fillPage(doc, profile, SECTION_DEFS);
+    expect(filled.sections[0].content).toEqual({ ...scene.content, title: profile.name, text: profile.tagline });
   });
 
   it('a new Hours section without hours starts with none, not the sample ones', () => {
@@ -112,10 +142,47 @@ describe('saving and the checklist', () => {
     expect((await done.POST(new Request('http://localhost/api/admin/profile/done', { method: 'POST', headers: { origin: 'http://localhost' } }))).status).toBe(200);
   });
 
+  it('does not mark an empty profile or a console-only email as sent', async () => {
+    expect((await done.POST(req('POST'))).status).toBe(400);
+    await sp.saveProfile(db(), sp.EMPTY_PROFILE);
+    expect((await done.POST(req('POST'))).status).toBe(400);
+    await sp.saveProfile(db(), answers());
+    expect((await done.POST(req('POST'))).status).toBe(503);
+    expect((await sp.getProfile(db(), isImage)).submittedAt).toBeNull();
+  });
+
+  it('keeps the answers after a failed notification, allows retry and prevents duplicate sends', async () => {
+    await sp.saveProfile(db(), answers());
+    const send = vi.spyOn(mail, 'sendIntakeDone')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ success: true, error: null });
+    try {
+      expect((await done.POST(req('POST'))).status).toBe(503);
+      expect(await sp.getProfile(db(), isImage)).toMatchObject({ submittedAt: null, profile: { name: 'Ridgeview Clay' } });
+      const both = await Promise.all([done.POST(req('POST')), done.POST(req('POST'))]);
+      expect(both.map(res => res.status).sort()).toEqual([200, 409]);
+      expect((await sp.getProfile(db(), isImage)).submittedAt).toBeTruthy();
+      expect((await done.POST(req('POST'))).status).toBe(200);
+      expect(send).toHaveBeenCalledTimes(2);
+      sqlite.exec("UPDATE site_profile SET submitted_at = datetime('now', '-2 hours')");
+      expect((await done.POST(req('POST'))).status).toBe(200);
+      expect(send).toHaveBeenCalledTimes(3);
+    } finally {
+      send.mockRestore();
+    }
+  });
+
   it('works out the steps from the answers, the Home page, the site’s settings and the ticks', async () => {
     const steps = await getChecklist(db(), { profile: answers({ logo: '/api/images/logo.png', email: 'hi@example.com', domain: 'ridgeviewclay.com', policyChecked: true }), updatedAt: null, submittedAt: null });
     expect(steps.map((s) => [s.id, s.done])).toEqual([['about', false], ['photos', true], ['pages', false], ['search', false], ['launch', true], ['golive', false]]);
-    expect(steps[0].items[0].label).toBe('Answer the questions (10 of 12)');
+    expect(steps[0].items[0]).toMatchObject({ href: '#review', done: false });
+    const submitted = await getChecklist(db(), {
+      profile: answers({ name: 'Acorn', photos: [], logo: '', phone: '', email: '' }),
+      updatedAt: null, submittedAt: '2026-12-19',
+    });
+    expect(submitted[0].done).toBe(true);
+    expect(submitted.find(s => s.id === 'photos')?.done).toBe(false);
+    expect(submitted.find(s => s.id === 'launch')?.done).toBe(false);
   });
 });
 
@@ -152,22 +219,22 @@ describe('the search and switching-on steps tick from the site’s real settings
   });
 
   it('switching on: contact form, payments (shops only), address and live follow the settings', async () => {
-    setSiteKey('3d4u'); // a shop with a contact form and its own address
+    setSiteKey('4u3d'); // a shop with a contact form and its own address
     env({ SHOP_ENV: 'production' });
     sqlite.exec('UPDATE shop_settings SET live = 0 WHERE id = 1');
     let steps = await getChecklist(db(), stored);
     expect(item(steps, 'golive', /contact form/).done).toBe(true);
     expect(item(steps, 'golive', /Payments/).done).toBe(false);
     expect(item(steps, 'golive', /web address/).done).toBe(true);
-    expect(item(steps, 'golive', /switched on/).done).toBe(false);
+    expect(item(steps, 'golive', /open to everyone/).done).toBe(false);
     sqlite.exec('UPDATE shop_settings SET live = 1 WHERE id = 1');
     steps = await getChecklist(db(), stored);
-    expect(item(steps, 'golive', /switched on/).done).toBe(true);
-    // A preview is never "switched on"; a trial is.
+    expect(item(steps, 'golive', /open to everyone/).done).toBe(true);
+    // A preview is never open; a trial is. A preview's line leads to the page where its owner asks for it.
     env({ PREVIEW: 'open' });
-    expect(item(await getChecklist(db(), stored), 'golive', /switched on/).done).toBe(false);
+    expect(item(await getChecklist(db(), stored), 'golive', /open to everyone/)).toMatchObject({ done: false, href: '/admin/open' });
     env({ PREVIEW: 'open', TRIAL: 'live' });
-    expect(item(await getChecklist(db(), stored), 'golive', /switched on/).done).toBe(true);
+    expect(item(await getChecklist(db(), stored), 'golive', /open to everyone/).done).toBe(true);
   });
 
   it('switching on: a site that takes orders by message has no payments line, and a workers.dev address is not "your own"', async () => {
@@ -176,9 +243,16 @@ describe('the search and switching-on steps tick from the site’s real settings
     const steps = await getChecklist(db(), stored);
     expect(steps.find((s) => s.id === 'golive')!.items.some((i) => /Payments/.test(i.label))).toBe(false);
     expect(item(steps, 'golive', /contact form/).done).toBe(false);
-    // example is still on a workers.dev address; the candle shop has its own.
+    // The candle shop has its own address; a site still on workers.dev does not.
     expect(item(steps, 'golive', /web address/).done).toBe(true);
-    setSiteKey('example');
-    expect(item(await getChecklist(db(), stored), 'golive', /web address/).done).toBe(false);
+    const { legal } = TEST_SITES.testdiner;
+    const own = legal.siteUrl;
+    legal.siteUrl = 'https://testdiner-staging.your-account.workers.dev';
+    try {
+      setSiteKey('testdiner');
+      expect(item(await getChecklist(db(), stored), 'golive', /web address/).done).toBe(false);
+    } finally {
+      legal.siteUrl = own;
+    }
   });
 });

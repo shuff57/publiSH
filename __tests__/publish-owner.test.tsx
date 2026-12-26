@@ -21,6 +21,12 @@ vi.mock('next/navigation', () => ({
 }));
 
 const owner = await import('@/lib/publish-owner');
+// These tests are about one site publiSH hands off to (4U3D). Any other built-in site with publishLogin (a client's) is
+// set aside here, so adding one never changes what they check.
+{
+  const { SITES } = await import('@/lib/sites');
+  for (const [k, v] of Object.entries(SITES)) if (k !== '4u3d') delete (v as { publishLogin?: boolean }).publishLogin;
+}
 const { LHD_ISSUER } = await import('@/lib/auth/lefthanddev');
 const { setSiteKey } = await import('@/lib/site');
 const { showcaseAllows, showcaseGate, withOwnerAdminHeaders, showcaseSitemap } = await import('@/lib/showcase');
@@ -265,11 +271,61 @@ describe('the /admin page', () => {
     expect(html).toContain('4u3d.lefthanddev.com');
     expect(html).toContain('4u3d-staging.your-account.workers.dev');
     expect(html).toContain('example-staging.your-account.workers.dev');
-    expect(html).toMatch(/<form action="\/api\/publish\/owner\/open" method="post"><input type="hidden" name="site" value="3d4u"\/?>/);
+    expect(html).toMatch(/<form action="\/api\/publish\/owner\/open" method="post"><input type="hidden" name="site" value="4u3d"\/?>/);
     expect(html).toContain('href="https://4u3d-staging.your-account.workers.dev/admin"');
     expect(html).toContain('action="/api/publish/owner/signout"');
     expect(html).toContain('data-lhd-switcher');
     expect(html).toMatch(/src="https:\/\/lefthanddev\.com\/switcher\/v1\.3\.0\.js" integrity="sha384-[A-Za-z0-9+/]+"/);
+  });
+
+  it('limits all automatic owner-board site checks to the configured staging host', async () => {
+    cookieHeader = await signedInCookie();
+    sqlite.exec(TEST_LEDGER_SQL);
+    vi.stubEnv('PUBLISH_LOGIN_SITES', JSON.stringify({ '4u3d': 'https://4u3d-staging.your-account.workers.dev' }));
+    const network = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', network);
+    const html = await render();
+    expect(html).toContain('Test scope is on');
+    expect(html).toContain('href="https://4u3d-staging.your-account.workers.dev"');
+    expect(html).not.toContain('href="https://4u3d.lefthanddev.com"');
+    expect(html).not.toContain('href="https://testcandles.lefthanddev.com/admin"');
+    expect(network.mock.calls.length).toBeGreaterThan(0);
+    for (const call of network.mock.calls as unknown as [string][]) expect(String(call[0]).startsWith('https://4u3d-staging.your-account.workers.dev/')).toBe(true);
+  });
+
+  it('never probes or sends a handoff to a live shop named in test scope', async () => {
+    cookieHeader = await signedInCookie();
+    sqlite.exec(TEST_LEDGER_SQL);
+    vi.stubEnv('PUBLISH_LOGIN_SITES', JSON.stringify({ '4u3d': 'https://4u3d.lefthanddev.com' }));
+    const network = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', network);
+    const html = await render();
+    expect(html).toContain('Test scope is on');
+    expect(html).not.toContain('href="https://4u3d.lefthanddev.com"');
+    expect(network).not.toHaveBeenCalled();
+    const res = await openRoute.POST(new Request(`${ORIGIN}/api/publish/owner/open`, {
+      method: 'POST', headers: { origin: ORIGIN, cookie: cookieHeader, 'cf-connecting-ip': '203.0.113.7', 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ site: '4u3d' }),
+    }));
+    expect(where(res)).toContain('error=open_failed');
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('does not contact another Worker merely because its name ends in staging', async () => {
+    cookieHeader = await signedInCookie();
+    sqlite.exec(TEST_LEDGER_SQL);
+    sqlite.exec("INSERT OR IGNORE INTO hosted_sites (site_key, client, status) VALUES ('othersite', 'Other site', 'customer')");
+    vi.stubEnv('PUBLISH_LOGIN_SITES', JSON.stringify({ othersite: 'https://othersite-staging.your-account.workers.dev' }));
+    const network = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', network);
+    await render();
+    expect(network).not.toHaveBeenCalled();
+    const res = await openRoute.POST(new Request(`${ORIGIN}/api/publish/owner/open`, {
+      method: 'POST', headers: { origin: ORIGIN, cookie: cookieHeader, 'cf-connecting-ip': '203.0.113.7', 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ site: 'othersite' }),
+    }));
+    expect(where(res)).toContain('error=open_failed');
+    expect(network).not.toHaveBeenCalled();
   });
 
   it('without the session secret: nobody is signed in and it says it is not set up', async () => {
@@ -280,9 +336,12 @@ describe('the /admin page', () => {
     expect(html).toContain('not set up');
   });
 
-  it('on a hosted site /admin is unchanged: the pieces list, behind its own sign-in', async () => {
-    setSiteKey('3d4u');
-    await expect(AdminPage({})).rejects.toMatchObject({ to: '/admin/pieces' });
+  it('a client’s own admin is never the owner board: it asks for that site’s sign-in (its Home is in owner-home.test.tsx)', async () => {
+    setSiteKey('4u3d');
+    for (const preview of ['', 'open']) {
+      vi.stubEnv('PREVIEW', preview);
+      await expect(AdminPage({})).rejects.toMatchObject({ to: '/login?callbackUrl=/admin' });
+    }
     expect(readFileSync(path.join(process.cwd(), 'app/(admin)/admin/layout.tsx'), 'utf8')).toMatch(/if \(site\(\)\.showcase\) return <>\{children\}<\/>;\n\s+const session = await auth\(\);/);
     expect(typeof AdminLayout).toBe('function');
   });
@@ -294,18 +353,18 @@ describe('opening a hosted site and signing out', () => {
 
   it('the owner gets a pass for that one site, asked as the owner group', async () => {
     const c = (await owner.ownerSessionCookie({ email: 'owner@example.com' }, SESSION)).split(';')[0];
-    const res = await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' }, { cookie: c }));
+    const res = await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' }, { cookie: c }));
     expect(res.status).toBe(303);
     expect(where(res)).toMatch(/^https:\/\/4u3d\.lefthanddev\.com\/login#handoff=e{64}$/);
     expect(siteCalls).toEqual([{ url: 'https://4u3d.lefthanddev.com/api/auth/handoff', body: { lhd: { email: 'owner@example.com', groups: [OWNER_GROUP] } } }]);
   });
 
   it('signed out, forged, cross-origin or an unknown site: no site is asked', async () => {
-    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' })))).toBe(`${ORIGIN}/admin?error=signed_out`);
+    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' })))).toBe(`${ORIGIN}/admin?error=signed_out`);
     const byHandoff = (await owner.ownerSessionCookie({ email: 'owner@example.com' }, HANDOFF)).split(';')[0];
-    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' }, { cookie: byHandoff })))).toBe(`${ORIGIN}/admin?error=signed_out`);
+    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' }, { cookie: byHandoff })))).toBe(`${ORIGIN}/admin?error=signed_out`);
     const c = (await owner.ownerSessionCookie({ email: 'owner@example.com' }, SESSION)).split(';')[0];
-    expect((await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' }, { cookie: c, origin: 'https://evil.example' }))).status).toBe(403);
+    expect((await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' }, { cookie: c, origin: 'https://evil.example' }))).status).toBe(403);
     expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: 'example' }, { cookie: c })))).toBe(`${ORIGIN}/admin?error=open_failed`);
     expect(siteCalls).toHaveLength(0);
   });
@@ -313,7 +372,7 @@ describe('opening a hosted site and signing out', () => {
   it('a site that says no is a refusal, not a pass', async () => {
     siteAnswer = () => Response.json({ ok: false }, { status: 401 });
     const c = (await owner.ownerSessionCookie({ email: 'owner@example.com' }, SESSION)).split(';')[0];
-    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' }, { cookie: c })))).toBe(`${ORIGIN}/admin?error=refused`);
+    expect(where(await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' }, { cookie: c })))).toBe(`${ORIGIN}/admin?error=refused`);
   });
 
   it('sign out clears the session (same origin only)', async () => {
@@ -324,8 +383,8 @@ describe('opening a hosted site and signing out', () => {
   });
 
   it('none of it exists on a hosted site', async () => {
-    setSiteKey('3d4u');
-    expect((await openRoute.POST(post('/api/publish/owner/open', { site: '3d4u' }))).status).toBe(404);
+    setSiteKey('4u3d');
+    expect((await openRoute.POST(post('/api/publish/owner/open', { site: '4u3d' }))).status).toBe(404);
     expect((await signoutRoute.POST(post('/api/publish/owner/signout', {}))).status).toBe(404);
   });
 });
@@ -342,11 +401,13 @@ describe('the gate on publiSH’s Worker', () => {
   });
 
   it('keeps everything else shut', () => {
-    for (const p of ['/admin/pieces', '/admin/settings', '/admin/', '/admin/x', '/api/auth/signin', '/api/auth/session', '/dashboard', '/api/admin/pages/home', '/api/publish/owner/open', '/api/publish/owner/trial']) {
+    for (const p of ['/admin/pieces', '/admin/settings', '/admin/', '/admin/x', '/api/auth/signin', '/api/auth/session', '/api/admin/pages/home', '/api/publish/owner/open', '/api/publish/owner/trial']) {
       const r = gate(p);
       expect(r, p).not.toBeNull();
       expect(r!.status, p).toBe(302);
     }
+    // An address that is no page of publiSH's ("/dashboard") is its styled 404, never run as a route (lib/showcase.ts showcaseRequest).
+    expect(gate('/dashboard')).toBeNull();
     for (const [p, m] of [['/admin', 'POST'], ['/api/auth/callback/credentials', 'POST'], ['/api/publish/owner/other', 'POST'], ['/api/admin/pages/home', 'POST']]) {
       expect(gate(p, m)!.status, `${m} ${p}`).toBe(405);
     }
@@ -381,14 +442,14 @@ describe('the gate on publiSH’s Worker', () => {
     expect(admin.headers.get('content-security-policy')!.match(/form-action /g)).toHaveLength(1);
     // A test pointing a site at staging (PUBLISH_LOGIN_SITES) moves its origin here too.
     const moved = withOwnerAdminHeaders(new Request(`${ORIGIN}/admin`), new Response('x', { headers: { 'content-security-policy': csp } }), {
-      PUBLISH_LOGIN_SITES: JSON.stringify({ '3d4u': 'https://4u3d-staging.your-account.workers.dev' }),
+      PUBLISH_LOGIN_SITES: JSON.stringify({ '4u3d': 'https://4u3d-staging.your-account.workers.dev' }),
     });
     expect(formAction(moved.headers.get('content-security-policy')!)).toContain('https://4u3d-staging.your-account.workers.dev');
   });
 
   it('hosted sites and every other publiSH page keep the shared form-action', () => {
     const csp = buildCsp(false);
-    expect(csp).toMatch(/form-action 'self' https:\/\/accounts\.google\.com https:\/\/login\.lefthanddev\.com(;|$)/);
+    expect(csp).toMatch(/form-action 'self' https:\/\/accounts\.google\.com https:\/\/login\.lefthanddev\.com https:\/\/publish\.lefthanddev\.com(;|$)/);
     for (const p of ['/templates', '/login', '/admin/pieces', '/']) {
       const res = new Response('x', { headers: { 'content-security-policy': csp } });
       expect(withOwnerAdminHeaders(new Request(`${ORIGIN}${p}`), res).headers.get('content-security-policy'), p).toBe(csp);
@@ -401,14 +462,16 @@ describe('the gate on publiSH’s Worker', () => {
 });
 
 describe('the site rows', () => {
-  it('every hosted site and its staging copy, each staging env real in wrangler.toml', () => {
+  it('every hosted site and its staging copy, each staging env real in wrangler.toml', async () => {
     const rows = ownerSiteRows();
     const toml = readFileSync(path.join(process.cwd(), 'wrangler.toml'), 'utf8');
     expect(rows.some((r) => r.url.includes('publish'))).toBe(false);
     expect(rows.filter((r) => r.open === 'handoff').map((r) => r.url)).toEqual(['https://4u3d.lefthanddev.com']);
     for (const r of rows.filter((x) => x.staging)) expect(toml, r.key).toContain(`[env.${stagingEnv(r.key)}]`);
-    // example is still on its staging address: one row, no handoff.
-    expect(rows.filter((r) => r.key === 'example')).toHaveLength(1);
+    // A site at its own address has a second row for its test copy; one still on its test address has one row.
+    const { SITES } = await import('@/lib/sites');
+    const { stagingUrl } = await import('@/lib/hosted-stage');
+    expect(rows.filter((r) => r.key === 'example').map((r) => r.url)).toEqual([...new Set([SITES.example.legal.siteUrl, stagingUrl('example')])]);
   });
 
   it('reachability: an answer is up, a 5xx is down, anything else is unknown', async () => {
@@ -443,7 +506,7 @@ describe('the trials board', () => {
     expect(html).toContain('https://testcandles.lefthanddev.com/admin');
     expect(html).toContain('[password]');
     expect(html).toContain('Customer · Shop plan');
-    expect(html.match(/id="site-3d4u"/g)).toHaveLength(1);
+    expect(html.match(/id="site-4u3d"/g)).toHaveLength(1);
     // example has no ledger row: it is offered for tracking, not shown as a preview to send.
     expect(html).toMatch(/id="site-example"[^>]*>[\s\S]*?Track this site/);
     expect(html).not.toContain('example@preview.lefthanddev.com');
@@ -475,10 +538,10 @@ describe('the trials board', () => {
     for (const bad of [{ stepsDone: 9, steps: 6, answered: 1, questions: 12 }, { stepsDone: 'x', steps: 6, answered: 1, questions: 12 }, { steps: 6 }, null]) {
       answer(bad);
       html = await render();
-      expect(html, JSON.stringify(bad)).toContain('Their setup</dt><dd>Couldn’t read just now');
+      expect(html, JSON.stringify(bad)).toContain('Their setup</dt><dd>Setup progress is unavailable. Reload the board to check again.');
     }
     // A live customer has no setup line, and the page never says what the answers were.
-    expect(html).not.toMatch(/id="site-3d4u"[\s\S]{0,900}Their setup/);
+    expect(html).not.toMatch(/id="site-4u3d"[\s\S]{0,900}Their setup/);
   });
 
   it('never prints a real password or a hash anywhere on the page', async () => {
@@ -504,6 +567,16 @@ describe('the trials board', () => {
     expect(where(await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testdiner', action: 'start' })))).toBe(`${ORIGIN}/admin?error=signed_out`);
     expect(row('testdiner')!.status).toBe('preview');
     expect((await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testdiner', action: 'start' }, { cookie: c, origin: 'https://evil.example' }))).status).toBe(403);
+  });
+
+  it('accepts a trial edit submitted by a tab opened before the rename', async () => {
+    const res = await trialRoute.POST(post('/api/publish/owner/trial', {
+      site: '3d4u', action: 'save', client: '4U3D (the owner)', plan: 'shop', notes: 'Left open across the deploy',
+    }, { cookie: await session() }));
+    expect(where(res)).toContain('saved=4u3d');
+    const edited = row('3d4u') ?? row('4u3d');
+    expect(edited).toMatchObject({ notes: 'Left open across the deploy' });
+    expect([row('3d4u'), row('4u3d')].filter(Boolean)).toHaveLength(1);
   });
 
   it('tracking a site starts it as a preview, and does it once', async () => {
@@ -548,7 +621,7 @@ describe('the trials board', () => {
   });
 
   it('only on publiSH’s own Worker', async () => {
-    setSiteKey('3d4u');
+    setSiteKey('4u3d');
     expect((await trialRoute.POST(post('/api/publish/owner/trial', { site: 'testcandles', action: 'start' }))).status).toBe(404);
   });
 });

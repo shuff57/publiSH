@@ -3,7 +3,11 @@
 // online (Stripe) or "pay there"; seats are counted in the same statement that books them, since D1
 // has no transactions to hold. Migration 0061. Times: lib/zoned-time.ts.
 import { hashToken } from './privacy-confirmation';
-import { fromSql, localToUtc, toSql } from './zoned-time';
+import { exactLocalToUtc, fromSql, localToUtc, toSql, utcToLocalInput } from './zoned-time';
+import { cutChars } from './well-formed';
+import { DAY_EMPTY, PLACES_EMPTY, PLACES_WRONG, PRICE_EMPTY, PRICE_WRONG, classNameProblem, priceToCents, MAX_WEEKS, WEEKS_WRONG, weeksOn } from './class-words';
+import { dayWords } from './day-time-words';
+import { passSettleStatements, type PassSettle } from './class-pass-booking';
 
 export type ClassKind = 'class' | 'course';
 export type PayWay = 'online' | 'there';
@@ -143,7 +147,8 @@ export type BookResult =
   | { ok: false; status: 400 | 404 | 409; error: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// Cut by characters, so a name never ends in half an emoji (lib/well-formed.ts).
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? cutChars(v.replace(/\s+/g, ' ').trim(), max).trim() : '');
 
 /**
  * Books seats if they are free, in one statement: the row goes in only while the date (or course)
@@ -159,7 +164,7 @@ export async function book(db: D1Database, input: BookInput, opts: { now?: Date;
   const seats = Math.floor(Number(input.seats));
   if (!name) return { ok: false, status: 400, error: 'Type your name.' };
   if (!EMAIL.test(email)) return { ok: false, status: 400, error: 'Type an email address, like name@example.com.' };
-  if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING) return { ok: false, status: 400, error: `Book between 1 and ${MAX_SEATS_PER_BOOKING} seats.` };
+  if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING) return { ok: false, status: 400, error: `Book for 1 to ${MAX_SEATS_PER_BOOKING} people.` };
 
   const row = await db.prepare(`SELECT * FROM classes WHERE id = ? AND archived_at IS NULL`).bind(input.classId).first<Row>();
   if (!row || (!row.visible && opts.source !== 'owner')) return { ok: false, status: 404, error: 'That class is not open for booking.' };
@@ -198,7 +203,7 @@ export async function book(db: D1Database, input: BookInput, opts: { now?: Date;
     )
     .bind(cls.id, name, email, phone || null, seats, status, opts.source === 'owner' ? 'there' : cls.pay, dateId, cls.seats, amountCents, await hashToken(token), opts.source ?? 'web', note || null)
     .first<{ id: number }>();
-  if (!inserted) return { ok: false, status: 409, error: seats > 1 ? `There are not ${seats} seats left.` : 'It is full.' };
+  if (!inserted) return { ok: false, status: 409, error: seats > 1 ? `There are not ${seats} places left.` : 'It is full.' };
   return { ok: true, id: inserted.id, token, status, amountCents, cls, dates: booked };
 }
 
@@ -218,6 +223,10 @@ export interface BookingView {
   createdAt: string;
   cls: ClassRow;
   dates: ClassDate[];
+  /** Booked with a class pass (lib/class-pass-booking.ts): nothing to pay. */
+  passId: number | null;
+  /** Set on a cancelled pass booking: whether its class went back on the pass (lib/class-pass-booking.ts). */
+  passSettle?: PassSettle;
 }
 
 async function bookingWhere(db: D1Database, where: string, bind: unknown): Promise<BookingView | null> {
@@ -241,6 +250,7 @@ async function bookingWhere(db: D1Database, where: string, bind: unknown): Promi
     createdAt: String(b.created_at),
     cls: toClass(c),
     dates: (results ?? []).map(toDate),
+    passId: b.pass_id == null ? null : num(b.pass_id),
   };
 }
 
@@ -262,6 +272,53 @@ export function beforeCutoff(b: Pick<BookingView, 'dates' | 'cls'>, now = new Da
   return !!start && fromSql(start).getTime() - b.cls.cancelHours * 3600_000 > now.getTime();
 }
 
+/** Whether its person may change its day themselves: one class (a course is all its days), with nothing paid online and no
+ *  class pass on it, whose money and rules hang on the day. */
+export const canMove = (b: Pick<BookingView, 'cls' | 'status' | 'passId' | 'pay' | 'amountCents'>): boolean =>
+  b.cls.kind === 'class' && b.status === 'booked' && b.passId === null && (b.pay === 'there' || b.amountCents === 0);
+
+/** The other days a booking can move to: open to visitors, still to come, with room for everyone in it. */
+export async function daysToMoveTo(db: D1Database, b: BookingView, now = new Date()): Promise<PublicClass['dates']> {
+  const c = await getPublicClass(db, b.cls.slug, now);
+  return c?.id === b.cls.id && c.kind === 'class' ? c.dates.filter((d) => d.left >= b.seats && !b.dates.some((x) => x.id === d.id)) : [];
+}
+
+export type MoveResult = { ok: true; booking: BookingView; /** The day it was on; null when it was on the new one already. */ from: ClassDate | null } | { ok: false; error: string };
+
+/**
+ * Moves a booking to another day of the same class (its private link). The new day is taken and the old one given up in one
+ * statement that counts the places itself, so two people never get the last one and a refusal leaves the booking as it was.
+ */
+export async function moveBooking(db: D1Database, id: number, dateId: number, opts: { now?: Date } = {}): Promise<MoveResult> {
+  const now = opts.now ?? new Date();
+  const b = await bookingById(db, id);
+  if (!b || b.status === 'cancelled') return { ok: false, error: 'This booking is cancelled.' };
+  if (!canMove(b)) return { ok: false, error: 'The day of this booking can’t be changed here. Please write to us.' };
+  const from = b.dates[0];
+  if (from?.id === dateId) return { ok: true, booking: b, from: null };
+  if (!from || !beforeCutoff(b, now)) return { ok: false, error: 'It is too late to change the day here. Your booking has not changed. Please write to us.' };
+  const r = await db
+    .prepare(
+      `UPDATE bookings SET date_id = ?1
+        WHERE id = ?2 AND date_id = ?3 AND status = 'booked' AND pass_id IS NULL AND payment_intent_id IS NULL AND (pay = 'there' OR amount_cents = 0) AND scrubbed_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM class_dates d JOIN classes c ON c.id = d.class_id
+             WHERE d.id = ?1 AND d.class_id = bookings.class_id AND d.cancelled_at IS NULL AND d.starts_at > ?4
+               AND c.kind = 'class' AND c.visible = 1 AND c.archived_at IS NULL
+               AND (SELECT COALESCE(SUM(o.seats), 0) FROM bookings o WHERE o.date_id = d.id AND ${HOLDING.replace(/status/g, 'o.status').replace(/created_at/g, 'o.created_at')}) + bookings.seats <= c.seats)`
+    )
+    .bind(dateId, id, from.id, toSql(now))
+    .run();
+  const after = await bookingById(db, id);
+  if ((r.meta?.changes ?? 0) === 1 && after) return { ok: true, booking: after, from };
+  // The same press twice at once: the other one moved it.
+  if (after?.status === 'booked' && after.dates[0]?.id === dateId) return { ok: true, booking: after, from: null };
+  if (after?.status === 'booked' && after.dates[0]?.id !== from.id) return { ok: false, error: 'This booking was just changed. Look at the day it is on now, above.' };
+  // Full, or called off since the page was opened.
+  const open = await db.prepare(`SELECT 1 AS x FROM class_dates WHERE id = ? AND class_id = ? AND cancelled_at IS NULL AND starts_at > ?`).bind(dateId, b.cls.id, toSql(now)).first();
+  return { ok: false, error: `${open ? `That day has no room for ${b.seats === 1 ? 'you' : `${b.seats} people`} any more.` : 'That day can’t be booked any more.'} Your booking has not changed. Pick another day.` };
+}
+
 export type CancelResult = { ok: true; booking: BookingView; /** Paid online before it was cancelled. */ wasPaid: boolean } | { ok: false; error: string };
 
 /**
@@ -269,32 +326,128 @@ export type CancelResult = { ok: true; booking: BookingView; /** Paid online bef
  * class begins for the customer. The status changes first, with RETURNING, so a second press does
  * nothing; any refund is the caller's next step (lib/class-payments.ts).
  */
-export async function cancelBooking(db: D1Database, id: number, opts: { now?: Date; byOwner?: boolean } = {}): Promise<CancelResult> {
+export async function cancelBooking(db: D1Database, id: number, opts: { now?: Date; byOwner?: boolean; /** Cancelled because its class pass closed (lib/class-pass-close.ts). */ passReason?: string; /** Only while it is still on this day: its person may be moving it to another one right now. */ onDate?: number } = {}): Promise<CancelResult> {
   const b = await bookingById(db, id);
   if (!b || b.status === 'cancelled') return { ok: false, error: 'This booking is already cancelled.' };
+  if (opts.onDate && b.dates[0]?.id !== opts.onDate) return { ok: false, error: 'This booking is on another day now.' };
   const start = firstStart(b);
   if (!opts.byOwner && start && start <= toSql(opts.now ?? new Date())) return { ok: false, error: 'The class has already begun, so it can no longer be cancelled here. Please contact us.' };
-  const r = await db.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP WHERE id = ? AND status <> 'cancelled' RETURNING id`).bind(id).first();
-  if (!r) return { ok: false, error: 'This booking is already cancelled.' };
-  return { ok: true, booking: { ...b, status: 'cancelled' }, wasPaid: b.pay === 'online' && b.status === 'booked' && b.amountCents > 0 };
+  // Booked with a class pass: its class goes back on the pass, or counts as used after the cut-off (the client's cancel
+  // always gives it back), in the same batch as the cancel, so the two never come apart.
+  const settle = b.passId ? await passSettleStatements(db, id, { byOwner: !!opts.byOwner, beforeCutoff: beforeCutoff(b, opts.now), now: opts.now, reason: opts.passReason }) : null;
+  const [r, moved] = await db.batch([
+    db.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_at = CURRENT_TIMESTAMP WHERE id = ?1 AND status <> 'cancelled' AND (?2 IS NULL OR date_id = ?2)`).bind(id, opts.onDate ?? null),
+    ...(settle?.stmts ?? []),
+  ]);
+  if ((r.meta?.changes ?? 0) !== 1) return { ok: false, error: 'This booking is already cancelled.' };
+  const passSettle: PassSettle = opts.passReason ? 'pass closed' : settle && (moved?.meta?.changes ?? 0) === 1 ? settle.outcome : null;
+  return { ok: true, booking: { ...b, status: 'cancelled', passSettle }, wasPaid: b.pay === 'online' && b.status === 'booked' && b.amountCents > 0 };
 }
 
 // ── The owner ────────────────────────────────────────────────────────────────────────────────
 
 export interface AdminClass extends ClassRow {
   dates: (ClassDate & { taken: number })[];
-  bookings: { id: number; dateId: number | null; name: string; email: string; phone: string | null; seats: number; status: BookingStatus; pay: PayWay; amountCents: number; source: string; note: string | null; createdAt: string; refundFailed: boolean }[];
+  bookings: { id: number; dateId: number | null; name: string; email: string; phone: string | null; seats: number; status: BookingStatus; pay: PayWay; amountCents: number; source: string; note: string | null; createdAt: string; refundFailed: boolean; passId: number | null }[];
 }
 
-export async function adminListClasses(db: D1Database): Promise<(ClassRow & { next: string | null; booked: number })[]> {
+/** The owner's classes, the one with the soonest day first; those with no day to come last. */
+export async function adminListClasses(db: D1Database): Promise<(ClassRow & { next: { startsAt: string; endsAt: string } | null })[]> {
   const { results } = await db
     .prepare(
-      `SELECT c.*, (SELECT MIN(starts_at) FROM class_dates d WHERE d.class_id = c.id AND d.cancelled_at IS NULL AND d.starts_at > datetime('now')) AS next,
-              (SELECT COALESCE(SUM(seats), 0) FROM bookings b WHERE b.class_id = c.id AND b.status = 'booked') AS booked
-         FROM classes c WHERE c.archived_at IS NULL ORDER BY c.id DESC`
+      `SELECT c.*, d.starts_at AS next, d.ends_at AS next_ends
+         FROM classes c LEFT JOIN class_dates d ON d.id =
+              (SELECT x.id FROM class_dates x WHERE x.class_id = c.id AND x.cancelled_at IS NULL AND x.starts_at > datetime('now') ORDER BY x.starts_at, x.id LIMIT 1)
+        WHERE c.archived_at IS NULL ORDER BY d.starts_at IS NULL, d.starts_at, c.id DESC`
     )
     .all<Row>();
-  return (results ?? []).map((r) => ({ ...toClass(r), next: (r.next as string | null) ?? null, booked: num(r.booked) }));
+  return (results ?? []).map((r) => ({ ...toClass(r), next: r.next ? { startsAt: String(r.next), endsAt: String(r.next_ends) } : null }));
+}
+
+/** How many people the newest class is for: the next one starts with the same. */
+export async function lastClassSeats(db: D1Database): Promise<number | null> {
+  const row = await db.prepare('SELECT seats FROM classes WHERE archived_at IS NULL ORDER BY id DESC LIMIT 1').first<{ seats: number }>();
+  return row?.seats ?? null;
+}
+
+/** The hours of the day that was added last, on the business's own clock: most classes run at the same time. Null when it went past midnight. */
+export async function lastClassTimes(db: D1Database, tz: string): Promise<{ starts: string; ends: string } | null> {
+  const row = await db.prepare('SELECT d.starts_at, d.ends_at FROM class_dates d JOIN classes c ON c.id = d.class_id WHERE c.archived_at IS NULL ORDER BY d.id DESC LIMIT 1').first<{ starts_at: string; ends_at: string }>();
+  if (!row) return null;
+  const [from, to] = [utcToLocalInput(row.starts_at, tz), utcToLocalInput(row.ends_at, tz)];
+  return from.slice(0, 10) === to.slice(0, 10) ? { starts: from.slice(11, 16), ends: to.slice(11, 16) } : null;
+}
+
+export interface ComingPerson {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  seats: number;
+}
+
+/** One day still to come (or going on now), with the people booked on it. */
+export interface ComingDay {
+  id: number;
+  classId: number;
+  name: string;
+  visible: boolean;
+  startsAt: string;
+  endsAt: string;
+  /** People booked on this day (never the class's total), and the places still free. */
+  coming: number;
+  left: number;
+  seats: number;
+  people: ComingPerson[];
+  /** A course, booked once for all its days: which of its days this is. */
+  course: { day: number; of: number } | null;
+}
+
+/**
+ * Who is coming, day by day across every class, soonest first (Admin → Classes). The count is added up from the very
+ * people listed, so the two can't disagree. A course's people come to each of its days.
+ */
+export async function adminComingUp(db: D1Database, now = new Date()): Promise<ComingDay[]> {
+  const at = toSql(now);
+  const [days, people] = await Promise.all([
+    db
+      .prepare(
+        `SELECT d.id, d.class_id, d.starts_at, d.ends_at, c.name, c.kind, c.visible, c.seats,
+                (SELECT COUNT(*) FROM class_dates x WHERE x.class_id = c.id AND x.cancelled_at IS NULL) AS day_count,
+                (SELECT COUNT(*) FROM class_dates x WHERE x.class_id = c.id AND x.cancelled_at IS NULL AND (x.starts_at < d.starts_at OR (x.starts_at = d.starts_at AND x.id <= d.id))) AS day_no
+           FROM class_dates d JOIN classes c ON c.id = d.class_id
+          WHERE c.archived_at IS NULL AND d.cancelled_at IS NULL AND d.ends_at > ? ORDER BY d.starts_at, d.id`
+      )
+      .bind(at)
+      .all<Row>(),
+    db
+      .prepare(
+        `SELECT DISTINCT b.id, b.class_id, b.date_id, b.name, b.email, b.phone, b.seats
+           FROM bookings b JOIN class_dates d ON d.class_id = b.class_id AND (b.date_id = d.id OR b.date_id IS NULL)
+          WHERE b.status = 'booked' AND b.scrubbed_at IS NULL AND d.cancelled_at IS NULL AND d.ends_at > ?
+          ORDER BY lower(b.name), b.id`
+      )
+      .bind(at)
+      .all<Row>(),
+  ]);
+  return (days.results ?? []).map((d) => {
+    const course = d.kind === 'course';
+    const here = (people.results ?? []).filter((b) => (course ? b.date_id == null && b.class_id === d.class_id : b.date_id === d.id));
+    const coming = here.reduce((n, b) => n + num(b.seats), 0);
+    return {
+      id: num(d.id),
+      classId: num(d.class_id),
+      name: String(d.name),
+      visible: !!d.visible,
+      startsAt: String(d.starts_at),
+      endsAt: String(d.ends_at),
+      coming,
+      left: Math.max(0, num(d.seats) - coming),
+      seats: num(d.seats),
+      people: here.map((b) => ({ id: num(b.id), name: String(b.name), email: String(b.email), phone: (b.phone as string | null) || null, seats: num(b.seats) })),
+      course: course ? { day: num(d.day_no), of: num(d.day_count) } : null,
+    };
+  });
 }
 
 export async function adminGetClass(db: D1Database, id: number): Promise<AdminClass | null> {
@@ -324,6 +477,7 @@ export async function adminGetClass(db: D1Database, id: number): Promise<AdminCl
       note: (b.note as string | null) ?? null,
       createdAt: String(b.created_at),
       refundFailed: !!b.refund_failed,
+      passId: b.pass_id == null ? null : num(b.pass_id),
     })),
   };
 }
@@ -343,44 +497,59 @@ export interface ClassInput {
 }
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
-const slugOf = (name: string) =>
-  name
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'class';
+// /classes/passes is the class passes page (app/classes/passes): a class named "Passes" gets another address.
+const RESERVED_SLUGS = new Set(['passes']);
+const slugOf = (name: string) => {
+  const s =
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'class';
+  return RESERVED_SLUGS.has(s) ? `${s}-class` : s;
+};
 
-/** "$25", "25.50", 25 → cents; null when it is not a price. */
-export function priceToCents(v: unknown): number | null {
-  const s = String(v ?? '').replace(/[$,\s]/g, '');
-  if (!/^\d{1,6}(\.\d{1,2})?$/.test(s)) return null;
-  return Math.round(Number(s) * 100);
+export { priceToCents };
+
+/** A refusal says which box it is about, so the form can point at it. */
+export type Refusal = { ok: false; error: string; field?: 'name' | 'price' | 'seats' | 'day' | 'starts' | 'ends' | 'endDay' | 'onlineUrl' | 'cancelHours' | 'pay' | 'image' | 'weeks' };
+export type SaveResult = { ok: true; id: number; slug: string } | Refusal;
+
+type SaveOpts = { isImage: (u: string) => boolean; canPayOnline: boolean };
+
+/** A class's fields, checked, in the order the INSERT and UPDATE below list them. */
+function checkClass(input: ClassInput, opts: SaveOpts): { ok: true; name: string; fields: (string | number)[] } | Refusal {
+  const name = text(input.name, 90);
+  if (!name) return { ok: false, field: 'name', error: classNameProblem('')! };
+  const kind: ClassKind = input.kind === 'course' ? 'course' : 'class';
+  const price = priceToCents(input.price ?? '0');
+  if (price === null) return { ok: false, field: 'price', error: PRICE_WRONG };
+  const seats = Math.floor(Number(input.seats));
+  if (!Number.isFinite(seats) || seats < 1 || seats > 500) return { ok: false, field: 'seats', error: PLACES_WRONG };
+  const cancelHours = input.cancelHours === undefined ? 24 : Math.floor(Number(input.cancelHours));
+  if (!Number.isFinite(cancelHours) || cancelHours < 0 || cancelHours > 720) return { ok: false, field: 'cancelHours', error: 'Type a number of hours from 0 to 720.' };
+  const pay: PayWay = input.pay === 'online' ? 'online' : 'there';
+  if (pay === 'online' && !opts.canPayOnline) return { ok: false, field: 'pay', error: 'You can’t take cards online yet. Choose “At the class”, or set up payments first.' };
+  const image = text(input.image, 500);
+  if (image && !opts.isImage(image)) return { ok: false, field: 'image', error: 'That photo did not work. Choose the photo again.' };
+  return { ok: true, name, fields: [name, kind, text(input.summary, 200), text(input.description, 4000), image, price, pay, seats, text(input.place, 200), cancelHours, input.visible === false ? 0 : 1] };
 }
 
-export type SaveResult = { ok: true; id: number; slug: string } | { ok: false; error: string };
+const INSERT_CLASS = `INSERT INTO classes (name, kind, summary, description, image, price_cents, pay, seats, place, cancel_hours, visible, slug)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO NOTHING RETURNING id, slug`;
+const NO_ADDRESS = 'Could not make an address for this class. Try another name.';
 
 /**
  * Creates or changes a class. `canPayOnline`: the site has Stripe; otherwise every class is pay there.
  * Its address (slug) is made from the name once and kept, so links people saved keep working.
  */
-export async function saveClass(db: D1Database, input: ClassInput, opts: { id?: number; isImage: (u: string) => boolean; canPayOnline: boolean }): Promise<SaveResult> {
-  const name = text(input.name, 90);
-  if (!name) return { ok: false, error: 'Give the class a name.' };
-  const kind: ClassKind = input.kind === 'course' ? 'course' : 'class';
-  const price = priceToCents(input.price ?? '0');
-  if (price === null) return { ok: false, error: 'Type the price as a number, like 45 or 45.50.' };
-  const seats = Math.floor(Number(input.seats));
-  if (!Number.isFinite(seats) || seats < 1 || seats > 500) return { ok: false, error: 'Seats must be between 1 and 500.' };
-  const cancelHours = input.cancelHours === undefined ? 24 : Math.floor(Number(input.cancelHours));
-  if (!Number.isFinite(cancelHours) || cancelHours < 0 || cancelHours > 720) return { ok: false, error: 'The cancel cut-off must be between 0 and 720 hours.' };
-  const pay: PayWay = input.pay === 'online' ? 'online' : 'there';
-  if (pay === 'online' && !opts.canPayOnline) return { ok: false, error: 'Paying online needs the shop’s Stripe account. Until then, choose Pay there.' };
-  const image = text(input.image, 500);
-  if (image && !opts.isImage(image)) return { ok: false, error: 'That photo link is not valid. Upload the photo again.' };
-  const fields = [name, kind, text(input.summary, 200), text(input.description, 4000), image, price, pay, seats, text(input.place, 200), cancelHours, input.visible === false ? 0 : 1];
+export async function saveClass(db: D1Database, input: ClassInput, opts: SaveOpts & { id?: number }): Promise<SaveResult> {
+  const checked = checkClass(input, opts);
+  if (!checked.ok) return checked;
+  const { name, fields } = checked;
 
   if (opts.id) {
     const r = await db
@@ -395,16 +564,52 @@ export async function saveClass(db: D1Database, input: ClassInput, opts: { id?: 
   const base = slugOf(name);
   for (let n = 1; n < 50; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
-    const r = await db
-      .prepare(
-        `INSERT INTO classes (name, kind, summary, description, image, price_cents, pay, seats, place, cancel_hours, visible, slug)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(slug) DO NOTHING RETURNING id, slug`
-      )
-      .bind(...fields, slug)
-      .first<{ id: number; slug: string }>();
+    const r = await db.prepare(INSERT_CLASS).bind(...fields, slug).first<{ id: number; slug: string }>();
     if (r) return { ok: true, id: r.id, slug: r.slug };
   }
-  return { ok: false, error: 'Could not make an address for this class. Try another name.' };
+  return { ok: false, error: NO_ADDRESS };
+}
+
+export type CreateResult = { ok: true; id: number; slug: string; dates: { startsAt: string; endsAt: string }[] } | (Refusal & { /** Which day it is about, from 0. */ index?: number });
+
+/**
+ * Makes a class together with its days (Admin → Classes → Add a class): both or neither, so there is never half a
+ * class. Price, places and a day must be given; nothing is guessed. A course gets all its days here, because its days
+ * can't change once somebody has booked it.
+ */
+export async function createClass(db: D1Database, input: ClassInput & { dates?: unknown }, opts: SaveOpts & { tz: string; now?: Date }): Promise<CreateResult> {
+  if (!text(input.name, 90)) return { ok: false, field: 'name', error: classNameProblem('')! };
+  if (!String(input.price ?? '').trim()) return { ok: false, field: 'price', error: PRICE_EMPTY };
+  if (!String(input.seats ?? '').trim() || input.seats === 0) return { ok: false, field: 'seats', error: PLACES_EMPTY };
+  const checked = checkClass(input, opts);
+  if (!checked.ok) return checked;
+  const given = Array.isArray(input.dates) ? (input.dates as DateInput[]) : [];
+  if (!given.length) return { ok: false, field: 'day', error: DAY_EMPTY, index: 0 };
+  if (given.length > 60) return { ok: false, field: 'day', error: 'A class can start with at most 60 days. Add the rest after.', index: 60 };
+  const dates: { startsAt: string; endsAt: string; url: string | null }[] = [];
+  for (const [index, d] of given.entries()) {
+    const c = checkDate(d ?? {}, opts.tz, opts.now ?? new Date());
+    if (!c.ok) return { ...c, index };
+    dates.push(c);
+  }
+  dates.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const base = slugOf(checked.name);
+  for (let n = 1; n < 50; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    // One batch is one transaction. changes() = 1: only when the row before it went in, so days never land on another
+    // class that already has this address.
+    const [made] = await db.batch<{ id: number; slug: string }>([
+      db.prepare(INSERT_CLASS).bind(...checked.fields, slug),
+      ...dates.map((d) =>
+        db
+          .prepare(`INSERT INTO class_dates (class_id, starts_at, ends_at, online_url) SELECT id, ?, ?, ? FROM classes WHERE slug = ? AND changes() = 1`)
+          .bind(d.startsAt, d.endsAt, d.url, slug)
+      ),
+    ]);
+    const row = made.results?.[0];
+    if (row) return { ok: true, id: row.id, slug: row.slug, dates: dates.map(({ startsAt, endsAt }) => ({ startsAt, endsAt })) };
+  }
+  return { ok: false, error: NO_ADDRESS };
 }
 
 /** Takes a class off the site; its bookings stay for the records. */
@@ -418,30 +623,87 @@ export const classImage = (u: string) => /^\/(api\/images|templates)\/[\w./-]+$/
 
 const URL_OK = /^https:\/\/[^\s<>"']{3,500}$/;
 
-export type DateResult = { ok: true; id: number } | { ok: false; error: string };
+export type DateResult = { ok: true; id: number; startsAt: string; endsAt: string } | Refusal;
+export type DateInput = { start?: unknown; end?: unknown; onlineUrl?: unknown };
 
-/** Adds a date on the site's clock: a start, and an end on the same day or later. */
-export async function addDate(db: D1Database, classId: number, input: { start?: unknown; end?: unknown; onlineUrl?: unknown }, tz: string, now = new Date()): Promise<DateResult> {
+/** A day on the site's clock: a start still to come, and an end on the same day or later. */
+function checkDate(input: DateInput, tz: string, now: Date): { ok: true; startsAt: string; endsAt: string; url: string | null } | Refusal {
   const start = localToUtc(String(input.start ?? ''), tz);
   const end = localToUtc(String(input.end ?? ''), tz);
-  if (!start || !end) return { ok: false, error: 'Pick a start and an end time.' };
-  if (end <= start) return { ok: false, error: 'The end must be after the start.' };
-  if (start <= now) return { ok: false, error: 'Pick a time that is still to come.' };
-  if (end.getTime() - start.getTime() > 14 * 24 * 3600_000) return { ok: false, error: 'One date can last at most two weeks. A course has several dates instead.' };
+  if (!start || !end) return { ok: false, field: 'day', error: 'Choose the day, and the times it starts and ends.' };
+  if (end <= start) return { ok: false, field: 'ends', error: 'It ends before it starts. Check morning (AM) and afternoon (PM).' };
+  if (start <= now) return { ok: false, field: 'day', error: 'That time has gone. Choose a day and time still to come.' };
+  if (end.getTime() - start.getTime() > 14 * 24 * 3600_000) return { ok: false, field: 'endDay', error: 'That is longer than two weeks. Choose an earlier last day.' };
   const url = typeof input.onlineUrl === 'string' ? input.onlineUrl.trim() : '';
-  if (url && !URL_OK.test(url)) return { ok: false, error: 'The online link must start with https://.' };
+  if (url && !URL_OK.test(url)) return { ok: false, field: 'onlineUrl', error: 'Copy the whole link. It starts with https://' };
+  return { ok: true, startsAt: toSql(start), endsAt: toSql(end), url: url || null };
+}
+
+const COURSE_BOOKED = 'People have booked, so the days can’t change now. For other days, add a new class.';
+
+/** Adds a date to a class that exists. */
+export async function addDate(db: D1Database, classId: number, input: DateInput, tz: string, now = new Date()): Promise<DateResult> {
+  const d = checkDate(input, tz, now);
+  if (!d.ok) return d;
   const cls = await db.prepare(`SELECT kind FROM classes WHERE id = ? AND archived_at IS NULL`).bind(classId).first<{ kind: string }>();
   if (!cls) return { ok: false, error: 'That class no longer exists.' };
   // A course with bookings keeps its dates as people booked them (no new dates added under them).
   if (cls.kind === 'course') {
     const booked = await db.prepare(`SELECT 1 AS x FROM bookings WHERE class_id = ? AND status = 'booked' LIMIT 1`).bind(classId).first();
-    if (booked) return { ok: false, error: 'People have booked this course, so its dates are fixed. Make a new course for other dates.' };
+    if (booked) return { ok: false, error: COURSE_BOOKED };
   }
   const r = await db
     .prepare(`INSERT INTO class_dates (class_id, starts_at, ends_at, online_url) VALUES (?, ?, ?, ?) RETURNING id`)
-    .bind(classId, toSql(start), toSql(end), url || null)
+    .bind(classId, d.startsAt, d.endsAt, d.url)
     .first<{ id: number }>();
-  return r ? { ok: true, id: r.id } : { ok: false, error: 'Could not add the date.' };
+  return r ? { ok: true, id: r.id, startsAt: d.startsAt, endsAt: d.endsAt } : { ok: false, error: 'Could not add the day. Try again.' };
+}
+
+export type WeeksResult = { ok: true; added: { startsAt: string; endsAt: string }[]; /** Days the class had already. */ skipped: number } | Refusal;
+
+/**
+ * Adds the same day every week, `weeks` times counting the first, at the same time on the site's clock. All of them are
+ * checked before any is added; a day the class has at that time already is left alone.
+ */
+export async function addWeeklyDates(db: D1Database, classId: number, input: DateInput, weeks: unknown, tz: string, now = new Date()): Promise<WeeksResult> {
+  const n = Number(weeks);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_WEEKS) return { ok: false, field: 'weeks', error: WEEKS_WRONG };
+  // The first day is checked as typed, before any date is worked out from it.
+  const first = checkDate(input, tz, now);
+  if (!first.ok) return first;
+  const start = String(input.start ?? '').trim();
+  const end = String(input.end ?? '').trim();
+  const days: { startsAt: string; endsAt: string; url: string | null }[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = { ...input, start: weeksOn(start, i), end: weeksOn(end, i) };
+    const c = checkDate(d, tz, now);
+    if (!c.ok) return c;
+    // The hour the clocks jump over would be saved as another time without saying so.
+    const skippedHour = (['start', 'end'] as const).find((k) => !exactLocalToUtc(d[k], tz));
+    if (skippedHour)
+      return { ok: false, field: skippedHour === 'start' ? 'starts' : 'ends', error: `The clocks go forward on ${dayWords(d[skippedHour].slice(0, 10), d.start.slice(0, 10))}, so that time does not happen then. Choose another time.` };
+    days.push(c);
+  }
+  const cls = await db.prepare(`SELECT kind FROM classes WHERE id = ? AND archived_at IS NULL`).bind(classId).first<{ kind: string }>();
+  if (!cls) return { ok: false, error: 'That class no longer exists.' };
+  const BOOKED_COURSE = `SELECT 1 FROM classes c JOIN bookings b ON b.class_id = c.id WHERE c.id = ?1 AND c.kind = 'course' AND b.status = 'booked'`;
+  if (await db.prepare(`${BOOKED_COURSE} LIMIT 1`).bind(classId).first()) return { ok: false, error: COURSE_BOOKED };
+  // One batch is one transaction. Both conditions are asked again as each row goes in.
+  const done = await db.batch<{ id: number }>(
+    days.map((d) =>
+      db
+        .prepare(
+          `INSERT INTO class_dates (class_id, starts_at, ends_at, online_url)
+           SELECT ?1, ?2, ?3, ?4
+            WHERE NOT EXISTS (SELECT 1 FROM class_dates WHERE class_id = ?1 AND starts_at = ?2 AND cancelled_at IS NULL)
+              AND NOT EXISTS (${BOOKED_COURSE})
+           RETURNING id`
+        )
+        .bind(classId, d.startsAt, d.endsAt, d.url)
+    )
+  );
+  const added = days.filter((_, i) => done[i].results?.length).map(({ startsAt, endsAt }) => ({ startsAt, endsAt }));
+  return { ok: true, added, skipped: days.length - added.length };
 }
 
 /** Changes a date's online link (it reaches people who booked through their booking page). */
@@ -462,7 +724,7 @@ export async function cancelDate(db: D1Database, dateId: number): Promise<{ book
   const { results } = await db.prepare(`SELECT id FROM bookings WHERE date_id = ? AND status <> 'cancelled'`).bind(dateId).all<{ id: number }>();
   const out: { booking: BookingView; wasPaid: boolean }[] = [];
   for (const r of results ?? []) {
-    const c = await cancelBooking(db, r.id, { byOwner: true });
+    const c = await cancelBooking(db, r.id, { byOwner: true, onDate: dateId });
     if (c.ok) out.push({ booking: c.booking, wasPaid: c.wasPaid });
   }
   return out;
@@ -500,7 +762,7 @@ export async function joinWaitlist(db: D1Database, input: { classId: number; dat
   const email = clean(input.email, 254).toLowerCase();
   const seats = Math.floor(Number(input.seats));
   if (!EMAIL.test(email)) return { ok: false, status: 400, error: 'Type an email address, like name@example.com.' };
-  if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING) return { ok: false, status: 400, error: `Between 1 and ${MAX_SEATS_PER_BOOKING} seats.` };
+  if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING) return { ok: false, status: 400, error: `Between 1 and ${MAX_SEATS_PER_BOOKING} people.` };
   const row = await db.prepare(`SELECT * FROM classes WHERE id = ? AND visible = 1 AND archived_at IS NULL`).bind(input.classId).first<Row>();
   if (!row) return { ok: false, status: 404, error: 'That class is not open.' };
   const cls = toClass(row);
@@ -511,7 +773,7 @@ export async function joinWaitlist(db: D1Database, input: { classId: number; dat
     date = toDate(d);
     if (date.startsAt <= toSql(now)) return { ok: false, status: 409, error: 'That date has already begun.' };
   }
-  if ((await seatsFree(db, cls.id, date?.id ?? null)) >= seats) return { ok: false, status: 409, error: 'There are seats free: book them instead.' };
+  if ((await seatsFree(db, cls.id, date?.id ?? null)) >= seats) return { ok: false, status: 409, error: 'There is room now. Book it instead.' };
   const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, '');
   const r = await db
     .prepare(`INSERT INTO class_waitlist (class_id, date_id, name, email, seats, leave_hash) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`)
@@ -533,6 +795,8 @@ export async function leaveWaitlist(db: D1Database, token: string): Promise<bool
  * whoever books first gets the seats. Returns who to email.
  */
 export async function nextInLine(db: D1Database, classId: number, dateId: number | null): Promise<{ email: string; name: string; seats: number; cls: ClassRow; date: ClassDate | null } | null> {
+  // A day that was called off has no room for anyone.
+  if (dateId && !(await db.prepare(`SELECT 1 AS x FROM class_dates WHERE id = ? AND cancelled_at IS NULL`).bind(dateId).first())) return null;
   const free = await seatsFree(db, classId, dateId);
   if (!free) return null;
   const w = await db
@@ -588,7 +852,7 @@ export function bookingIcs(b: BookingView, host: string, siteName: string, stamp
       `DTEND:${icsTime(d.endsAt)}`,
       `SUMMARY:${icsText(`${b.cls.name} (${siteName})`)}`,
       ...(where ? [`LOCATION:${icsText(where)}`] : []),
-      `DESCRIPTION:${icsText(`${b.seats} ${b.seats === 1 ? 'seat' : 'seats'}${d.onlineUrl ? `. Join online: ${d.onlineUrl}` : ''}`)}`,
+      `DESCRIPTION:${icsText(`${b.seats} ${b.seats === 1 ? 'place' : 'places'}${d.onlineUrl ? `. Join online: ${d.onlineUrl}` : ''}`)}`,
       ...(b.status === 'cancelled' ? ['STATUS:CANCELLED'] : []),
       'END:VEVENT'
     );

@@ -1,0 +1,346 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`an unadjusted page renders as before > bespokeIntro 1`] = `
+{
+  "full": "03f44c2d7c370964",
+  "plain": "4e3b09d8a6388585",
+}
+`;
+
+exports[`an unadjusted page renders as before > buttons 1`] = `
+{
+  "full": "7d8595db515cd437",
+  "plain": "6e71a44c92556147",
+}
+`;
+
+exports[`an unadjusted page renders as before > canvas 1`] = `
+{
+  "full": "4200d79aa6efa468",
+  "plain": "12eae6a88c7d1ddc",
+}
+`;
+
+exports[`an unadjusted page renders as before > classes 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > contact 1`] = `
+{
+  "full": "92110d7da5fdceff",
+  "plain": "1291a76e0167234b",
+}
+`;
+
+exports[`an unadjusted page renders as before > core 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > cta 1`] = `
+{
+  "full": "da83dfc5a363d5e3",
+  "plain": "776418eeb2320391",
+}
+`;
+
+exports[`an unadjusted page renders as before > divider 1`] = `
+{
+  "full": "2fea471c19c838c2",
+  "plain": "e25e296c2cddbecd",
+}
+`;
+
+exports[`an unadjusted page renders as before > faq 1`] = `
+{
+  "full": "c9659a3780b08603",
+  "plain": "b84f6a854003d7b6",
+}
+`;
+
+exports[`an unadjusted page renders as before > features 1`] = `
+{
+  "full": "124220da3589f913",
+  "plain": "b439b49b96fc1652",
+}
+`;
+
+exports[`an unadjusted page renders as before > feedList 1`] = `
+{
+  "full": "a101cc696c8d07e1",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > gallery 1`] = `
+{
+  "full": "088eef88fedd0719",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > guestBook 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > hero 1`] = `
+{
+  "full": "9d97dd969b1f4a39",
+  "plain": "4985a0c1513c6bb0",
+}
+`;
+
+exports[`an unadjusted page renders as before > hours 1`] = `
+{
+  "full": "e3bb621fb00b9411",
+  "plain": "b14d8c807c4dc8e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > htmlBlock 1`] = `
+{
+  "full": "a101cc696c8d07e1",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > imageText 1`] = `
+{
+  "full": "e09c7233c4ebc077",
+  "plain": "8095ccb622425410",
+}
+`;
+
+exports[`an unadjusted page renders as before > linkList 1`] = `
+{
+  "full": "685483bedef41398",
+  "plain": "66c541ed844b0766",
+}
+`;
+
+exports[`an unadjusted page renders as before > map 1`] = `
+{
+  "full": "b7cb259ebd49cbea",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > menuCard 1`] = `
+{
+  "full": "a586dd9ffe0d2b58",
+  "plain": "6827780f79b45e03",
+}
+`;
+
+exports[`an unadjusted page renders as before > menuHero 1`] = `
+{
+  "full": "fa5de3b45e4edb59",
+  "plain": "605ad8900c3a0ce2",
+}
+`;
+
+exports[`an unadjusted page renders as before > menusIndex 1`] = `
+{
+  "full": "3e23406c8aefe4df",
+  "plain": "635ad383ec097dc8",
+}
+`;
+
+exports[`an unadjusted page renders as before > movableBoard 1`] = `
+{
+  "full": "4ba0127e2d5aad83",
+  "plain": "7c6188269a97eb6f",
+}
+`;
+
+exports[`an unadjusted page renders as before > newsletter 1`] = `
+{
+  "full": "33a46a2a5c71f808",
+  "plain": "e4f053a001190c52",
+}
+`;
+
+exports[`an unadjusted page renders as before > numberedList 1`] = `
+{
+  "full": "8de5e81c1f290332",
+  "plain": "1a485f96a2103c19",
+}
+`;
+
+exports[`an unadjusted page renders as before > pastMenuCard 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > pastMenus 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > photo 1`] = `
+{
+  "full": "a02edc9786d1177d",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > pieceGallery 1`] = `
+{
+  "full": "9922533a27bd2024",
+  "plain": "25be32a084b504d0",
+}
+`;
+
+exports[`an unadjusted page renders as before > pieceMain 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "14784c47cdd9330d",
+}
+`;
+
+exports[`an unadjusted page renders as before > pieceMore 1`] = `
+{
+  "full": "a101cc696c8d07e1",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > pieceReviews 1`] = `
+{
+  "full": "a101cc696c8d07e1",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > priceList 1`] = `
+{
+  "full": "4595ea89563e89b6",
+  "plain": "4e0b7f30fbdcedf4",
+}
+`;
+
+exports[`an unadjusted page renders as before > products 1`] = `
+{
+  "full": "ba7f9d52224f779b",
+  "plain": "732e4a851c16f584",
+}
+`;
+
+exports[`an unadjusted page renders as before > quote 1`] = `
+{
+  "full": "e06612859795f8c8",
+  "plain": "6f90bfd643a1b579",
+}
+`;
+
+exports[`an unadjusted page renders as before > reviews 1`] = `
+{
+  "full": "5436a3a309efdaeb",
+  "plain": "bec59e50c3a9d6a2",
+}
+`;
+
+exports[`an unadjusted page renders as before > scene 1`] = `
+{
+  "full": "3de14e5dc9d7716e",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > share 1`] = `
+{
+  "full": "a101cc696c8d07e1",
+  "plain": "a101cc696c8d07e1",
+}
+`;
+
+exports[`an unadjusted page renders as before > spacer 1`] = `
+{
+  "full": "bcdeead40e5216fd",
+  "plain": "2809fef909b01e32",
+}
+`;
+
+exports[`an unadjusted page renders as before > template bakery 1`] = `"36af80d5f9a1f2f8"`;
+
+exports[`an unadjusted page renders as before > template barber 1`] = `"30084b50384f9793"`;
+
+exports[`an unadjusted page renders as before > template beerhall 1`] = `"120f0f9aa8b4d816"`;
+
+exports[`an unadjusted page renders as before > template boosters 1`] = `"6019e04c57ab3b8f"`;
+
+exports[`an unadjusted page renders as before > template calculator 1`] = `"4163ad3a32746e73"`;
+
+exports[`an unadjusted page renders as before > template candles 1`] = `"6a62412e2a9a753a"`;
+
+exports[`an unadjusted page renders as before > template florist 1`] = `"ef8647291d23780c"`;
+
+exports[`an unadjusted page renders as before > template gignight 1`] = `"c1bfa05cf713f64f"`;
+
+exports[`an unadjusted page renders as before > template grain 1`] = `"5321fa60dbc9511d"`;
+
+exports[`an unadjusted page renders as before > template greenhouse 1`] = `"834fee36814976cd"`;
+
+exports[`an unadjusted page renders as before > template hoops 1`] = `"a933380e824d5a0c"`;
+
+exports[`an unadjusted page renders as before > template kiln 1`] = `"9d491d1632f4aa1b"`;
+
+exports[`an unadjusted page renders as before > template launch 1`] = `"d50e9eb45361eecc"`;
+
+exports[`an unadjusted page renders as before > template local 1`] = `"6fe8dcdf406a7d80"`;
+
+exports[`an unadjusted page renders as before > template mend 1`] = `"7188c1d09aaa0915"`;
+
+exports[`an unadjusted page renders as before > template nightmarket 1`] = `"7d1050a216b01a84"`;
+
+exports[`an unadjusted page renders as before > template pantry 1`] = `"abea2c55aae8dd47"`;
+
+exports[`an unadjusted page renders as before > template photographer 1`] = `"067aa1ae087616b5"`;
+
+exports[`an unadjusted page renders as before > template portfolio 1`] = `"4e8c1778761474fd"`;
+
+exports[`an unadjusted page renders as before > template roastery 1`] = `"2443e00660924d10"`;
+
+exports[`an unadjusted page renders as before > template shop 1`] = `"54af100e2cccb4c6"`;
+
+exports[`an unadjusted page renders as before > template soon 1`] = `"8137be4cb0332c42"`;
+
+exports[`an unadjusted page renders as before > template spoke 1`] = `"b5e935d81abc9434"`;
+
+exports[`an unadjusted page renders as before > template streetfood 1`] = `"0f883fd102e26156"`;
+
+exports[`an unadjusted page renders as before > template studio 1`] = `"6ac02d7d680cbad1"`;
+
+exports[`an unadjusted page renders as before > template tutor 1`] = `"4200b90eda8e9eb0"`;
+
+exports[`an unadjusted page renders as before > template winebar 1`] = `"924de3b65e29a161"`;
+
+exports[`an unadjusted page renders as before > template workbench 1`] = `"2cf6bb0a8edce1f5"`;
+
+exports[`an unadjusted page renders as before > template workshop 1`] = `"680a1f265cbdb875"`;
+
+exports[`an unadjusted page renders as before > text 1`] = `
+{
+  "full": "ff4418e56a61d215",
+  "plain": "c76a2832e8d4ac18",
+}
+`;
+
+exports[`an unadjusted page renders as before > video 1`] = `
+{
+  "full": "14784c47cdd9330d",
+  "plain": "a101cc696c8d07e1",
+}
+`;

@@ -87,6 +87,7 @@ afterEach(() => {
   for (const k of ['PREVIEW_PASSWORD_KEY', 'PUBLISH_HANDOFF_SECRET', 'PREVIEW', 'PASSWORD_LOGIN', 'PREVIEW_LOGIN_PUBLIC_KEY']) delete process.env[k];
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('a good request', () => {
@@ -147,11 +148,24 @@ describe('refusals on the site', () => {
   });
 
   it('a stale or future time (more than 60 seconds off)', async () => {
-    const now = Math.floor(Date.now() / 1000);
+    // The clock is frozen (Date only; promises and crypto run as usual), so the site reads the same second the test
+    // signed with, however slow the machine. Checked just before and exactly at a second boundary.
     const k = await keyFor('testcandles');
-    expect((await ask({ headers: await signRequest(k, 'testcandles', now - 61) })).status).toBe(401);
-    expect((await ask({ headers: await signRequest(k, 'testcandles', now + 61) })).status).toBe(401);
-    expect((await ask({ headers: await signRequest(k, 'testcandles', now - 55) })).status).toBe(200);
+    try {
+      for (const at of ['2026-12-11T10:00:59.999Z', '2026-12-11T10:01:00.000Z']) {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(at));
+        const now = Math.floor(Date.now() / 1000);
+        expect((await ask({ headers: await signRequest(k, 'testcandles', now - 61) })).status, at).toBe(401);
+        expect((await ask({ headers: await signRequest(k, 'testcandles', now + 61) })).status, at).toBe(401);
+        // Exactly 60 seconds off is still inside the window, both ways.
+        expect((await ask({ headers: await signRequest(k, 'testcandles', now - 60) })).status, at).toBe(200);
+        expect((await ask({ headers: await signRequest(k, 'testcandles', now + 60) })).status, at).toBe(200);
+        vi.useRealTimers();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a replayed nonce', async () => {
@@ -182,18 +196,25 @@ describe('refusals on the site', () => {
     process.env.PREVIEW = 'open';
     // Their preview logins exist, so a refusal here is the guard's, not a missing account's 404.
     await seedAdmin('example@preview.lefthanddev.com', 'jt-old-pass-1');
-    await seedAdmin('3d4u@preview.lefthanddev.com', '4u-old-pass-1');
+    await seedAdmin('4u3d@preview.lefthanddev.com', '4u-old-pass-1');
     setSiteKey('example');
     process.env.PREVIEW_PASSWORD_KEY = await keyFor('example');
-    expect((await ask({ site: 'example' })).status).toBe(403);
-    expect(row('example@preview.lefthanddev.com')!.password_changed_at).toBeNull();
-    const fourU3D = SITES['3d4u'] as { stageFromBoard?: true };
+    // Made a site whose stage is not the board's for this check, then put back.
+    const unflagged = SITES.example as { stageFromBoard?: true };
+    delete unflagged.stageFromBoard;
+    try {
+      expect((await ask({ site: 'example' })).status).toBe(403);
+      expect(row('example@preview.lefthanddev.com')!.password_changed_at).toBeNull();
+    } finally {
+      unflagged.stageFromBoard = true;
+    }
+    const fourU3D = SITES['4u3d'] as { stageFromBoard?: true };
     fourU3D.stageFromBoard = true;
     try {
-      setSiteKey('3d4u');
-      process.env.PREVIEW_PASSWORD_KEY = await keyFor('3d4u');
-      expect((await ask({ site: '3d4u' })).status).toBe(403);
-      expect(row('3d4u@preview.lefthanddev.com')!.password_changed_at).toBeNull();
+      setSiteKey('4u3d');
+      process.env.PREVIEW_PASSWORD_KEY = await keyFor('4u3d');
+      expect((await ask({ site: '4u3d' })).status).toBe(403);
+      expect(row('4u3d@preview.lefthanddev.com')!.password_changed_at).toBeNull();
     } finally {
       delete fourU3D.stageFromBoard;
     }
@@ -241,6 +262,23 @@ describe('nonces and the hourly quota, over time', () => {
 });
 
 describe('the key-setting script', () => {
+  it('backfills a provisioned preview only with its matching generated config', async () => {
+    const site = 'provisioned-candle-shop';
+    const args = [site, '--master-file', '/master', '--provisioned-config', '/worker.toml', '--apply'];
+    const config = [
+      `name = "${site}-staging"`, `database_name = "${site}-staging"`,
+      `SITE = "${site}"`, 'STAGE_FROM = "publish"',
+    ].join('\n');
+    const put = vi.fn();
+    const read = (file: string) => file === '/master' ? MASTER : config;
+    expect((await keyScript.run(args, put, read)).code).toBe(0);
+    expect(put).toHaveBeenCalledWith(site, await keyFor(site), '/worker.toml');
+    const mismatched = (file: string) => read(file).replace(`database_name = "${site}-staging"`, 'database_name = "another-staging"');
+    expect((await keyScript.run(args, put, mismatched)).code).toBe(1);
+    expect(keyScript.readArgs(['4u3d', ...args.slice(1)])).toHaveProperty('error');
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it('derives each site’s own key from the shared secret, never prints it, and refuses 4U3D and non-board sites', async () => {
     const k = await keyFor('testcandles');
     expect(k).toMatch(/^[0-9a-f]{64}$/);
@@ -249,8 +287,8 @@ describe('the key-setting script', () => {
     expect(k).not.toContain(keyScript.fingerprint(k).repeat(8));
     expect(keyScript.readArgs(['testcandles', '--master-file', '/tmp/x'])).toEqual({ site: 'testcandles', masterFile: '/tmp/x', apply: false });
     expect(keyScript.readArgs(['testcandles', '--master-file', '/tmp/x', '--apply'])).toMatchObject({ apply: true });
-    expect(keyScript.readArgs(['3d4u', '--master-file', '/tmp/x'])).toHaveProperty('error');
-    expect(keyScript.readArgs(['example', '--master-file', '/tmp/x'])).toHaveProperty('error');
+    expect(keyScript.readArgs(['4u3d', '--master-file', '/tmp/x'])).toHaveProperty('error');
+    expect(keyScript.readArgs(['showcase', '--master-file', '/tmp/x'])).toHaveProperty('error');
     expect(keyScript.readArgs(['testcandles'])).toHaveProperty('error');
     // A run never shows the key or the shared secret; --apply hands the key to wrangler and nothing else.
     const put = vi.fn();
@@ -266,12 +304,12 @@ describe('the key-setting script', () => {
     expect(put).toHaveBeenCalledTimes(1);
     expect(put).toHaveBeenCalledWith('testcandles', k);
     expect((await keyScript.run(['testcandles', '--master-file', '/x', '--apply'], put, () => 'short')).code).toBe(1);
-    expect((await keyScript.run(['3d4u', '--master-file', '/x', '--apply'], put, read)).code).toBe(1);
+    expect((await keyScript.run(['4u3d', '--master-file', '/x', '--apply'], put, read)).code).toBe(1);
     // 4U3D is refused by name too, even if it were ever marked as the board's.
-    const fourU3D = SITES['3d4u'] as { stageFromBoard?: true };
+    const fourU3D = SITES['4u3d'] as { stageFromBoard?: true };
     fourU3D.stageFromBoard = true;
     try {
-      expect((await keyScript.run(['3d4u', '--master-file', '/x', '--apply'], put, read)).code).toBe(1);
+      expect((await keyScript.run(['4u3d', '--master-file', '/x', '--apply'], put, read)).code).toBe(1);
     } finally {
       delete fourU3D.stageFromBoard;
     }
@@ -303,14 +341,15 @@ describe('sessions end when the password changes', () => {
     expect(await jwt({ id: '1', email: PREVIEW, role: 'admin', iat: Math.floor(before / 1000) })).toBeNull();
   });
 
-  it('reads nothing for any other admin, or once the site is live', async () => {
+  it('the password-change check is the preview login’s alone: any other admin, or the site once live, only has its row checked', async () => {
     expect((await ask()).status).toBe(200);
     const spy = vi.spyOn(sqlite, 'prepare');
     const old = Date.now() - 10_000;
     expect(await jwt({ id: '2', email: OTHER, role: 'admin', authAtMs: old })).toMatchObject({ email: OTHER });
     delete process.env.PREVIEW;
     expect(await jwt({ id: '1', email: PREVIEW, role: 'admin', authAtMs: old })).toMatchObject({ email: PREVIEW });
-    expect(spy).not.toHaveBeenCalled();
+    // Only the row check (lib/auth/config.ts, every admin session): never the preview login's password_changed_at.
+    for (const [sql] of spy.mock.calls) expect(String(sql)).not.toMatch(/password_changed_at/);
   });
 
   it('fails open when the database can’t be read', async () => {
@@ -390,6 +429,15 @@ describe('the board asks, checks the answer, and keeps the password sealed', asy
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://testcandles.lefthanddev.com/api/publish/preview-password');
   });
 
+  it('does not reset an unlisted site password from a scoped test board', async () => {
+    vi.stubEnv('PUBLISH_LOGIN_SITES', '{}');
+    const fetcher = vi.fn(async () => new Response(null, { status: 500 }));
+    vi.stubGlobal('fetch', fetcher);
+    expect(where(await onBoard(() => press('testcandles')))).toContain('error=password_scoped');
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await readSealedLogins(d1(boardDb))).size).toBe(0);
+  });
+
   it('keeps nothing when the answer is not the site’s own, or names another login', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ email: PREVIEW, password: 'chosen-by-someone' })));
     expect(where(await onBoard(() => press('testcandles')))).toContain('error=password_failed');
@@ -410,10 +458,10 @@ describe('the board asks, checks the answer, and keeps the password sealed', asy
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('refuses 4U3D, Example Studio, a staging row, a customer, a custom editor login, no owner, and a board without its key', async () => {
+  it('refuses 4U3D, a site the board does not stage, a staging row, a customer, a custom editor login, no owner, and a board without its key', async () => {
     clientAnswers();
-    expect(where(await onBoard(() => press('3d4u')))).toContain('error=password_failed');
-    expect(where(await onBoard(() => press('example')))).toContain('error=password_failed');
+    expect(where(await onBoard(() => press('4u3d')))).toContain('error=password_failed');
+    expect(where(await onBoard(() => press('showcase')))).toContain('error=password_failed');
     owner.rows = [{ key: 'testcandles', name: 'Test Candle Co staging', url: 'https://testcandles-staging.your-account.workers.dev', open: 'link', staging: true }];
     expect(where(await onBoard(() => press('testcandles')))).toContain('error=password_failed');
     owner.rows = null;

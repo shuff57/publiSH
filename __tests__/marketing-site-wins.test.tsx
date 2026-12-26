@@ -333,7 +333,7 @@ describe('the Links page starter', () => {
       expect(d.sections.map((s) => s.type)).toEqual(['text', 'linkList', 'newsletter']);
     }
     const labels = (ctx?: Parameters<typeof starterDoc>[2]) => (starterDoc('Links', 'links', ctx).sections[1].content.items as { link: { label: string; href: string } }[]).map((i) => `${i.link.label} ${i.link.href}`);
-    expect(labels()).toEqual(['Shop /', 'Get in touch /custom#form', 'Join the email list #newsletter']);
+    expect(labels()).toEqual(['Shop /', 'Contact us /custom#form', 'Join the email list #newsletter']);
     expect(labels({ shop: null, book: { label: 'Book a class', href: '/classes' }, social: 'https://www.instagram.com/corner' })).toEqual([
       'Book a class /classes',
       'Join the email list #newsletter',

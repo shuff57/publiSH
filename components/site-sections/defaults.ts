@@ -3,8 +3,10 @@
 // words and photos come from the old Maker page settings (maker_page), so earlier edits carry over.
 import type { MakerPage } from '@/lib/catalog-types';
 import type { PageDoc } from '@/lib/builder/types';
+import { cinematicScene } from './cinematic-scenes';
 import { DOC_VERSION } from '@/lib/builder/types';
 import type { ShopWords } from '@/lib/shop-words';
+import { PIECE_MORE_PLAIN } from '@/lib/shop-words';
 
 export const PAGE_KEYS = [
   'home', 'maker', 'custom', 'menus',
@@ -22,7 +24,7 @@ export interface BuiltInPage {
   /** Which sections it may have (SectionDef.scope). */
   kind: 'page' | 'custom' | 'menus' | 'piece' | 'pastMenu' | 'fixed';
   /** Where it is listed in Admin → Pages. */
-  group: 'pages' | 'layouts' | 'shopping' | 'policies';
+  group: 'pages' | 'layouts' | 'shopping' | 'policies' | 'system';
   /** Fixed pages: what their own part is, shown in its place in the editor. */
   core?: string;
 }
@@ -33,6 +35,7 @@ export const PAGE_GROUPS = [
   { id: 'layouts', title: 'Layouts', help: 'One layout for every piece, and one for every past menu. Each piece and menu fills it with its own photos and words.' },
   { id: 'shopping', title: 'Cart, checkout and account', help: 'The cart, the payment form and the sign-in forms stay as they are; add your own sections above or below them.' },
   { id: 'policies', title: 'Policies', help: 'The policy wording stays as written, because it has to match the law; add your own sections above or below it.' },
+  { id: 'system', title: 'System pages', help: 'Pages visitors only meet when something goes wrong, such as an address that leads nowhere.' },
 ] as const;
 
 export const PAGE_INFO: Record<PageKey, BuiltInPage> = {
@@ -53,7 +56,7 @@ export const PAGE_INFO: Record<PageKey, BuiltInPage> = {
   terms: { name: 'Terms', path: '/terms', kind: 'fixed', group: 'policies', core: 'The terms of sale' },
   accessibility: { name: 'Accessibility', path: '/accessibility', kind: 'fixed', group: 'policies', core: 'The accessibility statement' },
   // Shown for any address that leads nowhere (app/not-found.tsx); /not-found is reserved, so it shows there too.
-  notFound: { name: 'Page not found', path: '/not-found', kind: 'page', group: 'pages' },
+  notFound: { name: 'Page not found', path: '/not-found', kind: 'page', group: 'system' },
 };
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -80,9 +83,10 @@ export function pageInfo(key: PageKey, w: Pick<ShopWords, 'about' | 'custom' | '
 /** Admin → Pages' groups in this site's words (the layouts' help names its items). */
 export function pageGroups(w: Pick<ShopWords, 'past' | 'items'>) {
   const past = w.past.replace(/^Past /, '').replace(/s$/, '');
-  return PAGE_GROUPS.map((g) =>
-    g.id === 'layouts' ? { ...g, help: `One layout for every ${w.items[0]}, and one for every past ${past}. Each ${w.items[0]} and ${past} fills it with its own photos and words.` } : g
-  );
+  const help = past === w.items[0]
+    ? `One layout for every ${past}, and one for every page of past ${w.past.replace(/^Past /, '')}. Each page fills it with its own photos and words.`
+    : `One layout for every ${w.items[0]}, and one for every past ${past}. Each ${w.items[0]} and ${past} fills it with its own photos and words.`;
+  return PAGE_GROUPS.map((g) => (g.id === 'layouts' ? { ...g, help } : g));
 }
 
 export function isPageKey(k: string): k is PageKey {
@@ -91,11 +95,22 @@ export function isPageKey(k: string): k is PageKey {
 
 const link = (label = '', href = '') => ({ label, href });
 
-export function homeDefault(maker: MakerPage): PageDoc {
+/** 4U3D's workbench: its parts open the menu, bespoke work, the maker, past menus and the message form. */
+const workbench = () => cinematicScene('workbench', 'home-workbench', 'At the 4U3D workbench', 'A small seasonal menu, bespoke pieces and repairs, finished by hand.', [
+  ['The current menu', '#this-season', '69.5 79 22.5 18 50 53'],
+  ['Bespoke pieces', '/custom', '13 49 40 48 43 63'],
+  ['The maker', '/maker', '85 24 14 38 51 55'],
+  ['Past menus', '/menus', '82 64 16 15 53 54'],
+  ['Write to us', '/custom#form', '54.5 75 13 20 52 46'],
+]);
+
+/** `withWorkbench` (4U3D): the clickable workbench picture first, then the menu. */
+export function homeDefault(maker: MakerPage, withWorkbench = false): PageDoc {
   return {
     version: DOC_VERSION,
     sections: [
-      { id: 'home-hero', type: 'menuHero', content: { button: 'See the menu', betweenTitle: 'A new menu is on its way', betweenText: 'The next season’s pieces are being made. Past menus are still here to browse.' }, layout: { imageSide: 'right', height: 'L', tone: 'plain', spacing: 'M' } },
+      ...(withWorkbench ? [workbench()] : []),
+      { id: 'home-hero', ...(withWorkbench ? { anchor: 'this-season' } : {}), type: 'menuHero', content: { button: 'See the menu', betweenTitle: 'A new menu is on its way', betweenText: 'The next season’s pieces are being made. Past menus are still here to browse.' }, layout: { imageSide: 'right', height: 'L', tone: 'plain', spacing: 'M' } },
       { id: 'home-menu', type: 'menuCard', content: {}, layout: { tone: 'glow', spacing: 'L' } },
       {
         id: 'home-uses',
@@ -156,6 +171,48 @@ export function makerDefault(maker: MakerPage, plain = false): PageDoc {
   };
 }
 
+/** The maker page settings nobody has changed: 4U3D's sample words and photos (lib/maker.ts, migration 0044). */
+export const untouchedMaker = (m: MakerPage): boolean => m.portrait.startsWith('/placeholders/') && m.story.some((p) => p.startsWith('This is placeholder text'));
+
+/** What "Our story" can say on any site before its owner writes it: its own photo, and links that go somewhere. */
+export interface StorySite {
+  name: string;
+  /** What the business does, in a sentence (its own description). */
+  about?: string;
+  photo?: { src: string; alt: string };
+  /** The main thing to do next (the shop or the classes); without one, only the message button. */
+  next?: { label: string; href: string };
+}
+
+/** "Our story" for a site whose owner hasn't written it: true of any business, with nothing made up about this one. */
+export function storyDefault(s: StorySite): PageDoc {
+  const message = link('Send us a message', '/custom#form');
+  return {
+    version: DOC_VERSION,
+    sections: [
+      {
+        id: 'maker-intro',
+        type: 'imageText',
+        content: {
+          title: 'Our story',
+          lede: `Hello from ${s.name}.`,
+          body: `${s.about?.trim() || 'We care about what we do.'}\n\nThank you for stopping by. If you have a question, send us a message. We would love to hear from you.`,
+          link: link(),
+          image: s.photo?.src ?? '',
+          imageAlt: s.photo?.alt ?? '',
+        },
+        layout: { imageSide: 'left', ratio: 'portrait', valign: 'center', tone: 'plain', spacing: 'M' },
+      },
+      {
+        id: 'maker-next',
+        type: 'cta',
+        content: { title: 'Come and say hello', text: '', primary: s.next ? link(s.next.label, s.next.href) : message, secondary: s.next ? message : link() },
+        layout: { align: 'center', tone: 'soft', spacing: 'L' },
+      },
+    ],
+  };
+}
+
 /** Bespoke page: the words it had before the page builder. */
 export const BESPOKE_STEPS = [
   { title: 'Describe it', text: 'Tell the maker what you have in mind. Photos or sketches can follow by replying to the email you get.' },
@@ -168,15 +225,16 @@ const only = (id: string, type: string, content: PageDoc['sections'][number]['co
   sections: [{ id, type, content, layout }],
 });
 
-/** `words`: the site's shop words (lib/shop-words.ts), for the pages that name what it sells. */
-export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?: Pick<ShopWords, 'past' | 'pastIntro'>): PageDoc {
+/** `words`: the site's shop words (lib/shop-words.ts), for the pages that name what it sells. `byMessage`: it takes
+ *  orders by message (SiteConfig.orderBy), so it has no shipping policy page to link to. */
+export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?: Pick<ShopWords, 'past' | 'pastIntro'>, byMessage: false | 'message' | 'phone' = false): PageDoc {
   switch (key) {
     case 'home':
       return homeDefault(maker);
     case 'maker':
       return makerDefault(maker, plain);
     case 'custom':
-      if (plain) return only('bespoke', 'bespokeIntro', { title: 'Contact', intro: 'Questions, custom orders or anything else: send a message and you will hear back by email.', steps: [] }, { imageSide: 'right' });
+      if (plain) return only('bespoke', 'bespokeIntro', { title: 'Contact', intro: 'Have a question, or want something made just for you? Send a message. We write back by email.', steps: [] }, { imageSide: 'right' });
       return only(
         'bespoke',
         'bespokeIntro',
@@ -189,8 +247,8 @@ export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?
       );
     case 'menus':
       if (plain) {
-        const past = words?.past ?? 'Past collections';
-        return only('menus', 'menusIndex', { title: past, intro: words?.pastIntro ?? 'What has been made before. Earlier collections stay here to browse.', empty: `${past} will be kept here.` });
+        const past = words?.past ?? 'Past products';
+        return only('menus', 'menusIndex', { title: past, intro: words?.pastIntro ?? 'Things we sold before. You can still look at them.', empty: `${past} will be kept here.` });
       }
       return only('menus', 'menusIndex', {
         title: 'Past menus',
@@ -206,23 +264,27 @@ export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?
             type: 'pieceMain',
             content: {
               showInfo: true,
-              shipping: plain
+              shipping: byMessage === 'phone'
+                ? 'To order, call us. We tell you when it is ready.'
+                : byMessage
+                ? 'Pick it up, or have it sent to you. You choose when you ask. We write back with what sending costs.'
+                : plain
                 ? 'Shipping and pickup: [see the details](/shipping).'
                 : 'Ships anywhere in the US in a fitted box, or pick it up locally for free. You will get an email when your piece is ready. [Shipping details](/shipping)',
             },
             layout: { imageSide: 'left' },
           },
           { id: 'piece-reviews', type: 'pieceReviews', content: { title: plain ? 'Reviews' : 'From the guest book' }, layout: {} },
-          { id: 'piece-more', type: 'pieceMore', content: { prefix: plain ? 'More from' : 'Also on' }, layout: {} },
+          { id: 'piece-more', type: 'pieceMore', content: { prefix: plain ? PIECE_MORE_PLAIN : 'Also on' }, layout: {} },
         ],
       };
     case 'pastMenu':
-      return only('past-menu', 'pastMenuCard', { after: plain ? 'Want one of these again? [Get in touch](/custom).' : 'Want something from this menu? [Ask about a bespoke piece](/custom) and it can be made again.' });
+      return only('past-menu', 'pastMenuCard', { after: plain ? 'Want one of these again? [Contact us](/custom).' : 'Want something from this menu? [Ask about a bespoke piece](/custom) and it can be made again.' });
     case 'notFound':
       return only(
         'nf',
         'cta',
-        { title: 'Page not found', text: 'The page may have moved, or the address may have a typo. Everything else is still here.', primary: link('Go to the home page', '/'), secondary: link('Get in touch', '/custom#form') },
+        { title: 'Page not found', text: 'We can’t find that page. Everything else is still here.', primary: link('Go to the home page', '/'), secondary: link('Contact us', '/custom#form') },
         { align: 'center', tone: 'plain', spacing: 'L' }
       );
     default:
@@ -233,7 +295,7 @@ export function defaultDoc(key: PageKey, maker: MakerPage, plain = false, words?
 /** Layouts a new page can start from (Admin → Pages → New page). Each one publishes as it is. */
 export const STARTERS = [
   { key: 'blank', label: 'Blank', description: 'A heading and a paragraph.' },
-  { key: 'about', label: 'About', description: 'A photo beside your story, a quote and a button.' },
+  { key: 'about', label: 'About', description: 'A photo beside your story, and a button.' },
   { key: 'faq', label: 'Questions', description: 'Questions that open to show their answer.' },
   { key: 'event', label: 'Event', description: 'When and where, what to expect, and a button.' },
   { key: 'contact', label: 'Contact', description: 'A few words, the request form, and your hours and address.' },
@@ -269,24 +331,23 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
       return doc(
         sec('about-story', 'imageText', {
           title,
-          lede: 'One line that says what this is about.',
-          body: 'Tell the story here: how it started, what you make and why. Click any words on the page to change them.\n\nAdd a photo in the panel on the right.',
+          lede: 'Hello, and thank you for stopping by.',
+          body: 'We care about what we do.\n\nIf you have a question, send us a message. We would love to hear from you.',
           link: link(),
           image: '',
           imageAlt: '',
         }, { imageSide: 'left', ratio: 'portrait', valign: 'center', tone: 'plain', spacing: 'L' }),
-        sec('about-quote', 'quote', { text: 'A line worth remembering.', cite: '', primary: link(), secondary: link() }, { textSize: 'M', align: 'center', tone: 'soft', spacing: 'L' }),
-        sec('about-cta', 'cta', { title: 'Have something in mind?', text: '', primary: link('Ask about a bespoke piece', '/custom'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
+        sec('about-cta', 'cta', { title: 'Have something in mind?', text: '', primary: link('Send us a message', '/custom#form'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
       );
     case 'faq':
       return doc(
-        sec('faq-intro', 'text', { title, body: 'Answers to what people ask most. Click a question on the page to change it, or add more in the panel on the right.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('faq-intro', 'text', { title, body: 'Answers to the questions we hear most often.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
         sec('faq-list', 'faq', {
           title: '',
           items: [
-            { q: 'How long does a piece take?', a: 'Write the answer here.' },
-            { q: 'Can I pick it up?', a: 'Write the answer here.' },
-            { q: 'Can you make something that is not on the menu?', a: 'Yes. [Ask about a bespoke piece](/custom).' },
+            { q: 'How long does it take?', a: 'It depends on what you need. We tell you before we start.' },
+            { q: 'Can I pick it up?', a: 'Send us a message and we will let you know.' },
+            { q: 'Can you make something just for me?', a: 'Tell us your idea and we will write back. [Send us a message](/custom).' },
           ],
         }, { width: 'narrow', tone: 'plain', spacing: 'M' }),
         sec('faq-cta', 'cta', { title: 'Still wondering about something?', text: '', primary: link('Ask a question', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
@@ -296,7 +357,7 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
         sec('event-hero', 'hero', {
           eyebrow: 'Date · Time · Place',
           title,
-          text: 'One or two lines about the event.',
+          text: 'Come along and bring a friend.',
           primary: link('Ask a question', '/custom#form'),
           secondary: link(),
           image: '',
@@ -306,22 +367,22 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
           title: 'What to expect',
           numbered: false,
           items: [
-            { title: 'The pieces', text: 'What people can see or buy there.', image: '', link: link() },
-            { title: 'Bespoke', text: 'Bring an idea or a broken part to talk through.', image: '', link: link() },
-            { title: 'Finding us', text: 'Where to park, which door, what to look for.', image: '', link: link() },
+            { title: 'What you will find', text: 'Good things to see up close.', image: '', link: link() },
+            { title: 'Ask us anything', text: 'Have an idea? Come and talk it through.', image: '', link: link() },
+            { title: 'Finding us', text: 'Look for our sign. Not sure? Send us a message.', image: '', link: link() },
           ],
         }, { style: 'cards', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'left', tone: 'lined', spacing: 'M' }),
-        sec('event-cta', 'cta', { title: 'Can’t make it?', text: 'The menu is open online.', primary: link('See the menu', '/#menu'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+        sec('event-cta', 'cta', { title: 'Can’t make it?', text: 'You can still see everything here.', primary: link('Go to the home page', '/'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
       );
     case 'contact':
       return doc(
-        sec('contact-intro', 'text', { title, body: 'How to reach you, and how soon people can expect an answer. Click any words on the page to change them.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('contact-intro', 'text', { title, body: 'Questions, ideas or just a hello: send us a message and we will write back.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
         sec('contact-form', 'contact', { title: 'Send a message', text: '' }, { width: 'narrow', tone: 'plain', spacing: 'M' }),
         sec('contact-hours', 'hours', {
           title: 'Hours & location',
           hours: [
-            { days: 'Monday – Friday', time: '9 am – 5 pm' },
-            { days: 'Saturday', time: '10 am – 2 pm' },
+            { days: 'Monday – Friday', time: '9 AM to 5 PM' },
+            { days: 'Saturday', time: '10 AM to 2 PM' },
             { days: 'Sunday', time: 'Closed' },
           ],
           note: '',
@@ -351,11 +412,11 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
           ],
           note: '',
         }, { columns: '1', width: 'narrow', align: 'left', tone: 'soft', spacing: 'M' }),
-        sec('services-cta', 'cta', { title: 'Not sure which one you need?', text: '', primary: link('Get in touch', '/custom#form'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
+        sec('services-cta', 'cta', { title: 'Not sure which one you need?', text: '', primary: link('Contact us', '/custom#form'), secondary: link() }, { align: 'center', tone: 'plain', spacing: 'L' }),
       );
     case 'team':
       return doc(
-        sec('team-intro', 'text', { title, body: 'A few words about who does the work, and what they care about.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
+        sec('team-intro', 'text', { title, body: 'These are the people who look after you.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'M' }),
         sec('team-people', 'features', {
           title: '',
           numbered: false,
@@ -365,13 +426,13 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
             { title: 'A name', text: 'What they do here.', image: '', link: link() },
           ],
         }, { style: 'people', columns: '3', ratio: 'landscape', rhythm: 'even', align: 'center', tone: 'plain', spacing: 'M' }),
-        sec('team-cta', 'cta', { title: 'Want to work with us?', text: '', primary: link('Get in touch', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
+        sec('team-cta', 'cta', { title: 'Want to work with us?', text: '', primary: link('Contact us', '/custom#form'), secondary: link() }, { align: 'center', tone: 'soft', spacing: 'L' }),
       );
     case 'links': {
       // A page for the link in a social bio: every button publishes with a real address, so a site
       // without a social account simply has no "latest posts" button.
       const shop = siteCtx.shop === undefined ? { label: 'Shop', href: '/' } : siteCtx.shop;
-      const book = siteCtx.book ?? { label: 'Get in touch', href: '/custom#form' };
+      const book = siteCtx.book ?? { label: 'Contact us', href: '/custom#form' };
       const items = [
         ...(shop ? [shop] : []),
         book,
@@ -399,7 +460,7 @@ export function starterDoc(title: string, starter: StarterKey = 'blank', siteCtx
       );
     default:
       return doc(
-        sec('intro', 'text', { title, body: 'Write the first paragraph here. Click any words on the page to change them, or add sections from the list.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'L' }),
+        sec('intro', 'text', { title, body: 'Write your first paragraph here.', link: link() }, { width: 'narrow', align: 'left', textSize: 'M', tone: 'plain', spacing: 'L' }),
       );
   }
 }
